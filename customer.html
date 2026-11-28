@@ -3,261 +3,333 @@
 
 <head>
 
-<meta charset="UTF-8">
+    <meta charset="UTF-8">
 
-<meta name="viewport"
-content="width=device-width, initial-scale=1">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
-<title>پلتفرم اختصاصی مشتریان</title>
+    <title>محیط کاربران</title>
 
-<link rel="stylesheet" href="css/style.css?v=7.3">
+    <link rel="stylesheet"
+          href="css/style.css?v=6.2">
 
 </head>
 
 <body>
 
-<header>
+    <header>
 
-<h1>⚖ پلتفرم خدمات حقوقی</h1>
+        <div class="logo">⚖️</div>
 
-<p>محیط اختصاصی مشتریان</p>
+        <h1 data-platform-name>
+            پلتفرم خدمات حقوقی
+        </h1>
 
-</header>
+        <p>محیط اختصاصی کاربران</p>
 
-<main>
+    </header>
 
-<h2 id="welcomeTitle">
+    <main>
 
-به سامانه خدمات حقوقی خوش آمدید
+        <div class="notice">
 
-</h2>
+            <span data-platform-version-title>
+                نسخه آزمایشی V9.0.1
+            </span>
 
-<p class="description">
+            <br>
 
-خدمات حقوقی آسان، سریع و تخصصی
+            لطفاً از اطلاعات واقعی و محرمانه استفاده نکنید.
 
-</p>
+        </div>
 
-<div class="card">
 
-<p id="accountStatus">
+        <!-- کاربران مهمان -->
 
-⚪ وضعیت حساب: مهمان
+        <div id="guestPanel" class="card center">
 
-</p>
+            <div class="icon">👤</div>
 
-<p id="customerName"></p>
+            <h2>به محیط کاربران خوش آمدید</h2>
 
-<button id="accountButton"
-class="primary"
-onclick="openAccount()">
+            <p>
+                برای مدیریت حساب کاربری،
+                ثبت‌نام کنید یا وارد حساب خود شوید.
+            </p>
 
-👤 ورود و ثبت‌نام
+            <button onclick="openAccount()">
 
-</button>
+                ثبت‌نام و ورود کاربران
 
-<button id="logoutButton"
-class="danger"
-style="display:none"
-onclick="logoutFromCustomer()">
+            </button>
 
-خروج از حساب کاربری
+        </div>
 
-</button>
 
-</div>
+        <!-- کاربران واردشده -->
 
-<h2>خدمات حقوقی</h2>
+        <div id="activePanel" class="card" hidden>
 
-<button onclick="openServices()">
+            <h2 id="customerWelcome"></h2>
 
-💬 مشاوره حقوقی آنلاین
+            <p>به پنل اختصاصی خود خوش آمدید.</p>
 
-</button>
+            <button onclick="openAccount()">
 
-<button onclick="openServices()">
+                👤 مدیریت حساب کاربری
 
-🔍 جست‌وجو و انتخاب وکیل
+            </button>
 
-</button>
+            <button onclick="logoutFromCustomer()">
 
-<button onclick="comingSoon()">
+                خروج از حساب کاربری
 
-⚖ درخواست وکالت پرونده
+            </button>
 
-</button>
+        </div>
 
-<button onclick="comingSoon()">
 
-📝 تنظیم دادخواست
+        <!-- خدمات حقوقی -->
 
-</button>
+        <div class="card">
 
-<button onclick="comingSoon()">
+            <h2>خدمات حقوقی و قضایی</h2>
 
-📝 تنظیم شکوائیه
+            <button onclick="openServices('consultation')">
 
-</button>
+                💬 مشاوره حقوقی آنلاین
 
-<button onclick="comingSoon()">
+            </button>
 
-📄 تنظیم لایحه
+            <button onclick="openServices('representation')">
 
-</button>
+                ⚖️ انتخاب وکیل و درخواست وکالت
 
-<button onclick="comingSoon()">
+            </button>
 
-📄 تنظیم اظهارنامه
+            <button onclick="openServices('petition')">
 
-</button>
+                📄 تنظیم دادخواست
 
-<button onclick="comingSoon()">
+            </button>
 
-🤖 دستیار هوشمند حقوقی
+            <button onclick="openServices('complaint')">
 
-</button>
+                📑 تنظیم شکوائیه
 
-<button onclick="comingSoon()">
+            </button>
 
-📁 سوابق خدمات و مشاوره‌ها
+            <button onclick="openServices('brief')">
 
-</button>
+                📝 تنظیم لایحه
 
-<button onclick="comingSoon()">
+            </button>
 
-📌 پیگیری درخواست‌ها
+            <button onclick="openServices('notice')">
 
-</button>
+                📩 تنظیم اظهارنامه
 
-<button onclick="comingSoon()">
+            </button>
 
-🎧 پشتیبانی
+        </div>
 
-</button>
 
-<button class="primary" onclick="goHome()">
+        <!-- سوابق کاربر -->
 
-بازگشت به صفحه اصلی
+        <div class="card">
 
-</button>
+            <h2>مدیریت خدمات من</h2>
 
-</main>
+            <button onclick="openServices('requests')">
 
-<footer>
+                📋 درخواست‌های من
 
-پلتفرم اختصاصی مشتریان
+            </button>
 
-<br>
+            <button onclick="openServices('appointments')">
 
-نسخه آزمایشی V7.3
+                📅 نوبت‌های مشاوره
 
-</footer>
+            </button>
 
-<script src="js/common.js?v=7.3"></script>
+            <button onclick="openServices('documents')">
 
-<script src="js/session.js?v=7.3"></script>
+                📁 اسناد و مدارک من
 
-<script>
+            </button>
 
-function openAccount() {
+            <button onclick="openServices('financial')">
 
-    window.location.href =
-        "customer-auth.html?v=7.3";
+                💳 سوابق مالی
 
-}
+            </button>
 
-function openServices() {
+            <button onclick="openServices('support')">
 
-    window.location.href =
-        "consultation.html?v=7.3";
+                🎧 پشتیبانی
 
-}
+            </button>
 
-function updateCustomerPanel() {
+        </div>
 
-    const customer = getCurrentCustomer();
 
-    const title =
-        document.getElementById("welcomeTitle");
+        <button onclick="returnToPlatform()">
 
-    const status =
-        document.getElementById("accountStatus");
+            بازگشت به صفحه اصلی
 
-    const name =
-        document.getElementById("customerName");
+        </button>
 
-    const accountButton =
-        document.getElementById("accountButton");
+    </main>
 
-    const logoutButton =
-        document.getElementById("logoutButton");
 
-    if (customer) {
+    <footer>
 
-        title.textContent =
-            customer.name + "، خوش آمدید";
+        <span data-platform-name>
+            پلتفرم خدمات حقوقی
+        </span>
 
-        status.textContent =
-            "🟢 وضعیت حساب: فعال ـ آزمایشی";
+        <br>
 
-        name.textContent =
-            "نام مشتری: " + customer.name;
+        محیط اختصاصی کاربران
 
-        accountButton.textContent =
-            "👤 مدیریت حساب کاربری";
+        <br>
 
-        logoutButton.style.display = "block";
+        <span data-platform-version-title>
+            نسخه آزمایشی V9.0.1
+        </span>
 
-    } else {
+    </footer>
 
-        title.textContent =
-            "به سامانه خدمات حقوقی خوش آمدید";
 
-        status.textContent =
-            "⚪ وضعیت حساب: مهمان";
+    <script src="js/config.js?v=9.0.1"></script>
 
-        name.textContent = "";
+    <script src="js/platform-ui.js?v=9.0.1"></script>
 
-        accountButton.textContent =
-            "👤 ورود و ثبت‌نام";
+    <script src="js/common.js?v=7.3"></script>
 
-        logoutButton.style.display = "none";
+    <script src="js/session.js?v=7.2"></script>
 
-    }
 
-}
+    <script>
 
-function logoutFromCustomer() {
+        function updateCustomerPanel() {
 
-    if (!confirm(
-        "آیا می‌خواهید از حساب کاربری خارج شوید؟"
-    )) {
+            const guestPanel =
+                document.getElementById("guestPanel");
 
-        return;
+            const activePanel =
+                document.getElementById("activePanel");
 
-    }
+            const welcome =
+                document.getElementById("customerWelcome");
 
-    clearSession();
+            const customer =
+                typeof getCurrentCustomer === "function"
+                ? getCurrentCustomer()
+                : null;
 
-    updateCustomerPanel();
+            const loggedIn =
+                typeof isLoggedIn === "function"
+                && isLoggedIn()
+                && customer;
 
-    alert("با موفقیت از حساب کاربری خارج شدید.");
+            if (loggedIn) {
 
-}
+                guestPanel.hidden = true;
 
-document.addEventListener(
-    "DOMContentLoaded",
-    updateCustomerPanel
-);
+                activePanel.hidden = false;
 
-window.addEventListener(
-    "pageshow",
-    updateCustomerPanel
-);
+                welcome.textContent =
+                    customer.name + "، خوش آمدید";
 
-setInterval(updateCustomerPanel, 30000);
+            } else {
 
-</script>
+                guestPanel.hidden = false;
+
+                activePanel.hidden = true;
+
+                welcome.textContent = "";
+
+            }
+
+        }
+
+
+        function openAccount() {
+
+            window.location.href =
+                "customer-auth.html?v=9.0.1";
+
+        }
+
+
+        function openServices(service) {
+
+            if (service === "consultation") {
+
+                window.location.href =
+                    "consultation.html?v=9.0.1";
+
+                return;
+
+            }
+
+            alert(
+                "این بخش در نسخه‌های آینده فعال خواهد شد."
+            );
+
+        }
+
+
+        function logoutFromCustomer() {
+
+            if (!confirm(
+                "آیا از خروج از حساب کاربری اطمینان دارید؟"
+            )) {
+
+                return;
+
+            }
+
+            if (typeof clearSession === "function") {
+
+                clearSession();
+
+            }
+
+            updateCustomerPanel();
+
+            alert("از حساب کاربری خارج شدید.");
+
+        }
+
+
+        function returnToPlatform() {
+
+            window.location.href =
+                "index.html?v=9.0.1";
+
+        }
+
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            updateCustomerPanel
+        );
+
+
+        window.addEventListener(
+            "pageshow",
+            updateCustomerPanel
+        );
+
+
+        setInterval(
+            updateCustomerPanel,
+            30000
+        );
+
+    </script>
 
 </body>
 
