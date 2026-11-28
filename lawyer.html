@@ -8,140 +8,1296 @@
 <meta name="viewport"
 content="width=device-width, initial-scale=1">
 
-<title>پنل اختصاصی وکلا</title>
+<title>داشبورد اختصاصی وکلا</title>
 
-<link rel="stylesheet" href="css/style.css?v=6.2">
+<link rel="stylesheet"
+href="css/style.css?v=9.0">
+
+<link rel="stylesheet"
+href="css/lawyer-dashboard.css?v=9.0">
 
 </head>
 
-<body>
+<body class="lawyerDashboard">
 
-<header>
 
-<h1>⚖ پلتفرم خدمات حقوقی</h1>
+<!-- سربرگ داشبورد -->
 
-<p>محیط اختصاصی وکلا</p>
+<header class="dashboardHeader">
+
+<div class="dashboardHeaderInner">
+
+<div class="dashboardBrand">
+
+<div class="dashboardLogo">⚖</div>
+
+<div>
+
+<h1>پلتفرم خدمات حقوقی</h1>
+
+<p>دفتر کار دیجیتال وکلا</p>
+
+</div>
+
+</div>
+
+<div class="dashboardHeaderActions">
+
+<button class="dashboardIconButton"
+onclick="openDashboardFeature('notifications')"
+aria-label="اعلان‌ها">
+
+🔔
+
+<span id="notificationBadge"
+class="notificationBadge" hidden>
+
+۰
+
+</span>
+
+</button>
+
+<button class="dashboardIconButton"
+onclick="openDashboardFeature('settings')"
+aria-label="تنظیمات">
+
+⚙️
+
+</button>
+
+</div>
+
+</div>
 
 </header>
 
+
 <main>
 
-<h2>به پنل اختصاصی وکلا خوش آمدید</h2>
 
-<p class="description">
-محیط حرفه‌ای ارائه خدمات حقوقی
+<!-- پیام آزمایشی -->
+
+<div class="dashboardNotice">
+
+نسخه آزمایشی V9.0 ـ لطفاً از اطلاعات
+هویتی، مالی و اطلاعات واقعی پرونده‌ها
+استفاده نکنید.
+
+</div>
+
+
+<!-- محیط مهمان -->
+
+<section id="lawyerGuest">
+
+<div class="lawyerWelcomeCard">
+
+<div class="lawyerIdentity">
+
+<div class="lawyerAvatar">⚖</div>
+
+<div class="lawyerIdentityInfo">
+
+<h2>به محیط اختصاصی وکلا خوش آمدید</h2>
+
+<p>دفتر کار دیجیتال و خدمات حرفه‌ای</p>
+
+</div>
+
+</div>
+
+<p>
+
+برای استفاده از امکانات اختصاصی،
+وارد حساب کاربری خود شوید.
+
 </p>
 
-<div class="notice">
-این محیط آزمایشی است.
-اطلاعات هویتی و مدارک واقعی وارد نکنید.
-</div>
+<button class="primary"
+onclick="openLawyerAuth()">
 
-<div class="card">
+👤 ثبت‌نام و ورود وکلا
 
-<strong>حساب کاربری وکیل</strong>
-
-<button onclick="comingSoon()">
-👤 ثبت‌نام وکلا
 </button>
 
-<button onclick="comingSoon()">
-🔐 ورود به حساب کاربری
+<button onclick="openLawyerAuth()">
+
+📋 پیگیری درخواست عضویت
+
 </button>
 
-<button onclick="comingSoon()">
-📋 وضعیت احراز صلاحیت
-</button>
+<button onclick="goDashboardHome()">
 
-</div>
+بازگشت به صفحه اصلی پلتفرم
 
-<div class="card">
-
-<strong>مدیریت خدمات حقوقی</strong>
-
-<button onclick="comingSoon()">
-👤 مدیریت پروفایل و رزومه
-</button>
-
-<button onclick="comingSoon()">
-🔵 مدیریت وضعیت آنلاین و آفلاین
-</button>
-
-<button onclick="comingSoon()">
-💬 درخواست‌های مشاوره
-</button>
-
-<button onclick="comingSoon()">
-⚖ درخواست‌های وکالت
-</button>
-
-<button onclick="comingSoon()">
-📝 سفارش تنظیم اوراق قضایی
-</button>
-
-<button onclick="comingSoon()">
-📅 تقویم کاری و نوبت‌دهی
-</button>
-
-<button onclick="comingSoon()">
-💰 مدیریت تعرفه خدمات
 </button>
 
 </div>
 
-<div class="card">
+</section>
 
-<strong>امور مالی و حرفه‌ای</strong>
 
-<button onclick="comingSoon()">
-💳 درآمد و تسویه‌حساب
+<!-- محیط اختصاصی وکیل -->
+
+<div id="lawyerWorkspace" hidden>
+
+
+<!-- صفحه خانه -->
+
+<section id="dashboardHome"
+class="dashboardPage active">
+
+
+<!-- کارت معرفی وکیل -->
+
+<div class="lawyerWelcomeCard">
+
+<div class="lawyerIdentity">
+
+<div class="lawyerAvatar">⚖</div>
+
+<div class="lawyerIdentityInfo">
+
+<h2>
+
+<span id="dashboardLawyerName">
+
+وکیل آزمایشی
+
+</span>
+
+<span id="dashboardBlueTick"
+class="professionalBadge" hidden>
+
+🔷
+
+</span>
+
+</h2>
+
+<p id="dashboardLawyerLicense">
+
+شماره پروانه وکالت
+
+</p>
+
+<p id="dashboardLawyerLocation">
+
+محل فعالیت
+
+</p>
+
+</div>
+
+</div>
+
+<div id="dashboardVerification"
+class="verificationBadge verificationPending">
+
+🟡 در انتظار بررسی
+
+</div>
+
+</div>
+
+
+<div id="serviceRestriction"
+class="dashboardNotice">
+
+تا زمان تأیید صلاحیت حرفه‌ای،
+ارائه خدمات به کاربران امکان‌پذیر نیست.
+
+</div>
+
+
+<!-- وضعیت فعالیت -->
+
+<div class="availabilityCard">
+
+<div class="availabilityHeader">
+
+<h3>وضعیت فعالیت حرفه‌ای</h3>
+
+<span id="currentAvailability">
+
+⚪ آفلاین
+
+</span>
+
+</div>
+
+<div class="availabilityOptions">
+
+<button id="availabilityOnline"
+class="availabilityOption"
+onclick="setLawyerAvailability('online')"
+disabled>
+
+<span class="statusDot statusOnline"></span>
+
+آنلاین
+
 </button>
 
-<button onclick="comingSoon()">
-📊 گزارش عملکرد
+<button id="availabilityBusy"
+class="availabilityOption"
+onclick="setLawyerAvailability('busy')"
+disabled>
+
+<span class="statusDot statusBusy"></span>
+
+مشغول
+
 </button>
 
-<button onclick="comingSoon()">
-⭐ امتیازات و نظرات مشتریان
-</button>
+<button id="availabilityOffline"
+class="availabilityOption selected"
+onclick="setLawyerAvailability('offline')"
+disabled>
 
-<button onclick="comingSoon()">
-🔷 درخواست تیک آبی
-</button>
+<span class="statusDot statusOffline"></span>
 
-<button onclick="comingSoon()">
-🎧 پشتیبانی وکلا
+آفلاین
+
 </button>
 
 </div>
 
-<button class="primary" onclick="goHome()">
-بازگشت به صفحه اصلی
+</div>
+
+
+<!-- آمار داشبورد -->
+
+<div class="dashboardStats">
+
+<div class="statCard">
+
+<div class="statIcon">📋</div>
+
+<div id="statNewRequests"
+class="statValue">۰</div>
+
+<div class="statLabel">
+
+درخواست‌های جدید
+
+</div>
+
+</div>
+
+
+<div class="statCard">
+
+<div class="statIcon">📁</div>
+
+<div id="statActiveCases"
+class="statValue">۰</div>
+
+<div class="statLabel">
+
+پرونده‌های فعال
+
+</div>
+
+</div>
+
+
+<div class="statCard">
+
+<div class="statIcon">📅</div>
+
+<div id="statTodayEvents"
+class="statValue">۰</div>
+
+<div class="statLabel">
+
+برنامه‌های امروز
+
+</div>
+
+</div>
+
+
+<div class="statCard">
+
+<div class="statIcon">💰</div>
+
+<div id="statMonthlyIncome"
+class="statValue">۰</div>
+
+<div class="statLabel">
+
+درآمد این ماه ـ تومان
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- دستیار حرفه‌ای -->
+
+<div class="professionalAssistantCard">
+
+<span class="assistantLabel">
+
+دفتر کار دیجیتال
+
+</span>
+
+<h2>📅 دستیار حرفه‌ای وکیل</h2>
+
+<p>
+
+مدیریت پرونده‌ها، جلسات دادرسی،
+مهلت‌های قانونی، برنامه‌های کاری
+و وظایف حرفه‌ای در یک محیط اختصاصی.
+
+</p>
+
+<div class="assistantFeatures">
+
+<div class="assistantFeature">
+
+📅 تقویم کاری
+
+</div>
+
+<div class="assistantFeature">
+
+📁 مدیریت پرونده‌ها
+
+</div>
+
+<div class="assistantFeature">
+
+⏳ مهلت‌های قانونی
+
+</div>
+
+<div class="assistantFeature">
+
+🤖 دستیار هوش مصنوعی
+
+</div>
+
+</div>
+
+<button class="assistantOpenButton"
+onclick="showDashboardPage('assistant')">
+
+ورود به دستیار حرفه‌ای
+
 </button>
+
+</div>
+
+
+<!-- خدمات حقوقی -->
+
+<div class="dashboardSectionTitle">
+
+<h2>مدیریت خدمات حقوقی</h2>
+
+</div>
+
+<div class="dashboardMenuGrid">
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('consultation')">
+
+<span class="dashboardMenuIcon">💬</span>
+
+<span class="dashboardMenuLabel">
+
+مشاوره حقوقی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('representation')">
+
+<span class="dashboardMenuIcon">⚖️</span>
+
+<span class="dashboardMenuLabel">
+
+درخواست‌های وکالت
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('documents')">
+
+<span class="dashboardMenuIcon">📝</span>
+
+<span class="dashboardMenuLabel">
+
+تنظیم اوراق قضایی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('pricing')">
+
+<span class="dashboardMenuIcon">💵</span>
+
+<span class="dashboardMenuLabel">
+
+تعرفه خدمات
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('appointments')">
+
+<span class="dashboardMenuIcon">🕐</span>
+
+<span class="dashboardMenuLabel">
+
+مدیریت نوبت‌ها
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('reviews')">
+
+<span class="dashboardMenuIcon">⭐</span>
+
+<span class="dashboardMenuLabel">
+
+امتیازات و نظرات
+
+</span>
+
+</button>
+
+</div>
+
+
+<!-- امور حرفه‌ای -->
+
+<div class="dashboardSectionTitle">
+
+<h2>امور حرفه‌ای و مدیریتی</h2>
+
+</div>
+
+<div class="dashboardMenuGrid">
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('profile')">
+
+<span class="dashboardMenuIcon">👤</span>
+
+<span class="dashboardMenuLabel">
+
+پروفایل و رزومه
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('blueTick')">
+
+<span class="dashboardMenuIcon">🔷</span>
+
+<span class="dashboardMenuLabel">
+
+مدیریت تیک آبی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('membership')">
+
+<span class="dashboardMenuIcon">📁</span>
+
+<span class="dashboardMenuLabel">
+
+اسناد و مدارک عضویت
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('reports')">
+
+<span class="dashboardMenuIcon">📊</span>
+
+<span class="dashboardMenuLabel">
+
+گزارش عملکرد
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('support')">
+
+<span class="dashboardMenuIcon">🎧</span>
+
+<span class="dashboardMenuLabel">
+
+پشتیبانی اختصاصی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('settings')">
+
+<span class="dashboardMenuIcon">⚙️</span>
+
+<span class="dashboardMenuLabel">
+
+تنظیمات
+
+</span>
+
+</button>
+
+</div>
+
+
+<!-- برنامه‌های امروز -->
+
+<div class="dashboardSectionTitle">
+
+<h2>برنامه‌های امروز</h2>
+
+<span id="dashboardTodayDate"></span>
+
+</div>
+
+<div id="dashboardTodayEvents"
+class="dashboardActivityList">
+
+<div class="dashboardEmptyState">
+
+<span class="dashboardEmptyIcon">📅</span>
+
+هنوز برنامه‌ای برای امروز ثبت نشده است.
+
+</div>
+
+</div>
+
+
+<!-- فعالیت‌های اخیر -->
+
+<div class="dashboardSectionTitle">
+
+<h2>فعالیت‌های اخیر</h2>
+
+</div>
+
+<div id="dashboardRecentActivities"
+class="dashboardActivityList">
+
+<div class="dashboardEmptyState">
+
+<span class="dashboardEmptyIcon">📋</span>
+
+فعالیتی ثبت نشده است.
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- صفحه درخواست‌ها -->
+
+<section id="dashboardRequests"
+class="dashboardPage">
+
+<div class="dashboardSectionTitle">
+
+<h2>📋 مدیریت درخواست‌ها</h2>
+
+</div>
+
+<div class="dashboardMenuGrid">
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('consultation')">
+
+<span class="dashboardMenuIcon">💬</span>
+
+<span class="dashboardMenuLabel">
+
+درخواست مشاوره
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('representation')">
+
+<span class="dashboardMenuIcon">⚖️</span>
+
+<span class="dashboardMenuLabel">
+
+درخواست وکالت
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('documents')">
+
+<span class="dashboardMenuIcon">📝</span>
+
+<span class="dashboardMenuLabel">
+
+سفارش اوراق قضایی
+
+</span>
+
+</button>
+
+</div>
+
+<div class="dashboardActivityList">
+
+<div class="dashboardEmptyState">
+
+<span class="dashboardEmptyIcon">📭</span>
+
+درخواست جدیدی وجود ندارد.
+
+</div>
+
+</div>
+
+</section>
+
+
+<!-- صفحه دستیار حرفه‌ای -->
+
+<section id="dashboardAssistant"
+class="dashboardPage">
+
+<div class="professionalAssistantCard">
+
+<span class="assistantLabel">
+
+دفتر کار دیجیتال اختصاصی
+
+</span>
+
+<h2>دستیار حرفه‌ای وکیل</h2>
+
+<p>
+
+محیط یکپارچه مدیریت امور حرفه‌ای،
+پرونده‌ها و برنامه‌های کاری وکیل؛
+مستقل از دریافت موکل از طریق پلتفرم.
+
+</p>
+
+</div>
+
+<div class="dashboardSectionTitle">
+
+<h2>ابزارهای مدیریت حرفه‌ای</h2>
+
+</div>
+
+<div class="dashboardMenuGrid">
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('calendar')">
+
+<span class="dashboardMenuIcon">📅</span>
+
+<span class="dashboardMenuLabel">
+
+تقویم کاری شمسی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('cases')">
+
+<span class="dashboardMenuIcon">📁</span>
+
+<span class="dashboardMenuLabel">
+
+مدیریت پرونده‌ها
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('hearings')">
+
+<span class="dashboardMenuIcon">⚖️</span>
+
+<span class="dashboardMenuLabel">
+
+اوقات دادرسی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('deadlines')">
+
+<span class="dashboardMenuIcon">⏳</span>
+
+<span class="dashboardMenuLabel">
+
+مهلت‌های قانونی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('tasks')">
+
+<span class="dashboardMenuIcon">✅</span>
+
+<span class="dashboardMenuLabel">
+
+فهرست وظایف
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('notes')">
+
+<span class="dashboardMenuIcon">📝</span>
+
+<span class="dashboardMenuLabel">
+
+یادداشت‌های خصوصی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('workingHours')">
+
+<span class="dashboardMenuIcon">🕐</span>
+
+<span class="dashboardMenuLabel">
+
+تنظیم ساعات کاری
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('reminders')">
+
+<span class="dashboardMenuIcon">🔔</span>
+
+<span class="dashboardMenuLabel">
+
+یادآوری‌ها
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('workReports')">
+
+<span class="dashboardMenuIcon">📊</span>
+
+<span class="dashboardMenuLabel">
+
+گزارش فعالیت‌ها
+
+</span>
+
+</button>
+
+</div>
+
+
+<!-- دستیار هوش مصنوعی -->
+
+<div class="professionalAssistantCard">
+
+<span class="assistantLabel">
+
+در نقشه توسعه
+
+</span>
+
+<h2>🤖 دستیار هوش مصنوعی حقوقی</h2>
+
+<p>
+
+ابزار کمکی برای تحلیل مستندات،
+مدیریت پرونده‌ها، پژوهش حقوقی
+و تهیه پیش‌نویس اوراق قضایی.
+
+</p>
+
+<div class="assistantFeatures">
+
+<div class="assistantFeature">
+
+تحلیل اسناد
+
+</div>
+
+<div class="assistantFeature">
+
+خلاصه‌سازی پرونده
+
+</div>
+
+<div class="assistantFeature">
+
+استخراج مهلت‌ها
+
+</div>
+
+<div class="assistantFeature">
+
+پیش‌نویس لوایح
+
+</div>
+
+<div class="assistantFeature">
+
+جست‌وجوی قوانین
+
+</div>
+
+<div class="assistantFeature">
+
+پیشنهاد اقدامات
+
+</div>
+
+</div>
+
+<button class="assistantOpenButton"
+onclick="openDashboardFeature('ai')">
+
+ورود به دستیار هوش مصنوعی
+
+</button>
+
+</div>
+
+<div class="dashboardNotice">
+
+امکانات هوش مصنوعی در نسخه‌های آینده
+توسعه خواهند یافت. نتایج تحلیل‌ها و
+محاسبات حقوقی باید توسط وکیل بررسی شوند.
+
+</div>
+
+</section>
+
+
+<!-- صفحه درآمد -->
+
+<section id="dashboardIncome"
+class="dashboardPage">
+
+<div class="dashboardSectionTitle">
+
+<h2>💰 مدیریت امور مالی</h2>
+
+</div>
+
+<div class="dashboardStats">
+
+<div class="statCard">
+
+<div class="statIcon">💵</div>
+
+<div class="statValue">۰</div>
+
+<div class="statLabel">
+
+کل درآمد ـ تومان
+
+</div>
+
+</div>
+
+
+<div class="statCard">
+
+<div class="statIcon">💳</div>
+
+<div class="statValue">۰</div>
+
+<div class="statLabel">
+
+موجودی قابل تسویه
+
+</div>
+
+</div>
+
+
+<div class="statCard">
+
+<div class="statIcon">⏳</div>
+
+<div class="statValue">۰</div>
+
+<div class="statLabel">
+
+در انتظار تسویه
+
+</div>
+
+</div>
+
+
+<div class="statCard">
+
+<div class="statIcon">📊</div>
+
+<div class="statValue">۰</div>
+
+<div class="statLabel">
+
+کارمزد پلتفرم
+
+</div>
+
+</div>
+
+</div>
+
+<div class="dashboardMenuGrid">
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('transactions')">
+
+<span class="dashboardMenuIcon">📋</span>
+
+<span class="dashboardMenuLabel">
+
+تاریخچه تراکنش‌ها
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('settlement')">
+
+<span class="dashboardMenuIcon">💳</span>
+
+<span class="dashboardMenuLabel">
+
+تسویه‌حساب
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('financialReports')">
+
+<span class="dashboardMenuIcon">📊</span>
+
+<span class="dashboardMenuLabel">
+
+گزارش مالی
+
+</span>
+
+</button>
+
+</div>
+
+<div class="dashboardNotice">
+
+این بخش آزمایشی است و هیچ تراکنش
+یا تسویه‌حساب واقعی انجام نمی‌شود.
+
+</div>
+
+</section>
+
+
+<!-- صفحه حساب من -->
+
+<section id="dashboardAccount"
+class="dashboardPage">
+
+<div class="dashboardSectionTitle">
+
+<h2>👤 حساب کاربری من</h2>
+
+</div>
+
+<div id="dashboardAccountDetails"
+class="lawyerWelcomeCard">
+
+اطلاعات حساب کاربری
+
+</div>
+
+<div class="dashboardMenuGrid">
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('profile')">
+
+<span class="dashboardMenuIcon">👤</span>
+
+<span class="dashboardMenuLabel">
+
+ویرایش پروفایل
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('verification')">
+
+<span class="dashboardMenuIcon">📋</span>
+
+<span class="dashboardMenuLabel">
+
+احراز صلاحیت
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('membership')">
+
+<span class="dashboardMenuIcon">📄</span>
+
+<span class="dashboardMenuLabel">
+
+فرم عضویت PDF
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('blueTick')">
+
+<span class="dashboardMenuIcon">🔷</span>
+
+<span class="dashboardMenuLabel">
+
+تیک آبی
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('settings')">
+
+<span class="dashboardMenuIcon">⚙️</span>
+
+<span class="dashboardMenuLabel">
+
+تنظیمات حساب
+
+</span>
+
+</button>
+
+
+<button class="dashboardMenuItem"
+onclick="openDashboardFeature('support')">
+
+<span class="dashboardMenuIcon">🎧</span>
+
+<span class="dashboardMenuLabel">
+
+پشتیبانی
+
+</span>
+
+</button>
+
+</div>
+
+<button class="danger"
+onclick="logoutDashboardLawyer()">
+
+خروج از حساب کاربری
+
+</button>
+
+<button onclick="goDashboardHome()">
+
+بازگشت به صفحه اصلی پلتفرم
+
+</button>
+
+</section>
+
+</div>
 
 </main>
 
+
+<!-- نوار ناوبری ثابت پایین -->
+
+<nav id="dashboardBottomNav"
+class="dashboardBottomNav"
+aria-label="ناوبری پنل وکلا"
+hidden>
+
+
+<button class="dashboardNavItem active"
+data-page="home"
+onclick="showDashboardPage('home')">
+
+<span class="dashboardNavIcon">🏠</span>
+
+<span class="dashboardNavLabel">
+
+خانه
+
+</span>
+
+</button>
+
+
+<button class="dashboardNavItem"
+data-page="requests"
+onclick="showDashboardPage('requests')">
+
+<span class="dashboardNavIcon">📋</span>
+
+<span class="dashboardNavLabel">
+
+درخواست‌ها
+
+</span>
+
+</button>
+
+
+<button class="dashboardNavItem assistantNav"
+data-page="assistant"
+onclick="showDashboardPage('assistant')">
+
+<span class="dashboardNavIcon">📅</span>
+
+<span class="dashboardNavLabel">
+
+دستیار حرفه‌ای
+
+</span>
+
+</button>
+
+
+<button class="dashboardNavItem"
+data-page="income"
+onclick="showDashboardPage('income')">
+
+<span class="dashboardNavIcon">💰</span>
+
+<span class="dashboardNavLabel">
+
+درآمد
+
+</span>
+
+</button>
+
+
+<button class="dashboardNavItem"
+data-page="account"
+onclick="showDashboardPage('account')">
+
+<span class="dashboardNavIcon">👤</span>
+
+<span class="dashboardNavLabel">
+
+حساب من
+
+</span>
+
+</button>
+
+</nav>
+
+
 <footer>
 
-پلتفرم اختصاصی وکلا
+دفتر کار دیجیتال وکلا
 
 <br>
 
-نسخه آزمایشی V6.2
+نسخه آزمایشی V9.0
 
 </footer>
 
-<script>
 
-function comingSoon(){
-alert("این بخش در نسخه‌های بعدی فعال خواهد شد.");
-}
-
-function goHome(){
-window.location.href="index.html?v=6.2";
-}
-
-</script>
+<script src="js/lawyer-dashboard.js?v=9.0"></script>
 
 </body>
 
