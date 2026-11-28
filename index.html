@@ -3,92 +3,135 @@
 
 <head>
 
-<meta charset="UTF-8">
+    <meta charset="UTF-8">
 
-<meta name="viewport"
-content="width=device-width, initial-scale=1">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
-<title>پلتفرم خدمات حقوقی</title>
+    <title>پلتفرم خدمات حقوقی</title>
 
-<link rel="stylesheet" href="css/style.css?v=6.2">
+    <link rel="stylesheet"
+          href="css/style.css?v=6.2">
 
 </head>
 
 <body>
 
-<header>
+    <header>
 
-<div class="logo">⚖</div>
+        <div class="logo">⚖️</div>
 
-<h1>پلتفرم خدمات حقوقی</h1>
+        <h1 data-platform-name>
+            پلتفرم خدمات حقوقی
+        </h1>
 
-<p>دسترسی آسان به خدمات حقوقی تخصصی</p>
+        <p>
+            دسترسی آسان به خدمات حقوقی و قضایی
+        </p>
 
-</header>
+    </header>
 
-<main>
+    <main>
 
-<h2>به پلتفرم خدمات حقوقی خوش آمدید</h2>
+        <div class="card center">
 
-<p class="description">
-لطفاً محیط کاربری خود را انتخاب کنید.
-</p>
+            <h2>به پلتفرم خدمات حقوقی خوش آمدید</h2>
 
-<div class="card center shadow">
+            <p>
+                لطفاً محیط موردنظر خود را انتخاب کنید.
+            </p>
 
-<div class="icon">👤</div>
+        </div>
 
-<h2>محیط اختصاصی مشتریان</h2>
 
-<p class="description">
-دریافت مشاوره حقوقی، انتخاب وکیل،
-درخواست وکالت و تنظیم اوراق قضایی
-</p>
+        <div class="card center">
 
-<button class="primary"
-onclick="window.location.href='customer.html?v=6.2'">
+            <div class="icon">👤</div>
 
-ورود به محیط مشتریان
+            <h2>ورود کاربران</h2>
 
-</button>
+            <p>
+                دریافت مشاوره حقوقی، انتخاب وکیل
+                و درخواست تنظیم اوراق قضایی
+            </p>
 
-</div>
+            <button onclick="openCustomer()">
 
-<div class="card center shadow">
+                ورود به محیط کاربران
 
-<div class="icon">⚖</div>
+            </button>
 
-<h2>محیط اختصاصی وکلا</h2>
+        </div>
 
-<p class="description">
-ارائه خدمات حقوقی، مدیریت درخواست‌ها،
-مشاوره و مدیریت امور حرفه‌ای
-</p>
 
-<button class="primary"
-onclick="window.location.href='lawyer.html?v=6.2'">
+        <div class="card center">
 
-ورود به محیط وکلا
+            <div class="icon">⚖️</div>
 
-</button>
+            <h2>ورود وکلا</h2>
 
-</div>
+            <p>
+                ثبت‌نام، ارائه خدمات حقوقی
+                و دسترسی به دفتر کار دیجیتال وکلا
+            </p>
 
-</main>
+            <button onclick="openLawyer()">
 
-<footer>
+                ورود به محیط وکلا
 
-پلتفرم جامع خدمات حقوقی
+            </button>
 
-<br>
+        </div>
 
-تمام حقوق محفوظ است.
 
-<br>
+        <div class="notice">
 
-نسخه آزمایشی V6.2
+            این پلتفرم در مرحله توسعه و آزمایش است.
+            لطفاً از اطلاعات واقعی و محرمانه استفاده نکنید.
 
-</footer>
+        </div>
+
+    </main>
+
+
+    <footer>
+
+        <span data-platform-name>
+            پلتفرم خدمات حقوقی
+        </span>
+
+        <br>
+
+        <span data-platform-version-title>
+            نسخه آزمایشی V9.0.1
+        </span>
+
+    </footer>
+
+
+    <script src="js/config.js?v=9.0.1"></script>
+
+    <script src="js/platform-ui.js?v=9.0.1"></script>
+
+
+    <script>
+
+        function openCustomer() {
+
+            window.location.href =
+                "customer.html?v=9.0.1";
+
+        }
+
+
+        function openLawyer() {
+
+            window.location.href =
+                "lawyer.html?v=9.0.1";
+
+        }
+
+    </script>
 
 </body>
 
