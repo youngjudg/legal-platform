@@ -1,0 +1,944 @@
+/* Lawyer Dashboard */
+/* Version 9.0 */
+
+:root {
+
+    --ld-navy: #183153;
+    --ld-dark: #10243e;
+    --ld-gold: #c5a059;
+    --ld-background: #f3f5f9;
+    --ld-white: #ffffff;
+    --ld-text: #263548;
+    --ld-muted: #758195;
+    --ld-border: #e3e8ef;
+    --ld-green: #16865c;
+    --ld-orange: #e69a24;
+    --ld-red: #c74444;
+    --ld-blue: #2878ce;
+
+}
+
+
+/* ساختار اصلی صفحه */
+
+body.lawyerDashboard {
+
+    margin: 0;
+    background: var(--ld-background);
+    color: var(--ld-text);
+    font-family: Tahoma, Arial, sans-serif;
+    direction: rtl;
+    padding-bottom: 100px;
+
+}
+
+.lawyerDashboard * {
+
+    box-sizing: border-box;
+
+}
+
+.lawyerDashboard main {
+
+    width: 100%;
+    max-width: 1100px;
+    margin: auto;
+    padding: 16px;
+
+}
+
+
+/* سربرگ اختصاصی */
+
+.dashboardHeader {
+
+    background: linear-gradient(
+        135deg,
+        var(--ld-dark),
+        var(--ld-navy)
+    );
+
+    color: white;
+    padding: 22px 18px;
+    border-bottom: 4px solid var(--ld-gold);
+
+}
+
+.dashboardHeaderInner {
+
+    max-width: 1100px;
+    margin: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+}
+
+.dashboardBrand {
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+}
+
+.dashboardLogo {
+
+    width: 50px;
+    height: 50px;
+    border: 1px solid var(--ld-gold);
+    border-radius: 15px;
+    display: grid;
+    place-items: center;
+    font-size: 28px;
+    color: var(--ld-gold);
+
+}
+
+.dashboardBrand h1 {
+
+    font-size: 19px;
+    margin: 0 0 7px;
+
+}
+
+.dashboardBrand p {
+
+    font-size: 12px;
+    margin: 0;
+    color: #d3dce9;
+
+}
+
+.dashboardHeaderActions {
+
+    display: flex;
+    gap: 8px;
+
+}
+
+.dashboardIconButton {
+
+    position: relative;
+    width: 42px;
+    height: 42px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #ffffff30;
+    border-radius: 12px;
+    background: #ffffff12;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+
+}
+
+.notificationBadge {
+
+    position: absolute;
+    top: -5px;
+    left: -5px;
+    min-width: 18px;
+    height: 18px;
+    padding: 2px;
+    background: var(--ld-red);
+    color: white;
+    border-radius: 20px;
+    font-size: 10px;
+
+}
+
+
+/* کارت معرفی وکیل */
+
+.lawyerWelcomeCard {
+
+    background: white;
+    border: 1px solid var(--ld-border);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 18px #18315308;
+
+}
+
+.lawyerIdentity {
+
+    display: flex;
+    align-items: center;
+    gap: 15px;
+
+}
+
+.lawyerAvatar {
+
+    width: 72px;
+    height: 72px;
+    min-width: 72px;
+    background: #edf1f7;
+    color: var(--ld-navy);
+    border: 2px solid var(--ld-gold);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 34px;
+
+}
+
+.lawyerIdentityInfo {
+
+    flex: 1;
+    min-width: 0;
+
+}
+
+.lawyerIdentityInfo h2 {
+
+    margin: 0 0 8px;
+    font-size: 19px;
+    color: var(--ld-navy);
+    overflow-wrap: anywhere;
+
+}
+
+.lawyerIdentityInfo p {
+
+    margin: 5px 0;
+    color: var(--ld-muted);
+    font-size: 13px;
+
+}
+
+.professionalBadge {
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ld-blue);
+    font-size: 18px;
+
+}
+
+
+/* وضعیت احراز صلاحیت */
+
+.verificationBadge {
+
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    margin-top: 12px;
+
+}
+
+.verificationPending {
+
+    background: #fff5dc;
+    color: #956500;
+
+}
+
+.verificationReviewing {
+
+    background: #e7f1ff;
+    color: #245eac;
+
+}
+
+.verificationIncomplete {
+
+    background: #fff0df;
+    color: #a65d0a;
+
+}
+
+.verificationApproved {
+
+    background: #e2f6ec;
+    color: #16865c;
+
+}
+
+.verificationRejected {
+
+    background: #ffe8e8;
+    color: #b83737;
+
+}
+
+.verificationSuspended {
+
+    background: #eceef1;
+    color: #414854;
+
+}
+
+
+/* وضعیت فعالیت وکیل */
+
+.availabilityCard {
+
+    background: white;
+    border: 1px solid var(--ld-border);
+    border-radius: 18px;
+    padding: 16px;
+    margin-bottom: 18px;
+
+}
+
+.availabilityHeader {
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+}
+
+.availabilityHeader h3 {
+
+    font-size: 15px;
+    margin: 0;
+    color: var(--ld-navy);
+
+}
+
+.availabilityOptions {
+
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 15px;
+
+}
+
+.availabilityOption {
+
+    background: #f5f7fa;
+    border: 1px solid var(--ld-border);
+    color: var(--ld-text);
+    border-radius: 12px;
+    font-size: 12px;
+    padding: 12px 5px;
+    margin: 0;
+    cursor: pointer;
+
+}
+
+.availabilityOption.selected {
+
+    background: var(--ld-navy);
+    color: white;
+    border-color: var(--ld-navy);
+
+}
+
+.availabilityOption:disabled {
+
+    opacity: 0.5;
+    cursor: not-allowed;
+
+}
+
+.statusDot {
+
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-left: 5px;
+
+}
+
+.statusOnline {
+
+    background: var(--ld-green);
+
+}
+
+.statusBusy {
+
+    background: var(--ld-orange);
+
+}
+
+.statusOffline {
+
+    background: #8d96a4;
+
+}
+
+
+/* کارت‌های آماری داشبورد */
+
+.dashboardStats {
+
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
+
+}
+
+.statCard {
+
+    background: white;
+    border: 1px solid var(--ld-border);
+    border-radius: 18px;
+    padding: 16px;
+    min-width: 0;
+    box-shadow: 0 3px 12px #18315306;
+
+}
+
+.statIcon {
+
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: #edf1f7;
+    font-size: 22px;
+    margin-bottom: 12px;
+
+}
+
+.statValue {
+
+    font-size: 23px;
+    font-weight: bold;
+    color: var(--ld-navy);
+    overflow-wrap: anywhere;
+
+}
+
+.statLabel {
+
+    font-size: 12px;
+    color: var(--ld-muted);
+    margin-top: 8px;
+    line-height: 1.8;
+
+}
+
+.statCaption {
+
+    font-size: 11px;
+    color: var(--ld-green);
+    margin-top: 8px;
+
+}
+
+
+/* عنوان بخش‌ها */
+
+.dashboardSectionTitle {
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 25px 0 14px;
+
+}
+
+.dashboardSectionTitle h2 {
+
+    color: var(--ld-navy);
+    font-size: 17px;
+    margin: 0;
+
+}
+
+.dashboardSectionTitle span {
+
+    color: var(--ld-muted);
+    font-size: 12px;
+
+}
+
+
+/* شبکه امکانات پنل */
+
+.dashboardMenuGrid {
+
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+
+}
+
+.dashboardMenuItem {
+
+    position: relative;
+    background: white;
+    border: 1px solid var(--ld-border);
+    border-radius: 16px;
+    padding: 16px 6px;
+    margin: 0;
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--ld-text);
+    cursor: pointer;
+    transition: 0.2s;
+
+}
+
+.dashboardMenuItem:hover {
+
+    border-color: var(--ld-gold);
+    background: #fafbfd;
+
+}
+
+.dashboardMenuIcon {
+
+    font-size: 28px;
+
+}
+
+.dashboardMenuLabel {
+
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1.7;
+    text-align: center;
+
+}
+
+.dashboardMenuCount {
+
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    min-width: 20px;
+    padding: 4px;
+    background: var(--ld-red);
+    color: white;
+    font-size: 10px;
+    border-radius: 20px;
+
+}
+
+
+/* دستیار حرفه‌ای وکیل */
+
+.professionalAssistantCard {
+
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(
+        135deg,
+        #10243e,
+        #24476d
+    );
+    border: 1px solid var(--ld-gold);
+    border-radius: 22px;
+    color: white;
+    padding: 22px;
+    margin: 22px 0;
+
+}
+
+.assistantLabel {
+
+    display: inline-block;
+    background: #c5a05925;
+    border: 1px solid var(--ld-gold);
+    color: #f0d69f;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+
+}
+
+.professionalAssistantCard h2 {
+
+    color: white;
+    font-size: 21px;
+    margin: 15px 0;
+
+}
+
+.professionalAssistantCard p {
+
+    color: #dce5f0;
+    font-size: 13px;
+    line-height: 2;
+
+}
+
+.assistantFeatures {
+
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+    margin: 18px 0;
+
+}
+
+.assistantFeature {
+
+    background: #ffffff10;
+    border: 1px solid #ffffff20;
+    border-radius: 12px;
+    padding: 12px 8px;
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.8;
+
+}
+
+.assistantOpenButton {
+
+    width: 100%;
+    background: var(--ld-gold);
+    color: var(--ld-dark);
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    margin: 8px 0 0;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+
+}
+
+
+/* برنامه‌ها و فعالیت‌های اخیر */
+
+.dashboardActivityList {
+
+    background: white;
+    border: 1px solid var(--ld-border);
+    border-radius: 18px;
+    padding: 10px 15px;
+    margin-bottom: 20px;
+
+}
+
+.dashboardActivityItem {
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--ld-border);
+
+}
+
+.dashboardActivityItem:last-child {
+
+    border-bottom: none;
+
+}
+
+.activityIcon {
+
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    display: grid;
+    place-items: center;
+    background: #edf1f7;
+    border-radius: 12px;
+    font-size: 20px;
+
+}
+
+.activityContent {
+
+    flex: 1;
+    min-width: 0;
+
+}
+
+.activityContent h4 {
+
+    margin: 0 0 7px;
+    font-size: 13px;
+    color: var(--ld-navy);
+
+}
+
+.activityContent p {
+
+    margin: 0;
+    color: var(--ld-muted);
+    font-size: 11px;
+    line-height: 1.8;
+
+}
+
+.activityTime {
+
+    font-size: 11px;
+    color: var(--ld-muted);
+
+}
+
+
+/* پیام‌های سامانه */
+
+.dashboardNotice {
+
+    background: #fff7e6;
+    border: 1px solid #ead3a1;
+    border-right: 4px solid var(--ld-gold);
+    color: #785b20;
+    border-radius: 12px;
+    padding: 15px;
+    font-size: 13px;
+    line-height: 2;
+    margin-bottom: 18px;
+
+}
+
+.dashboardEmptyState {
+
+    text-align: center;
+    padding: 25px 15px;
+    color: var(--ld-muted);
+    font-size: 13px;
+    line-height: 2;
+
+}
+
+.dashboardEmptyIcon {
+
+    display: block;
+    font-size: 38px;
+    margin-bottom: 12px;
+
+}
+
+
+/* صفحات داخلی پنل */
+
+.dashboardPage {
+
+    display: none;
+
+}
+
+.dashboardPage.active {
+
+    display: block;
+
+}
+
+.dashboardPage[hidden] {
+
+    display: none !important;
+
+}
+
+
+/* نوار ناوبری پایین صفحه */
+
+.dashboardBottomNav {
+
+    position: fixed;
+    right: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1000;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: white;
+    border-top: 1px solid var(--ld-border);
+    box-shadow: 0 -4px 20px #18315312;
+    padding: 8px 4px;
+    padding-bottom: calc(
+        8px + env(safe-area-inset-bottom, 0px)
+    );
+
+}
+
+.dashboardNavItem {
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: var(--ld-muted);
+    padding: 8px 2px;
+    margin: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    min-width: 0;
+
+}
+
+.dashboardNavIcon {
+
+    font-size: 23px;
+
+}
+
+.dashboardNavLabel {
+
+    font-size: 10px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.5;
+
+}
+
+.dashboardNavItem.active {
+
+    background: #edf1f7;
+    color: var(--ld-navy);
+
+}
+
+
+/* دکمه مرکزی دستیار حرفه‌ای */
+
+.dashboardNavItem.assistantNav {
+
+    color: var(--ld-navy);
+
+}
+
+.assistantNav .dashboardNavIcon {
+
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    background: var(--ld-navy);
+    color: var(--ld-gold);
+    border: 2px solid var(--ld-gold);
+    border-radius: 16px;
+    margin-top: -25px;
+    box-shadow: 0 4px 12px #18315330;
+
+}
+
+.assistantNav.active .dashboardNavIcon {
+
+    background: var(--ld-gold);
+    color: var(--ld-navy);
+
+}
+
+
+/* دسترسی با صفحه‌کلید */
+
+.lawyerDashboard button:focus-visible {
+
+    outline: 3px solid var(--ld-gold);
+    outline-offset: 3px;
+
+}
+
+.lawyerDashboard [hidden] {
+
+    display: none !important;
+
+}
+
+
+/* نمایش مناسب گوشی‌های کوچک */
+
+@media (max-width: 360px) {
+
+    .dashboardBrand h1 {
+
+        font-size: 15px;
+
+    }
+
+    .dashboardLogo {
+
+        width: 40px;
+        height: 40px;
+
+    }
+
+    .dashboardMenuLabel {
+
+        font-size: 11px;
+
+    }
+
+    .dashboardNavLabel {
+
+        font-size: 9px;
+
+    }
+
+    .statValue {
+
+        font-size: 19px;
+
+    }
+
+}
+
+
+/* نمایش مناسب تبلت و رایانه */
+
+@media (min-width: 768px) {
+
+    .lawyerDashboard main {
+
+        padding: 25px;
+
+    }
+
+    .dashboardStats {
+
+        grid-template-columns: repeat(4, 1fr);
+
+    }
+
+    .dashboardMenuGrid {
+
+        grid-template-columns: repeat(4, 1fr);
+
+    }
+
+    .dashboardMenuItem {
+
+        min-height: 130px;
+
+    }
+
+    .assistantFeatures {
+
+        grid-template-columns: repeat(4, 1fr);
+
+    }
+
+    .dashboardBottomNav {
+
+        max-width: 800px;
+        margin: auto;
+        border-radius: 20px 20px 0 0;
+
+    }
+
+    .dashboardNavLabel {
+
+        font-size: 12px;
+
+    }
+
+}
