@@ -761,4 +761,459 @@ function validateLawyerProfessionalDates() {
 
             "تاریخ پایان اعتبار پروانه را وارد کنید.",
 
-            "expiryDate
+            "expiryDate"
+
+        );
+
+    }
+
+    if (dates.expiryDate < dates.currentIssueDate) {
+
+        return lawyerValidationError(
+
+            "تاریخ پایان اعتبار نمی‌تواند قبل از صدور یا آخرین تمدید پروانه باشد.",
+
+            "expiryDate"
+
+        );
+
+    }
+
+    if (dates.expiryDate < today) {
+
+        return lawyerValidationError(
+
+            "پروانه منقضی شده است. برای ثبت‌نام اولیه باید پروانه معتبر داشته باشید.",
+
+            "expiryDate"
+
+        );
+
+    }
+
+    const experience = calculateLawyerExperience(
+
+        dates.professionalStartDate,
+
+        []
+
+    );
+
+    if (!experience.valid || experience.years > 70) {
+
+        return lawyerValidationError(
+
+            "سابقه محاسبه‌شده معتبر نیست.",
+
+            "professionalStartDate"
+
+        );
+
+    }
+
+    updateLawyerExperiencePreview();
+
+    return true;
+
+}
+
+
+/* ===================================
+   اعتبارسنجی مرحله اول
+   =================================== */
+
+
+function validateLawyerStep1() {
+
+    const name = lawyerValue("lawyerName");
+
+    const nationalCode = lawyerNormalizeDigits(
+        lawyerValue("nationalCode")
+    );
+
+    const phone = lawyerNormalizeDigits(
+        lawyerValue("lawyerPhone")
+    );
+
+    if (!lawyerValidName(name)) {
+
+        return lawyerValidationError(
+
+            "نام و نام خانوادگی آزمایشی معتبر وارد کنید.",
+
+            "lawyerName"
+
+        );
+
+    }
+
+    if (nationalCode !== "0000000000") {
+
+        return lawyerValidationError(
+
+            "فقط از کد ملی فرضی 0000000000 استفاده کنید.",
+
+            "nationalCode"
+
+        );
+
+    }
+
+    if (phone !== "09000000000") {
+
+        return lawyerValidationError(
+
+            "فقط از شماره همراه آزمایشی 09000000000 استفاده کنید.",
+
+            "lawyerPhone"
+
+        );
+
+    }
+
+    return true;
+
+}
+
+
+/* ===================================
+   اعتبارسنجی مرحله دوم
+   =================================== */
+
+
+function validateLawyerStep2() {
+
+    const license =
+        lawyerValue("licenseNumber");
+
+    if (!/^TEST-[0-9]{1,10}$/i.test(license)) {
+
+        return lawyerValidationError(
+
+            "شماره پروانه فرضی مانند TEST-1001 وارد کنید.",
+
+            "licenseNumber"
+
+        );
+
+    }
+
+    if (!Object.keys(LAWYER_AUTHORITIES).includes(
+        lawyerValue("licenseAuthority")
+    )) {
+
+        return lawyerValidationError(
+
+            "مرجع صدور پروانه را انتخاب کنید.",
+
+            "licenseAuthority"
+
+        );
+
+    }
+
+    if (!lawyerValue("authorityBranch")) {
+
+        return lawyerValidationError(
+
+            "کانون یا واحد استانی مربوط را انتخاب کنید.",
+
+            "authorityBranch"
+
+        );
+
+    }
+
+    if (!LAWYER_PROVINCES.includes(
+        lawyerValue("workProvince")
+    )) {
+
+        return lawyerValidationError(
+
+            "استان محل فعالیت را انتخاب کنید.",
+
+            "workProvince"
+
+        );
+
+    }
+
+    if (!lawyerValue("workCity")) {
+
+        return lawyerValidationError(
+
+            "شهر محل فعالیت را وارد کنید.",
+
+            "workCity"
+
+        );
+
+    }
+
+
+    /* سازگاری موقت با فرم قبلی */
+
+    if (document.getElementById("firstIssueDate")) {
+
+        if (!validateLawyerProfessionalDates()) {
+
+            return false;
+
+        }
+
+    } else {
+
+        if (!lawyerValidNumber(
+
+            lawyerValue("experience"), 0, 70
+
+        )) {
+
+            return lawyerValidationError(
+
+                "سابقه وکالت باید عددی بین صفر تا ۷۰ باشد.",
+
+                "experience"
+
+            );
+
+        }
+
+    }
+
+
+    if (!["bachelor", "master", "doctorate"].includes(
+        lawyerValue("degree")
+    )) {
+
+        return lawyerValidationError(
+
+            "مدرک تحصیلی را انتخاب کنید.",
+
+            "degree"
+
+        );
+
+    }
+
+    if (!lawyerValue("university")) {
+
+        return lawyerValidationError(
+
+            "نام دانشگاه فرضی را وارد کنید.",
+
+            "university"
+
+        );
+
+    }
+
+    if (!lawyerValue("studyField")) {
+
+        return lawyerValidationError(
+
+            "رشته و گرایش تحصیلی را وارد کنید.",
+
+            "studyField"
+
+        );
+
+    }
+
+    if (!lawyerValidNumber(
+        lawyerValue("caseCount"), 0, 100000
+    )) {
+
+        return lawyerValidationError(
+
+            "تعداد پرونده‌های آزمایشی را وارد کنید.",
+
+            "caseCount"
+
+        );
+
+    }
+
+    if (!["yes", "no"].includes(
+        lawyerValue("disciplinaryHistory")
+    )) {
+
+        return lawyerValidationError(
+
+            "وضعیت سابقه محکومیت انتظامی را مشخص کنید.",
+
+            "disciplinaryHistory"
+
+        );
+
+    }
+
+    if (getSelectedLawyerSpecialties().length === 0) {
+
+        return lawyerValidationError(
+
+            "حداقل یک حوزه تخصصی انتخاب کنید."
+
+        );
+
+    }
+
+    if (!lawyerValue("resume")) {
+
+        return lawyerValidationError(
+
+            "رزومه کاری فرضی را وارد کنید.",
+
+            "resume"
+
+        );
+
+    }
+
+    if (!["license", "province", "country"].includes(
+        lawyerValue("activityArea")
+    )) {
+
+        return lawyerValidationError(
+
+            "محدوده جغرافیایی فعالیت را انتخاب کنید.",
+
+            "activityArea"
+
+        );
+
+    }
+
+    return true;
+
+}
+
+
+/* ===================================
+   اعتبارسنجی مرحله سوم
+   =================================== */
+
+
+function validateLawyerStep3() {
+
+    if (getSelectedLawyerServices().length === 0) {
+
+        return lawyerValidationError(
+
+            "حداقل یک خدمت حقوقی انتخاب کنید."
+
+        );
+
+    }
+
+    return true;
+
+}
+
+
+/* ===================================
+   اعتبارسنجی مرحله پنجم
+   =================================== */
+
+
+function validateLawyerStep5() {
+
+    if (!document.getElementById(
+        "confirmInformation"
+    ).checked) {
+
+        return lawyerValidationError(
+
+            "لطفاً اطلاعات واردشده را تأیید کنید."
+
+        );
+
+    }
+
+    if (!document.getElementById(
+        "acceptLawyerRules"
+    ).checked) {
+
+        return lawyerValidationError(
+
+            "لطفاً شرایط و مقررات را بپذیرید."
+
+        );
+
+    }
+
+    return true;
+
+}
+
+
+/* ===================================
+   راه‌اندازی اولیه
+   =================================== */
+
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    fillLawyerSelect(
+
+        "workProvince",
+
+        LAWYER_PROVINCES,
+
+        "انتخاب استان"
+
+    );
+
+    initializeLawyerSpecialties();
+
+    updateLicenseAuthority();
+
+    [
+
+        "firstIssueDate",
+
+        "professionalStartDate",
+
+        "lastRenewalDate",
+
+        "expiryDate"
+
+    ].forEach(id => {
+
+        const element = document.getElementById(id);
+
+        if (element) {
+
+            element.addEventListener(
+
+                "input",
+
+                updateLawyerExperiencePreview
+
+            );
+
+        }
+
+    });
+
+    const neverRenewed =
+
+        document.getElementById("neverRenewed");
+
+    if (neverRenewed) {
+
+        neverRenewed.addEventListener(
+
+            "change",
+
+            updateLawyerRenewalField
+
+        );
+
+    }
+
+    updateLawyerRenewalField();
+
+    updateLawyerExperiencePreview();
+
+});
