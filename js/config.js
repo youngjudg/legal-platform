@@ -1,5 +1,4 @@
-// Central Platform Configuration
-// Version 9.0.1
+"use strict";
 
 const PLATFORM_CONFIG = Object.freeze({
 
@@ -22,7 +21,7 @@ const PLATFORM_CONFIG = Object.freeze({
     sessionDurationMinutes: 60,
 
 
-    // تنظیمات اعتبار پروانه وکالت
+    /* مدیریت اعتبار پروانه وکالت */
 
     license: Object.freeze({
 
@@ -61,26 +60,16 @@ const PLATFORM_CONFIG = Object.freeze({
     }),
 
 
-    // هشدارهای تمدید پروانه
+    /* زمان‌بندی هشدار انقضای پروانه */
 
     licenseExpiryWarningDays: Object.freeze([
 
-        90,
-
-        60,
-
-        30,
-
-        15,
-
-        7,
-
-        1
+        90, 60, 30, 15, 7, 1
 
     ]),
 
 
-    // تنظیمات استعلام اعتبار پروانه
+    /* استعلام اعتبار پروانه وکالت */
 
     licenseInquiry: Object.freeze({
 
@@ -121,7 +110,7 @@ const PLATFORM_CONFIG = Object.freeze({
     }),
 
 
-    // تنظیمات محاسبه سابقه حرفه‌ای وکالت
+    /* محاسبه سابقه حرفه‌ای وکالت */
 
     experience: Object.freeze({
 
@@ -132,6 +121,30 @@ const PLATFORM_CONFIG = Object.freeze({
         includeInternshipPeriod: true,
 
         includeFullLawyerPeriod: true,
+
+
+        /* سیاست احتساب دوران کارآموزی */
+
+        limitInternshipExperience: true,
+
+        maximumInternshipExperienceMonths: 18,
+
+        uniformInternshipLimitForAllAuthorities: true,
+
+        countActualInternshipIfBelowLimit: true,
+
+        excludeExcessInternshipPeriod: true,
+
+        deductInactivePeriodsBeforeInternshipLimit: true,
+
+        retainActualInternshipDuration: true,
+
+        displayActualInternshipToAdmin: true,
+
+        displayCreditedInternshipExperience: true,
+
+
+        /* تاریخ‌های مبنای محاسبه */
 
         internshipStartField: "internshipLicenseIssueDate",
 
@@ -149,6 +162,9 @@ const PLATFORM_CONFIG = Object.freeze({
 
         includeMonths: true,
 
+
+        /* دوره‌های غیرقابل احتساب */
+
         excludeVerifiedInactivePeriods: true,
 
         excludeUnauthorizedGapPeriods: true,
@@ -159,6 +175,9 @@ const PLATFORM_CONFIG = Object.freeze({
 
         resetExperienceOnRenewal: false,
 
+
+        /* تأیید سوابق توسط مدیریت */
+
         requireStartDateVerification: true,
 
         requireInternshipDateVerification: true,
@@ -168,6 +187,9 @@ const PLATFORM_CONFIG = Object.freeze({
         requireInactivePeriodApproval: true,
 
         requireApprovalForDateChanges: true,
+
+
+        /* نمایش و کاربرد سابقه حرفه‌ای */
 
         displayInternshipExperience: true,
 
@@ -182,7 +204,7 @@ const PLATFORM_CONFIG = Object.freeze({
     }),
 
 
-    // معیارهای تیک آبی
+    /* شرایط دریافت تیک آبی */
 
     blueTick: Object.freeze({
 
@@ -219,7 +241,7 @@ const PLATFORM_CONFIG = Object.freeze({
     }),
 
 
-    // تنظیمات هویت بصری
+    /* هویت بصری پلتفرم */
 
     branding: Object.freeze({
 
@@ -242,7 +264,7 @@ const PLATFORM_CONFIG = Object.freeze({
     }),
 
 
-    // وضعیت امکانات عملیاتی
+    /* وضعیت عملیاتی امکانات */
 
     features: Object.freeze({
 
@@ -271,7 +293,7 @@ const PLATFORM_CONFIG = Object.freeze({
 });
 
 
-// دریافت نام پلتفرم
+/* توابع عمومی تنظیمات پلتفرم */
 
 function getPlatformName() {
 
@@ -280,16 +302,12 @@ function getPlatformName() {
 }
 
 
-// دریافت شماره نسخه
-
 function getPlatformVersion() {
 
     return "V" + PLATFORM_CONFIG.version;
 
 }
 
-
-// دریافت عنوان کامل نسخه
 
 function getPlatformVersionTitle() {
 
@@ -302,16 +320,12 @@ function getPlatformVersionTitle() {
 }
 
 
-// بررسی وضعیت آزمایشی
-
 function isPlatformDemo() {
 
     return PLATFORM_CONFIG.mode === "demo";
 
 }
 
-
-// دریافت تنظیمات اعتبار پروانه
 
 function getLicenseConfig() {
 
@@ -320,16 +334,12 @@ function getLicenseConfig() {
 }
 
 
-// دریافت تنظیمات استعلام
-
 function getLicenseInquiryConfig() {
 
     return PLATFORM_CONFIG.licenseInquiry;
 
 }
 
-
-// دریافت تنظیمات سابقه وکالت
 
 function getExperienceConfig() {
 
@@ -338,16 +348,12 @@ function getExperienceConfig() {
 }
 
 
-// دریافت معیارهای تیک آبی
-
 function getBlueTickConfig() {
 
     return PLATFORM_CONFIG.blueTick;
 
 }
 
-
-// دریافت تنظیمات هویت بصری
 
 function getBrandingConfig() {
 
@@ -356,7 +362,18 @@ function getBrandingConfig() {
 }
 
 
-// به‌روزرسانی اطلاعات مشترک صفحات
+/* دریافت سقف سابقه قابل احتساب کارآموزی */
+
+function getMaximumInternshipExperienceMonths() {
+
+    return PLATFORM_CONFIG.experience
+
+        .maximumInternshipExperienceMonths;
+
+}
+
+
+/* اعمال تنظیمات در صفحات پلتفرم */
 
 function applyPlatformConfig() {
 
@@ -370,6 +387,7 @@ function applyPlatformConfig() {
 
     });
 
+
     document.querySelectorAll(
 
         "[data-platform-version]"
@@ -380,22 +398,19 @@ function applyPlatformConfig() {
 
     });
 
+
     document.querySelectorAll(
 
         "[data-platform-version-title]"
 
     ).forEach(element => {
 
-        element.textContent =
-
-            getPlatformVersionTitle();
+        element.textContent = getPlatformVersionTitle();
 
     });
 
 }
 
-
-// اجرای تنظیمات هنگام بارگذاری صفحه
 
 if (document.readyState === "loading") {
 
