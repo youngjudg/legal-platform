@@ -1,0 +1,637 @@
+/* Persian Datepicker
+   Version 1.0
+   Shared Platform Styles
+*/
+
+
+/* رنگ‌بندی تقویم */
+
+:root {
+
+    --pdp-primary: #183153;
+    --pdp-gold: #c5a059;
+    --pdp-background: #ffffff;
+    --pdp-light: #f3f5f9;
+    --pdp-border: #dce2ea;
+    --pdp-text: #26364a;
+    --pdp-muted: #a4aab3;
+
+}
+
+
+/* فیلد انتخاب تاریخ */
+
+input.pdp-input {
+
+    cursor: pointer;
+
+    background-color: #fff;
+
+    color: var(--pdp-primary);
+
+    text-align: center;
+
+    font-weight: bold;
+
+    border: 1px solid var(--pdp-border);
+
+    border-radius: 8px;
+
+    min-height: 48px;
+
+    transition: border-color 0.2s;
+
+}
+
+
+input.pdp-input:hover,
+
+input.pdp-input:focus {
+
+    border-color: var(--pdp-gold);
+
+    outline: none;
+
+    box-shadow: 0 0 0 3px #c5a05925;
+
+}
+
+
+input.pdp-input:disabled {
+
+    background: #eee;
+
+    color: #aaa;
+
+    cursor: not-allowed;
+
+}
+
+
+/* پس‌زمینه پنجره تقویم */
+
+.pdp-overlay {
+
+    position: fixed;
+
+    inset: 0;
+
+    z-index: 99999;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 12px;
+
+    box-sizing: border-box;
+
+    background: rgba(15, 30, 50, 0.65);
+
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
+
+}
+
+
+/* پنجره اصلی تقویم */
+
+.pdp-panel {
+
+    width: 100%;
+
+    max-width: 420px;
+
+    max-height: 90vh;
+
+    overflow-y: auto;
+
+    box-sizing: border-box;
+
+    background: var(--pdp-background);
+
+    color: var(--pdp-text);
+
+    border: 1px solid var(--pdp-border);
+
+    border-top: 5px solid var(--pdp-gold);
+
+    border-radius: 18px;
+
+    padding: 20px;
+
+    box-shadow: 0 15px 45px #00000040;
+
+    font-family: inherit;
+
+    direction: rtl;
+
+    animation: pdpAppear 0.2s ease-out;
+
+}
+
+
+/* انیمیشن باز شدن */
+
+@keyframes pdpAppear {
+
+    from {
+
+        opacity: 0;
+
+        transform: translateY(12px);
+
+    }
+
+    to {
+
+        opacity: 1;
+
+        transform: translateY(0);
+
+    }
+
+}
+
+
+/* عنوان تقویم */
+
+.pdp-panel h3 {
+
+    margin: 0 0 20px;
+
+    padding: 0;
+
+    text-align: center;
+
+    color: var(--pdp-primary);
+
+    font-size: 20px;
+
+    font-weight: bold;
+
+}
+
+
+/* انتخاب سال و ماه */
+
+.pdp-controls {
+
+    display: grid;
+
+    grid-template-columns: 1fr 1fr;
+
+    gap: 10px;
+
+    margin-bottom: 15px;
+
+}
+
+
+.pdp-controls select {
+
+    width: 100%;
+
+    min-width: 0;
+
+    min-height: 45px;
+
+    padding: 10px;
+
+    box-sizing: border-box;
+
+    border: 1px solid var(--pdp-border);
+
+    border-radius: 8px;
+
+    background: var(--pdp-light);
+
+    color: var(--pdp-primary);
+
+    font: inherit;
+
+    font-weight: bold;
+
+    cursor: pointer;
+
+}
+
+
+/* تنظیمات مشترک دکمه‌ها */
+
+.pdp-panel button {
+
+    width: auto;
+
+    min-width: 0;
+
+    min-height: 0;
+
+    margin: 0;
+
+    padding: 0;
+
+    border: none;
+
+    border-radius: 8px;
+
+    box-shadow: none;
+
+    font: inherit;
+
+    cursor: pointer;
+
+    box-sizing: border-box;
+
+    transition:
+
+        background-color 0.15s,
+
+        color 0.15s;
+
+}
+
+
+/* جابه‌جایی بین ماه‌ها */
+
+.pdp-navigation {
+
+    display: grid;
+
+    grid-template-columns: 1fr 1.5fr 1fr;
+
+    align-items: center;
+
+    gap: 5px;
+
+    margin: 15px 0;
+
+}
+
+
+.pdp-navigation strong {
+
+    text-align: center;
+
+    color: var(--pdp-primary);
+
+    font-size: 14px;
+
+}
+
+
+.pdp-panel .pdp-nav-button {
+
+    padding: 10px 5px;
+
+    min-height: 42px;
+
+    background: var(--pdp-light);
+
+    color: var(--pdp-primary);
+
+    font-size: 12px;
+
+}
+
+
+.pdp-panel .pdp-nav-button:hover:not(:disabled) {
+
+    background: var(--pdp-primary);
+
+    color: #fff;
+
+}
+
+
+/* جدول روزهای تقویم */
+
+.pdp-grid {
+
+    display: grid;
+
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+
+    gap: 5px;
+
+    direction: rtl;
+
+    margin: 15px 0;
+
+}
+
+
+/* عنوان روزهای هفته */
+
+.pdp-weekday {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    min-height: 32px;
+
+    font-size: 13px;
+
+    font-weight: bold;
+
+    color: var(--pdp-primary);
+
+    background: var(--pdp-light);
+
+    border-radius: 6px;
+
+}
+
+
+.pdp-weekday:nth-child(7) {
+
+    color: #c0392b;
+
+}
+
+
+/* خانه‌های خالی */
+
+.pdp-empty {
+
+    min-height: 40px;
+
+}
+
+
+/* روزهای قابل انتخاب */
+
+.pdp-panel .pdp-day {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 100%;
+
+    min-height: 42px;
+
+    aspect-ratio: 1;
+
+    background: #fff;
+
+    border: 1px solid #edf0f4;
+
+    border-radius: 9px;
+
+    color: var(--pdp-primary);
+
+    font-size: 15px;
+
+    font-weight: bold;
+
+}
+
+
+.pdp-panel .pdp-day:hover:not(:disabled) {
+
+    background: var(--pdp-primary);
+
+    color: #fff;
+
+}
+
+
+/* مشخص کردن تاریخ امروز */
+
+.pdp-panel .pdp-today {
+
+    border: 2px solid var(--pdp-gold);
+
+    background: #fff8e6;
+
+    color: var(--pdp-primary);
+
+}
+
+
+/* تاریخ انتخاب‌شده */
+
+.pdp-panel .pdp-selected {
+
+    background: var(--pdp-primary);
+
+    border: 2px solid var(--pdp-gold);
+
+    color: #fff;
+
+}
+
+
+/* تاریخ‌های غیرمجاز */
+
+.pdp-panel button:disabled {
+
+    background: #f2f2f2;
+
+    color: var(--pdp-muted);
+
+    border-color: #eee;
+
+    cursor: not-allowed;
+
+    opacity: 0.65;
+
+}
+
+
+/* دکمه‌های پایین تقویم */
+
+.pdp-actions {
+
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 8px;
+
+    margin-top: 20px;
+
+    padding-top: 15px;
+
+    border-top: 1px solid var(--pdp-border);
+
+}
+
+
+.pdp-panel .pdp-actions button {
+
+    min-height: 44px;
+
+    padding: 10px 5px;
+
+    font-size: 13px;
+
+    font-weight: bold;
+
+}
+
+
+.pdp-panel .pdp-today-button:not(:disabled) {
+
+    background: var(--pdp-primary);
+
+    color: #fff;
+
+}
+
+
+.pdp-panel .pdp-clear-button {
+
+    background: #fff1f1;
+
+    color: #b83232;
+
+}
+
+
+.pdp-panel .pdp-cancel-button {
+
+    background: var(--pdp-light);
+
+    color: var(--pdp-primary);
+
+}
+
+
+/* دسترسی با صفحه‌کلید */
+
+.pdp-panel button:focus-visible,
+
+.pdp-panel select:focus-visible {
+
+    outline: 3px solid var(--pdp-gold);
+
+    outline-offset: 2px;
+
+}
+
+
+/* جلوگیری از حرکت صفحه پشت تقویم */
+
+body:has(.pdp-overlay) {
+
+    overflow: hidden;
+
+}
+
+
+/* سازگاری با گوشی همراه */
+
+@media (max-width: 480px) {
+
+    .pdp-overlay {
+
+        padding: 10px;
+
+    }
+
+    .pdp-panel {
+
+        max-width: 100%;
+
+        padding: 14px;
+
+        border-radius: 15px;
+
+    }
+
+    .pdp-panel h3 {
+
+        font-size: 18px;
+
+    }
+
+    .pdp-grid {
+
+        gap: 4px;
+
+    }
+
+    .pdp-panel .pdp-day {
+
+        min-height: 38px;
+
+        font-size: 14px;
+
+    }
+
+}
+
+
+/* سازگاری با نمایشگرهای کوچک */
+
+@media (max-width: 340px) {
+
+    .pdp-panel {
+
+        padding: 10px;
+
+    }
+
+    .pdp-grid {
+
+        gap: 3px;
+
+    }
+
+    .pdp-panel .pdp-day {
+
+        min-height: 32px;
+
+        font-size: 12px;
+
+    }
+
+    .pdp-navigation strong {
+
+        font-size: 12px;
+
+    }
+
+}
+
+
+/* سازگاری با حالت افقی گوشی */
+
+@media (max-height: 500px) {
+
+    .pdp-panel {
+
+        max-height: 92vh;
+
+    }
+
+}
+
+
+/* احترام به تنظیمات کاهش حرکت */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .pdp-panel {
+
+        animation: none;
+
+    }
+
+    .pdp-panel button {
+
+        transition: none;
+
+    }
+
+}
