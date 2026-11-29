@@ -1,4 +1,6 @@
-// ماژول اعتبارسنجی اطلاعات وکلا
+"use strict";
+
+// Lawyer Validation Module
 // Version 9.0.1
 
 const LAWYER_PROVINCES = [
@@ -64,6 +66,8 @@ const LAWYER_AUTHORITIES = {
 };
 
 
+/* توابع عمومی */
+
 function lawyerValue(id) {
 
     const element = document.getElementById(id);
@@ -99,8 +103,7 @@ function lawyerValidName(name) {
 
 function lawyerValidNumber(value, min, max) {
 
-    const normalized =
-        lawyerNormalizeDigits(value);
+    const normalized = lawyerNormalizeDigits(value);
 
     if (!/^\d+$/.test(normalized)) {
 
@@ -123,8 +126,7 @@ function lawyerValidationError(message, id) {
 
     if (id) {
 
-        const element =
-            document.getElementById(id);
+        const element = document.getElementById(id);
 
         if (element) element.focus();
 
@@ -153,8 +155,7 @@ function fillLawyerSelect(id, items, placeholder) {
 
     items.forEach(item => {
 
-        const option =
-            document.createElement("option");
+        const option = document.createElement("option");
 
         option.value = item;
 
@@ -167,10 +168,11 @@ function fillLawyerSelect(id, items, placeholder) {
 }
 
 
+/* مدیریت مرجع صدور پروانه */
+
 function updateLicenseAuthority() {
 
-    const authority =
-        lawyerValue("licenseAuthority");
+    const authority = lawyerValue("licenseAuthority");
 
     const field =
         document.getElementById("authorityBranchField");
@@ -201,15 +203,13 @@ function updateLicenseAuthority() {
         label.textContent =
             "کانون وکلای دادگستری مربوط";
 
-        const branches = LAWYER_PROVINCES.map(
-            province => "گزینه آزمایشی ـ " + province
-        );
-
         fillLawyerSelect(
 
             "authorityBranch",
 
-            branches,
+            LAWYER_PROVINCES.map(
+                province => "گزینه آزمایشی ـ " + province
+            ),
 
             "انتخاب کانون مربوط"
 
@@ -220,15 +220,13 @@ function updateLicenseAuthority() {
         label.textContent =
             "واحد استانی مرکز وکلا";
 
-        const branches = LAWYER_PROVINCES.map(
-            province => "واحد آزمایشی استان " + province
-        );
-
         fillLawyerSelect(
 
             "authorityBranch",
 
-            branches,
+            LAWYER_PROVINCES.map(
+                province => "واحد آزمایشی استان " + province
+            ),
 
             "انتخاب واحد استانی"
 
@@ -238,6 +236,8 @@ function updateLicenseAuthority() {
 
 }
 
+
+/* مدیریت حوزه‌های تخصصی */
 
 function initializeLawyerSpecialties() {
 
@@ -250,13 +250,11 @@ function initializeLawyerSpecialties() {
 
     LAWYER_SPECIALTIES.forEach(specialty => {
 
-        const label =
-            document.createElement("label");
+        const label = document.createElement("label");
 
         label.className = "checkItem";
 
-        const checkbox =
-            document.createElement("input");
+        const checkbox = document.createElement("input");
 
         checkbox.type = "checkbox";
 
@@ -306,7 +304,6 @@ function getSelectedLawyerServices() {
 /* ===================================
    مدیریت تاریخ‌های شمسی
    =================================== */
-
 
 function getLawyerPersianDateParts(date) {
 
@@ -397,26 +394,6 @@ function lawyerPersianToISO(value) {
 
     }
 
-    const start = Date.UTC(
-
-        year + 621,
-
-        2,
-
-        18
-
-    );
-
-    const end = Date.UTC(
-
-        year + 622,
-
-        2,
-
-        23
-
-    );
-
     const target =
 
         year * 10000 +
@@ -425,27 +402,25 @@ function lawyerPersianToISO(value) {
 
         day;
 
-    let low = Math.floor(start / 86400000);
+    let low = Math.floor(
 
-    let high = Math.floor(end / 86400000);
+        Date.UTC(year + 621, 2, 18) / 86400000
+
+    );
+
+    let high = Math.floor(
+
+        Date.UTC(year + 622, 2, 23) / 86400000
+
+    );
 
     while (low <= high) {
 
-        const middle = Math.floor(
+        const middle = Math.floor((low + high) / 2);
 
-            (low + high) / 2
+        const date = new Date(middle * 86400000);
 
-        );
-
-        const date = new Date(
-
-            middle * 86400000
-
-        );
-
-        const parts =
-
-            getLawyerPersianDateParts(date);
+        const parts = getLawyerPersianDateParts(date);
 
         const current =
 
@@ -478,15 +453,31 @@ function lawyerPersianToISO(value) {
 }
 
 
-/* دریافت تاریخ‌های حرفه‌ای وکیل */
+/* ===================================
+   دریافت تاریخ‌های حرفه‌ای
+   =================================== */
 
 function getLawyerProfessionalDates() {
 
+    const internshipChoice = lawyerValue("hasInternship");
+
+    const hasInternship =
+
+        internshipChoice === "yes"
+
+            ? true
+
+            : internshipChoice === "no"
+
+                ? false
+
+                : null;
+
     const neverRenewed =
 
-        document.getElementById(
-            "neverRenewed"
-        )?.checked === true;
+        document.getElementById("neverRenewed")
+
+            ?.checked === true;
 
     const firstIssueDate = lawyerPersianToISO(
 
@@ -494,21 +485,41 @@ function getLawyerProfessionalDates() {
 
     );
 
-    const professionalStartDate = lawyerPersianToISO(
+    const internshipLicenseIssueDate =
 
-        lawyerValue("professionalStartDate")
+        hasInternship === true
 
-    );
+            ? lawyerPersianToISO(
 
-    const lastRenewalDate = neverRenewed
+                lawyerValue("internshipLicenseIssueDate")
 
-        ? null
+            )
 
-        : lawyerPersianToISO(
+            : null;
 
-            lawyerValue("lastRenewalDate")
+    const internshipEndDate =
 
-        );
+        hasInternship === true
+
+            ? lawyerPersianToISO(
+
+                lawyerValue("internshipEndDate")
+
+            )
+
+            : null;
+
+    const lastRenewalDate =
+
+        neverRenewed
+
+            ? null
+
+            : lawyerPersianToISO(
+
+                lawyerValue("lastRenewalDate")
+
+            );
 
     const expiryDate = lawyerPersianToISO(
 
@@ -518,9 +529,13 @@ function getLawyerProfessionalDates() {
 
     return {
 
-        firstIssueDate,
+        hasInternship,
 
-        professionalStartDate,
+        internshipLicenseIssueDate,
+
+        internshipEndDate,
+
+        firstIssueDate,
 
         lastRenewalDate,
 
@@ -530,9 +545,60 @@ function getLawyerProfessionalDates() {
 
         currentIssueDate:
 
-            lastRenewalDate || firstIssueDate
+            lastRenewalDate || firstIssueDate,
+
+        internshipDatesVerified: false,
+
+        firstIssueDateVerified: false,
+
+        inactivePeriodsVerified: false,
+
+        inactivePeriods: []
 
     };
+
+}
+
+
+/* نمایش یا مخفی کردن اطلاعات کارآموزی */
+
+function updateLawyerInternshipFields() {
+
+    const choice = document.getElementById("hasInternship");
+
+    const container =
+
+        document.getElementById("internshipFields");
+
+    if (!choice || !container) return;
+
+    const enabled = choice.value === "yes";
+
+    container.hidden = !enabled;
+
+    [
+
+        "internshipLicenseIssueDate",
+
+        "internshipEndDate"
+
+    ].forEach(id => {
+
+        const element = document.getElementById(id);
+
+        if (!element) return;
+
+        element.disabled = !enabled;
+
+        if (!enabled) {
+
+            element.value = "";
+
+        }
+
+    });
+
+    updateLawyerExperiencePreview();
 
 }
 
@@ -559,20 +625,18 @@ function updateLawyerRenewalField() {
 
     }
 
-    updateLawyerExperiencePreview();
-
 }
 
 
-/* محاسبه و نمایش سابقه وکالت */
+/* ===================================
+   نمایش خودکار سابقه حرفه‌ای
+   =================================== */
 
 function updateLawyerExperiencePreview() {
 
     const preview =
 
-        document.getElementById(
-            "experiencePreview"
-        );
+        document.getElementById("experiencePreview");
 
     const experienceField =
 
@@ -580,9 +644,17 @@ function updateLawyerExperiencePreview() {
 
     if (!preview) return;
 
+    preview.textContent = "";
+
+    if (experienceField) {
+
+        experienceField.value = "";
+
+    }
+
     if (
 
-        typeof calculateLawyerExperience !== "function" ||
+        typeof calculateProfessionalExperience !== "function" ||
 
         typeof formatLawyerExperience !== "function"
 
@@ -590,13 +662,7 @@ function updateLawyerExperiencePreview() {
 
         preview.textContent =
 
-            "ماژول محاسبه سابقه هنوز بارگذاری نشده است.";
-
-        if (experienceField) {
-
-            experienceField.value = "";
-
-        }
+            "ماژول محاسبه سابقه بارگذاری نشده است.";
 
         return;
 
@@ -604,35 +670,77 @@ function updateLawyerExperiencePreview() {
 
     const dates = getLawyerProfessionalDates();
 
-    const result = calculateLawyerExperience(
-
-        dates.professionalStartDate,
-
-        []
-
-    );
+    const result = calculateProfessionalExperience(dates);
 
     if (!result.valid) {
 
         preview.textContent =
 
-            "تاریخ شروع فعالیت حرفه‌ای را وارد کنید.";
-
-        if (experienceField) {
-
-            experienceField.value = "";
-
-        }
+            "برای محاسبه سابقه، تاریخ‌های مربوط را تکمیل کنید.";
 
         return;
 
     }
 
-    preview.textContent =
+    const items = [
 
-        formatLawyerExperience(result) +
+        [
 
-        " ـ سابقه اولیه و تأییدنشده";
+            "سابقه کارآموزی وکالت",
+
+            formatLawyerExperience(
+                result.internshipExperience
+            )
+
+        ],
+
+        [
+
+            "سابقه وکالت پایه یک",
+
+            formatLawyerExperience(
+                result.fullLawyerExperience
+            )
+
+        ],
+
+        [
+
+            "مجموع سابقه حرفه‌ای",
+
+            formatLawyerExperience(result)
+
+        ]
+
+    ];
+
+    items.forEach(item => {
+
+        const paragraph = document.createElement("p");
+
+        const title = document.createElement("strong");
+
+        title.textContent = item[0] + ": ";
+
+        paragraph.appendChild(title);
+
+        paragraph.appendChild(
+
+            document.createTextNode(item[1])
+
+        );
+
+        preview.appendChild(paragraph);
+
+    });
+
+    const notice = document.createElement("p");
+
+    notice.textContent =
+
+        "🟡 سابقه اولیه؛ در انتظار بررسی و تأیید مدیریت";
+
+    preview.appendChild(notice);
 
     if (experienceField) {
 
@@ -643,7 +751,9 @@ function updateLawyerExperiencePreview() {
 }
 
 
-/* اعتبارسنجی تاریخ‌های حرفه‌ای */
+/* ===================================
+   اعتبارسنجی تاریخ‌های حرفه‌ای
+   =================================== */
 
 function validateLawyerProfessionalDates() {
 
@@ -651,7 +761,7 @@ function validateLawyerProfessionalDates() {
 
         typeof getLicenseToday !== "function" ||
 
-        typeof calculateLawyerExperience !== "function"
+        typeof calculateProfessionalExperience !== "function"
 
     ) {
 
@@ -671,7 +781,7 @@ function validateLawyerProfessionalDates() {
 
         return lawyerValidationError(
 
-            "تاریخ شمسی صدور اولین پروانه را به‌درستی وارد کنید.",
+            "تاریخ صدور اولین پروانه وکالت پایه یک را وارد کنید.",
 
             "firstIssueDate"
 
@@ -691,33 +801,97 @@ function validateLawyerProfessionalDates() {
 
     }
 
-    if (!dates.professionalStartDate) {
+    if (dates.hasInternship === null) {
 
         return lawyerValidationError(
 
-            "تاریخ شروع فعالیت حرفه‌ای را وارد کنید.",
+            "وضعیت سابقه کارآموزی وکالت را مشخص کنید.",
 
-            "professionalStartDate"
+            "hasInternship"
 
         );
 
     }
 
-    if (
+    if (dates.hasInternship === true) {
 
-        dates.professionalStartDate < dates.firstIssueDate ||
+        if (!dates.internshipLicenseIssueDate) {
 
-        dates.professionalStartDate > today
+            return lawyerValidationError(
 
-    ) {
+                "تاریخ صدور پروانه کارآموزی را وارد کنید.",
 
-        return lawyerValidationError(
+                "internshipLicenseIssueDate"
 
-            "تاریخ شروع فعالیت باید از تاریخ صدور اولین پروانه تا امروز باشد.",
+            );
 
-            "professionalStartDate"
+        }
 
-        );
+        if (!dates.internshipEndDate) {
+
+            return lawyerValidationError(
+
+                "تاریخ پایان دوره مجاز فعالیت کارآموزی را وارد کنید.",
+
+                "internshipEndDate"
+
+            );
+
+        }
+
+        if (
+
+            dates.internshipLicenseIssueDate >=
+
+            dates.firstIssueDate
+
+        ) {
+
+            return lawyerValidationError(
+
+                "تاریخ صدور پروانه کارآموزی باید قبل از صدور پروانه پایه یک باشد.",
+
+                "internshipLicenseIssueDate"
+
+            );
+
+        }
+
+        if (
+
+            dates.internshipEndDate <=
+
+            dates.internshipLicenseIssueDate
+
+        ) {
+
+            return lawyerValidationError(
+
+                "تاریخ پایان دوره کارآموزی باید بعد از تاریخ صدور پروانه کارآموزی باشد.",
+
+                "internshipEndDate"
+
+            );
+
+        }
+
+        if (
+
+            dates.internshipEndDate >
+
+            dates.firstIssueDate
+
+        ) {
+
+            return lawyerValidationError(
+
+                "تاریخ پایان دوره کارآموزی نمی‌تواند بعد از صدور پروانه پایه یک باشد.",
+
+                "internshipEndDate"
+
+            );
+
+        }
 
     }
 
@@ -759,7 +933,7 @@ function validateLawyerProfessionalDates() {
 
         return lawyerValidationError(
 
-            "تاریخ پایان اعتبار پروانه را وارد کنید.",
+            "تاریخ پایان اعتبار پروانه وکالت را وارد کنید.",
 
             "expiryDate"
 
@@ -771,7 +945,7 @@ function validateLawyerProfessionalDates() {
 
         return lawyerValidationError(
 
-            "تاریخ پایان اعتبار نمی‌تواند قبل از صدور یا آخرین تمدید پروانه باشد.",
+            "تاریخ پایان اعتبار پروانه نمی‌تواند قبل از تاریخ صدور یا آخرین تمدید باشد.",
 
             "expiryDate"
 
@@ -783,7 +957,7 @@ function validateLawyerProfessionalDates() {
 
         return lawyerValidationError(
 
-            "پروانه منقضی شده است. برای ثبت‌نام اولیه باید پروانه معتبر داشته باشید.",
+            "پروانه وکالت منقضی شده است. برای ثبت‌نام اولیه باید پروانه معتبر داشته باشید.",
 
             "expiryDate"
 
@@ -791,21 +965,33 @@ function validateLawyerProfessionalDates() {
 
     }
 
-    const experience = calculateLawyerExperience(
+    const result = calculateProfessionalExperience(
 
-        dates.professionalStartDate,
+        dates,
 
-        []
+        today
 
     );
 
-    if (!experience.valid || experience.years > 70) {
+    if (!result.valid) {
 
         return lawyerValidationError(
 
-            "سابقه محاسبه‌شده معتبر نیست.",
+            result.message ||
 
-            "professionalStartDate"
+            "اطلاعات مربوط به سابقه حرفه‌ای معتبر نیست."
+
+        );
+
+    }
+
+    if (result.totalMonths > 840) {
+
+        return lawyerValidationError(
+
+            "سابقه حرفه‌ای واردشده بیش از محدوده مجاز آزمایشی است.",
+
+            "firstIssueDate"
 
         );
 
@@ -822,17 +1008,20 @@ function validateLawyerProfessionalDates() {
    اعتبارسنجی مرحله اول
    =================================== */
 
-
 function validateLawyerStep1() {
 
     const name = lawyerValue("lawyerName");
 
     const nationalCode = lawyerNormalizeDigits(
+
         lawyerValue("nationalCode")
+
     );
 
     const phone = lawyerNormalizeDigits(
+
         lawyerValue("lawyerPhone")
+
     );
 
     if (!lawyerValidName(name)) {
@@ -880,11 +1069,9 @@ function validateLawyerStep1() {
    اعتبارسنجی مرحله دوم
    =================================== */
 
-
 function validateLawyerStep2() {
 
-    const license =
-        lawyerValue("licenseNumber");
+    const license = lawyerValue("licenseNumber");
 
     if (!/^TEST-[0-9]{1,10}$/i.test(license)) {
 
@@ -899,7 +1086,9 @@ function validateLawyerStep2() {
     }
 
     if (!Object.keys(LAWYER_AUTHORITIES).includes(
+
         lawyerValue("licenseAuthority")
+
     )) {
 
         return lawyerValidationError(
@@ -925,7 +1114,9 @@ function validateLawyerStep2() {
     }
 
     if (!LAWYER_PROVINCES.includes(
+
         lawyerValue("workProvince")
+
     )) {
 
         return lawyerValidationError(
@@ -951,7 +1142,7 @@ function validateLawyerStep2() {
     }
 
 
-    /* سازگاری موقت با فرم قبلی */
+    /* سازگاری موقت با فرم قدیمی */
 
     if (document.getElementById("firstIssueDate")) {
 
@@ -983,7 +1174,9 @@ function validateLawyerStep2() {
 
 
     if (!["bachelor", "master", "doctorate"].includes(
+
         lawyerValue("degree")
+
     )) {
 
         return lawyerValidationError(
@@ -1021,7 +1214,9 @@ function validateLawyerStep2() {
     }
 
     if (!lawyerValidNumber(
+
         lawyerValue("caseCount"), 0, 100000
+
     )) {
 
         return lawyerValidationError(
@@ -1035,7 +1230,9 @@ function validateLawyerStep2() {
     }
 
     if (!["yes", "no"].includes(
+
         lawyerValue("disciplinaryHistory")
+
     )) {
 
         return lawyerValidationError(
@@ -1071,7 +1268,9 @@ function validateLawyerStep2() {
     }
 
     if (!["license", "province", "country"].includes(
+
         lawyerValue("activityArea")
+
     )) {
 
         return lawyerValidationError(
@@ -1092,7 +1291,6 @@ function validateLawyerStep2() {
 /* ===================================
    اعتبارسنجی مرحله سوم
    =================================== */
-
 
 function validateLawyerStep3() {
 
@@ -1115,12 +1313,13 @@ function validateLawyerStep3() {
    اعتبارسنجی مرحله پنجم
    =================================== */
 
-
 function validateLawyerStep5() {
 
     if (!document.getElementById(
+
         "confirmInformation"
-    ).checked) {
+
+    )?.checked) {
 
         return lawyerValidationError(
 
@@ -1131,8 +1330,10 @@ function validateLawyerStep5() {
     }
 
     if (!document.getElementById(
+
         "acceptLawyerRules"
-    ).checked) {
+
+    )?.checked) {
 
         return lawyerValidationError(
 
@@ -1150,7 +1351,6 @@ function validateLawyerStep5() {
 /* ===================================
    راه‌اندازی اولیه
    =================================== */
-
 
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -1170,9 +1370,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     [
 
-        "firstIssueDate",
+        "internshipLicenseIssueDate",
 
-        "professionalStartDate",
+        "internshipEndDate",
+
+        "firstIssueDate",
 
         "lastRenewalDate",
 
@@ -1196,6 +1398,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     });
 
+    const internshipChoice =
+
+        document.getElementById("hasInternship");
+
+    if (internshipChoice) {
+
+        internshipChoice.addEventListener(
+
+            "change",
+
+            updateLawyerInternshipFields
+
+        );
+
+    }
+
     const neverRenewed =
 
         document.getElementById("neverRenewed");
@@ -1211,6 +1429,8 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
     }
+
+    updateLawyerInternshipFields();
 
     updateLawyerRenewalField();
 
