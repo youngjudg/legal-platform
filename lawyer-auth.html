@@ -36,6 +36,15 @@ content="width=device-width, initial-scale=1">
     font: inherit;
 }
 
+.formField input:disabled {
+    background: #eee;
+    color: #888;
+}
+
+[hidden] {
+    display: none !important;
+}
+
 .checkItem {
     display: flex;
     align-items: center;
@@ -98,6 +107,59 @@ content="width=device-width, initial-scale=1">
     font-weight: bold;
     text-align: center;
     margin: 15px 0;
+}
+
+/* بخش جدید اطلاعات پروانه */
+
+.professionalSection {
+    margin: 22px 0;
+    padding: 16px;
+    border: 1px solid #d5dce5;
+    border-radius: 12px;
+    background: #f7f9fc;
+    text-align: right;
+}
+
+.professionalSection h3 {
+    color: #183153;
+    margin-top: 0;
+}
+
+.fieldHelp {
+    font-size: 13px;
+    line-height: 1.9;
+    color: #666;
+    margin: 7px 0;
+}
+
+.internshipNotice {
+    background: #fff8e6;
+    border-right: 4px solid #c5a059;
+    border-radius: 8px;
+    padding: 12px;
+    margin: 15px 0;
+    color: #665020;
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+.experienceResult {
+    background: #edf7f1;
+    border: 1px solid #b8d9c5;
+    border-radius: 10px;
+    padding: 15px;
+    margin: 20px 0;
+    color: #183153;
+    line-height: 2;
+}
+
+.experienceResult h3 {
+    color: #16865c;
+    margin-top: 0;
+}
+
+#experiencePreview p {
+    margin: 8px 0;
 }
 
 </style>
@@ -368,20 +430,234 @@ placeholder="شهر محل فعالیت">
 
 </div>
 
+
+<!-- اطلاعات دوران کارآموزی -->
+
+<div class="professionalSection">
+
+<h3>📚 اطلاعات دوران کارآموزی وکالت</h3>
+
 <div class="formField">
 
-<label for="experience">
+<label for="hasInternship">
 
-سابقه وکالت به سال
+آیا دارای سابقه کارآموزی وکالت هستید؟
 
 </label>
 
-<input type="number"
-id="experience"
-min="0"
-max="70">
+<select id="hasInternship">
+
+<option value="">انتخاب کنید</option>
+
+<option value="yes">بله</option>
+
+<option value="no">خیر</option>
+
+</select>
 
 </div>
+
+<div id="internshipFields" hidden>
+
+<div class="formField">
+
+<label for="internshipLicenseIssueDate">
+
+تاریخ صدور پروانه کارآموزی وکالت
+
+</label>
+
+<input type="text"
+id="internshipLicenseIssueDate"
+maxlength="10"
+dir="ltr"
+placeholder="1395/01/01"
+autocomplete="off">
+
+<p class="fieldHelp">
+
+تاریخ را به‌صورت شمسی و با قالب
+سال/ماه/روز وارد کنید.
+
+</p>
+
+</div>
+
+<div class="formField">
+
+<label for="internshipEndDate">
+
+تاریخ پایان دوره مجاز فعالیت کارآموزی
+
+</label>
+
+<input type="text"
+id="internshipEndDate"
+maxlength="10"
+dir="ltr"
+placeholder="1396/07/01"
+autocomplete="off">
+
+<p class="fieldHelp">
+
+تاریخ واقعی پایان دوره مجاز فعالیت
+کارآموزی را وارد کنید.
+
+</p>
+
+</div>
+
+<div class="internshipNotice">
+
+مطابق ضوابط ارزیابی حرفه‌ای پلتفرم،
+حداکثر ۱۸ ماه از مدت مجاز فعالیت
+در دوران کارآموزی وکالت،
+صرف‌نظر از مرجع صدور پروانه،
+در مجموع سابقه حرفه‌ای قابل احتساب است.
+
+<br><br>
+
+چنانچه مدت مجاز کارآموزی کمتر از
+۱۸ ماه باشد، همان مدت واقعی
+محاسبه خواهد شد.
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- اطلاعات پروانه وکالت پایه یک -->
+
+<div class="professionalSection">
+
+<h3>⚖ اطلاعات پروانه وکالت پایه یک</h3>
+
+<div class="formField">
+
+<label for="firstIssueDate">
+
+تاریخ صدور اولین پروانه وکالت پایه یک
+
+</label>
+
+<input type="text"
+id="firstIssueDate"
+maxlength="10"
+dir="ltr"
+placeholder="1396/07/01"
+autocomplete="off">
+
+<p class="fieldHelp">
+
+تاریخ اولین صدور پروانه پایه یک
+را وارد کنید، نه تاریخ آخرین تمدید آن.
+
+</p>
+
+</div>
+
+<div class="formField">
+
+<label for="lastRenewalDate">
+
+تاریخ آخرین تمدید پروانه وکالت
+
+</label>
+
+<input type="text"
+id="lastRenewalDate"
+maxlength="10"
+dir="ltr"
+placeholder="1405/01/01"
+autocomplete="off">
+
+</div>
+
+<label class="checkItem">
+
+<input type="checkbox"
+id="neverRenewed">
+
+پروانه وکالت من تاکنون تمدید نشده است.
+
+</label>
+
+<div class="formField">
+
+<label for="expiryDate">
+
+تاریخ پایان اعتبار پروانه وکالت
+
+</label>
+
+<input type="text"
+id="expiryDate"
+maxlength="10"
+dir="ltr"
+placeholder="1406/12/29"
+autocomplete="off">
+
+<p class="fieldHelp">
+
+تاریخ پایان اعتبار پروانه فعلی
+را به‌صورت شمسی وارد کنید.
+
+</p>
+
+</div>
+
+<div class="notice">
+
+اعتبار پروانه وکالت و سوابق حرفه‌ای
+پس از ثبت درخواست عضویت،
+نیازمند بررسی و تأیید مدیریت پلتفرم است.
+
+</div>
+
+</div>
+
+
+<!-- محاسبه خودکار سابقه حرفه‌ای -->
+
+<div class="experienceResult">
+
+<h3>📊 محاسبه خودکار سابقه حرفه‌ای</h3>
+
+<div id="experiencePreview"
+aria-live="polite">
+
+برای محاسبه سابقه حرفه‌ای،
+تاریخ‌های مربوط را تکمیل کنید.
+
+</div>
+
+<p class="fieldHelp">
+
+سابقه کارآموزی نمایش‌داده‌شده،
+سابقه قابل احتساب پس از اعمال سقف
+۱۸ ماهه پلتفرم است.
+
+</p>
+
+<p class="fieldHelp">
+
+محاسبات اولیه بر اساس اطلاعات
+اظهارشده انجام می‌شود و پس از
+بررسی مدارک و دوره‌های رسمی عدم مجوز
+فعالیت، قابل اصلاح خواهد بود.
+
+</p>
+
+</div>
+
+<!-- سازگاری موقت با ماژول‌های قبلی -->
+
+<input type="hidden" id="experience">
+
+
+<!-- اطلاعات تحصیلی و تخصصی -->
 
 <div class="formField">
 
@@ -933,6 +1209,33 @@ onclick="submitLawyerApplication()">
 رابطه قراردادی واقعی نمی‌شود.
 </p>
 
+<p>
+۹. سابقه حرفه‌ای وکالت بر اساس
+تاریخ‌های مربوط به پروانه‌های کارآموزی
+و وکالت پایه یک محاسبه می‌شود و
+نیازمند تأیید مدیریت پلتفرم است.
+</p>
+
+<p>
+۱۰. حداکثر مدت قابل احتساب دوران
+کارآموزی وکالت در ارزیابی حرفه‌ای
+پلتفرم، صرف‌نظر از مرجع صدور پروانه،
+۱۸ ماه است.
+</p>
+
+<p>
+۱۱. دوره‌های رسمی عدم مجوز فعالیت
+و فاصله‌های فاقد مجوز اشتغال،
+در سابقه حرفه‌ای قابل احتساب نیستند.
+</p>
+
+<p>
+۱۲. ضوابط محاسبه سابقه حرفه‌ای
+در پلتفرم، صرفاً معیار داخلی ارزیابی
+بوده و به معنای تعیین سابقه قانونی
+وکالت نیست.
+</p>
+
 </div>
 
 <button onclick="returnFromLawyerRules()">
@@ -1172,16 +1475,30 @@ onclick="logoutLawyer()">
 
 <!-- تنظیمات مرکزی پلتفرم -->
 
-<script src="js/config.js?v=9.0.1"></script>
+<script src="js/config.js?v=9.0.1.3"></script>
 
 <script src="js/platform-ui.js?v=9.0.1"></script>
 
 
-<!-- ماژول‌های ثبت‌نام و احراز صلاحیت وکلا -->
+<!-- توابع عمومی -->
 
 <script src="js/common.js?v=8.0"></script>
 
-<script src="js/lawyer-validation.js?v=8.0"></script>
+
+<!-- ماژول‌های جدید مدیریت حرفه‌ای -->
+
+<script src="js/lawyer-license.js?v=9.0.1"></script>
+
+<script src="js/lawyer-inquiry.js?v=9.0.1"></script>
+
+<script src="js/lawyer-license-change.js?v=9.0.1"></script>
+
+<script src="js/lawyer-experience.js?v=9.0.1.3"></script>
+
+
+<!-- ماژول‌های ثبت‌نام و احراز صلاحیت وکلا -->
+
+<script src="js/lawyer-validation.js?v=9.0.1.3"></script>
 
 <script src="js/lawyer-documents.js?v=8.1"></script>
 
