@@ -46,7 +46,17 @@ const PLATFORM_CONFIG = Object.freeze({
 
         allowFinancialHistoryAccess: true,
 
-        showIndependentLicenseBadge: false
+        showIndependentLicenseBadge: false,
+
+        requireFirstIssueDate: true,
+
+        requireExpiryDate: true,
+
+        requireLastRenewalDateIfRenewed: true,
+
+        allowNeverRenewed: true,
+
+        requireInternshipLicenseDateIfApplicable: true
 
     }),
 
@@ -111,13 +121,29 @@ const PLATFORM_CONFIG = Object.freeze({
     }),
 
 
-    // تنظیمات محاسبه سابقه وکالت
+    // تنظیمات محاسبه سابقه حرفه‌ای وکالت
 
     experience: Object.freeze({
 
         automaticCalculation: true,
 
-        calculateFrom: "professionalStartDate",
+        calculateFrom: "earliestVerifiedLicenseDate",
+
+        includeInternshipPeriod: true,
+
+        includeFullLawyerPeriod: true,
+
+        internshipStartField: "internshipLicenseIssueDate",
+
+        internshipEndField: "internshipEndDate",
+
+        fullLawyerStartField: "firstIssueDate",
+
+        fallbackToFirstIssueDate: true,
+
+        requireProfessionalStartDate: false,
+
+        allowManualExperienceEntry: false,
 
         includeYears: true,
 
@@ -125,9 +151,33 @@ const PLATFORM_CONFIG = Object.freeze({
 
         excludeVerifiedInactivePeriods: true,
 
+        excludeUnauthorizedGapPeriods: true,
+
+        excludeOverlappingPeriods: true,
+
+        deductPeriodsWithoutClients: false,
+
+        resetExperienceOnRenewal: false,
+
         requireStartDateVerification: true,
 
-        requireApprovalForDateChanges: true
+        requireInternshipDateVerification: true,
+
+        requireFirstIssueDateVerification: true,
+
+        requireInactivePeriodApproval: true,
+
+        requireApprovalForDateChanges: true,
+
+        displayInternshipExperience: true,
+
+        displayFullLawyerExperience: true,
+
+        displayTotalProfessionalExperience: true,
+
+        useTotalExperienceInSearch: true,
+
+        useTotalExperienceForBlueTick: true
 
     }),
 
@@ -139,6 +189,12 @@ const PLATFORM_CONFIG = Object.freeze({
         enabled: true,
 
         minimumExperienceYears: 5,
+
+        experienceBasis: "totalProfessionalExperience",
+
+        includeInternshipExperience: true,
+
+        requireVerifiedExperience: true,
 
         minimumCaseCount: 150,
 
