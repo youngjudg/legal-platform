@@ -13,10 +13,14 @@ const EXPERIENCE_DAY_MS = 86400000;
 function normalizeExperienceDigits(value) {
 
     return String(value ?? "")
+
         .replace(/[۰-۹]/g, d =>
             "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+
         .replace(/[٠-٩]/g, d =>
-            "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+            "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+
+        .trim();
 
 }
 
@@ -28,17 +32,23 @@ function parseExperienceDate(value) {
     const text = normalizeExperienceDigits(value);
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+
         return null;
+
     }
 
     const date = new Date(text + "T00:00:00Z");
 
     if (!Number.isFinite(date.getTime())) {
+
         return null;
+
     }
 
     if (date.toISOString().slice(0, 10) !== text) {
+
         return null;
+
     }
 
     return date;
@@ -51,22 +61,35 @@ function parseExperienceDate(value) {
 function getExperienceToday() {
 
     const parts = new Intl.DateTimeFormat(
-        "en-CA",
+
+        "en-CA-u-ca-gregory-nu-latn",
+
         {
+
             timeZone: "Asia/Tehran",
+
             year: "numeric",
+
             month: "2-digit",
+
             day: "2-digit"
+
         }
+
     ).formatToParts(new Date());
 
     const getPart = type =>
+
         parts.find(part => part.type === type).value;
 
     return (
+
         getPart("year") + "-" +
+
         getPart("month") + "-" +
+
         getPart("day")
+
     );
 
 }
@@ -79,93 +102,99 @@ function formatExperiencePersianDate(value) {
     const date = parseExperienceDate(value);
 
     if (!date) {
+
         return "تاریخ نامعتبر";
+
     }
 
     return new Intl.DateTimeFormat(
+
         "fa-IR-u-ca-persian",
+
         {
+
             year: "numeric",
+
             month: "long",
+
             day: "numeric",
+
             timeZone: "UTC"
+
         }
+
     ).format(date);
 
 }
 
 
-/* محاسبه دوره‌های تأییدشده عدم فعالیت */
+/* دریافت اجزای تاریخ شمسی */
 
-function calculateInactiveExperienceDays(
-    periods,
-    startDate,
-    endDate
-) {
+function getExperiencePersianParts(date) {
 
-    const start = parseExperienceDate(startDate);
-    const end = parseExperienceDate(endDate);
+    const formatter = new Intl.DateTimeFormat(
 
-    if (!start || !end || end < start) {
-        return 0;
-    }
+        "en-US-u-ca-persian-nu-latn",
 
-    const ranges = [];
+        {
 
-    for (const period of (
-        Array.isArray(periods) ? periods : []
-    )) {
+            year: "numeric",
 
-        if (!period || period.approved !== true) {
-            continue;
-        }
+            month: "numeric",
 
-        const from = parseExperienceDate(
-            period.startDate
-        );
+            day: "numeric",
 
-        const to = parseExperienceDate(
-            period.endDate || endDate
-        );
-
-        if (!from || !to || to < from) {
-            continue;
-        }
-
-        const rangeStart = Math.max(
-            from.getTime(),
-            start.getTime()
-        );
-
-        const rangeEnd = Math.min(
-            to.getTime(),
-            end.getTime()
-        );
-
-        if (rangeEnd > rangeStart) {
-
-            ranges.push({
-                start: rangeStart,
-                end: rangeEnd
-            });
+            timeZone: "UTC"
 
         }
 
-    }
+    );
 
-    ranges.sort((a, b) => a.start - b.start);
+    const parts = formatter.formatToParts(date);
+
+    const get = type => Number(
+
+        parts.find(p => p.type === type).value
+
+    );
+
+    return {
+
+        year: get("year"),
+
+        month: get("month"),
+
+        day: get("day")
+
+    };
+
+}
+
+
+/* ادغام دوره‌های هم‌پوشان */
+
+function mergeExperienceRanges(ranges) {
+
+    const sorted = ranges
+
+        .map(range => ({ ...range }))
+
+        .sort((a, b) => a.start - b.start);
 
     const merged = [];
 
-    for (const range of ranges) {
+    for (const range of sorted) {
 
         const last = merged[merged.length - 1];
 
         if (last && range.start <= last.end) {
 
             last.end = Math.max(
+
                 last.end,
+
                 range.end
+
             );
 
         } else {
@@ -176,59 +205,162 @@ function calculateInactiveExperienceDays(
 
     }
 
+    return merged;
+
+}
+
+
+/* محاسبه دوره‌های تأییدشده عدم صلاحیت */
+
+function calculateInactiveExperienceDays(
+
+    periods,
+
+    startDate,
+
+    endDate
+
+) {
+
+    const start = parseExperienceDate(startDate);
+
+    const end = parseExperienceDate(endDate);
+
+    if (!start || !end || end < start) {
+
+        return 0;
+
+    }
+
+    const ranges = [];
+
+    for (const period of (
+
+        Array.isArray(periods) ? periods : []
+
+    )) {
+
+        if (!period || period.approved !== true) {
+
+            continue;
+
+        }
+
+        const from = parseExperienceDate(
+
+            period.startDate
+
+        );
+
+        const to = parseExperienceDate(
+
+            period.endDate || endDate
+
+        );
+
+        if (!from || !to || to < from) {
+
+            continue;
+
+        }
+
+        const rangeStart = Math.max(
+
+            from.getTime(),
+
+            start.getTime()
+
+        );
+
+        const rangeEnd = Math.min(
+
+            to.getTime(),
+
+            end.getTime()
+
+        );
+
+        if (rangeEnd > rangeStart) {
+
+            ranges.push({
+
+                start: rangeStart,
+
+                end: rangeEnd
+
+            });
+
+        }
+
+    }
+
+    const merged = mergeExperienceRanges(ranges);
+
     return merged.reduce(
+
         (total, range) =>
+
             total +
+
             (range.end - range.start) /
+
             EXPERIENCE_DAY_MS,
+
         0
+
     );
 
 }
 
 
-/* محاسبه سال و ماه کامل تقویم شمسی */
+/* محاسبه سال و ماه کامل شمسی */
 
 function calculatePersianExperienceMonths(
+
     start,
+
     end
+
 ) {
 
-    const formatter = new Intl.DateTimeFormat(
-        "en-US-u-ca-persian-nu-latn",
-        {
-            year: "numeric",
-            month: "numeric",
-            day: "numeric",
-            timeZone: "UTC"
-        }
-    );
+    if (end < start) {
 
-    function getParts(date) {
-
-        const parts = formatter.formatToParts(date);
-
-        const get = type => Number(
-            parts.find(p => p.type === type).value
-        );
-
-        return {
-            year: get("year"),
-            month: get("month"),
-            day: get("day")
-        };
+        return 0;
 
     }
 
-    const a = getParts(start);
-    const b = getParts(end);
+    const a = getExperiencePersianParts(start);
+
+    const b = getExperiencePersianParts(end);
+
+    const nextDay = new Date(
+
+        end.getTime() + EXPERIENCE_DAY_MS
+
+    );
+
+    const next = getExperiencePersianParts(nextDay);
+
+    const isLastDayOfMonth =
+
+        next.month !== b.month;
 
     let months =
+
         (b.year - a.year) * 12 +
+
         (b.month - a.month);
 
-    if (b.day < a.day) {
+    if (
+
+        b.day < a.day &&
+
+        !isLastDayOfMonth
+
+    ) {
+
         months--;
+
     }
 
     return Math.max(0, months);
@@ -236,72 +368,135 @@ function calculatePersianExperienceMonths(
 }
 
 
-/* محاسبه اصلی سابقه وکالت */
+/* ایجاد نتیجه خالی */
 
-function calculateLawyerExperience(
-    professionalStartDate,
-    inactivePeriods = [],
-    referenceDate = getExperienceToday()
-) {
-
-    const start = parseExperienceDate(
-        professionalStartDate
-    );
-
-    const end = parseExperienceDate(
-        referenceDate
-    );
-
-    if (!start || !end || start > end) {
-
-        return {
-            valid: false,
-            years: 0,
-            months: 0,
-            activeDays: 0,
-            message: "تاریخ شروع فعالیت نامعتبر است."
-        };
-
-    }
-
-    const totalDays = Math.floor(
-        (end - start) / EXPERIENCE_DAY_MS
-    );
-
-    const inactiveDays =
-        calculateInactiveExperienceDays(
-            professionalStartDate,
-            inactivePeriods,
-            referenceDate
-        );
-
-    const activeDays = Math.max(
-        0,
-        totalDays - inactiveDays
-    );
-
-    const adjustedEnd = new Date(
-        start.getTime() +
-        activeDays * EXPERIENCE_DAY_MS
-    );
-
-    const totalMonths =
-        calculatePersianExperienceMonths(
-            start,
-            adjustedEnd
-        );
-
-    const years = Math.floor(totalMonths / 12);
-
-    const months = totalMonths % 12;
+function createEmptyExperienceResult() {
 
     return {
 
         valid: true,
 
-        professionalStartDate,
+        totalDays: 0,
 
-        referenceDate,
+        inactiveDays: 0,
+
+        activeDays: 0,
+
+        totalMonths: 0,
+
+        years: 0,
+
+        months: 0
+
+    };
+
+}
+
+
+/* ایجاد نتیجه نامعتبر */
+
+function createInvalidExperienceResult(message) {
+
+    return {
+
+        valid: false,
+
+        totalDays: 0,
+
+        inactiveDays: 0,
+
+        activeDays: 0,
+
+        totalMonths: 0,
+
+        years: 0,
+
+        months: 0,
+
+        message
+
+    };
+
+}
+
+
+/* محاسبه یک دوره مستقل */
+
+function calculateExperiencePeriod(
+
+    startDate,
+
+    endDate,
+
+    inactivePeriods = []
+
+) {
+
+    const start = parseExperienceDate(startDate);
+
+    const end = parseExperienceDate(endDate);
+
+    if (!start || !end || start > end) {
+
+        return createInvalidExperienceResult(
+
+            "تاریخ دوره حرفه‌ای معتبر نیست."
+
+        );
+
+    }
+
+    const totalDays = Math.floor(
+
+        (end - start) / EXPERIENCE_DAY_MS
+
+    );
+
+    const inactiveDays =
+
+        calculateInactiveExperienceDays(
+
+            inactivePeriods,
+
+            startDate,
+
+            endDate
+
+        );
+
+    const activeDays = Math.max(
+
+        0,
+
+        totalDays - inactiveDays
+
+    );
+
+    const adjustedEnd = new Date(
+
+        start.getTime() +
+
+        activeDays * EXPERIENCE_DAY_MS
+
+    );
+
+    const totalMonths =
+
+        calculatePersianExperienceMonths(
+
+            start,
+
+            adjustedEnd
+
+        );
+
+    return {
+
+        valid: true,
+
+        startDate,
+
+        endDate,
 
         totalDays,
 
@@ -311,11 +506,332 @@ function calculateLawyerExperience(
 
         totalMonths,
 
-        years,
+        years: Math.floor(totalMonths / 12),
 
-        months,
+        months: totalMonths % 12
+
+    };
+
+}
+
+
+/* سازگاری موقت با ماژول‌های قبلی */
+
+function calculateLawyerExperience(
+
+    professionalStartDate,
+
+    inactivePeriods = [],
+
+    referenceDate = getExperienceToday()
+
+) {
+
+    const result = calculateExperiencePeriod(
+
+        professionalStartDate,
+
+        referenceDate,
+
+        inactivePeriods
+
+    );
+
+    return {
+
+        ...result,
+
+        professionalStartDate,
+
+        referenceDate,
 
         calculatedAt: new Date().toISOString()
+
+    };
+
+}
+
+
+/* محاسبه جامع سابقه حرفه‌ای وکالت */
+
+function calculateProfessionalExperience(
+
+    data = {},
+
+    referenceDate = getExperienceToday()
+
+) {
+
+    const firstIssueDate =
+
+        normalizeExperienceDigits(
+
+            data.firstIssueDate
+
+        );
+
+    const internshipStartDate =
+
+        normalizeExperienceDigits(
+
+            data.internshipLicenseIssueDate
+
+        );
+
+    const internshipEndDate =
+
+        normalizeExperienceDigits(
+
+            data.internshipEndDate
+
+        );
+
+    referenceDate =
+
+        normalizeExperienceDigits(referenceDate);
+
+    const firstIssue =
+
+        parseExperienceDate(firstIssueDate);
+
+    const reference =
+
+        parseExperienceDate(referenceDate);
+
+    if (
+
+        !firstIssue ||
+
+        !reference ||
+
+        firstIssue > reference
+
+    ) {
+
+        return createInvalidExperienceResult(
+
+            "تاریخ صدور اولین پروانه وکالت معتبر نیست."
+
+        );
+
+    }
+
+    const inactivePeriods =
+
+        Array.isArray(data.inactivePeriods)
+
+            ? data.inactivePeriods
+
+            : [];
+
+    let internship =
+
+        createEmptyExperienceResult();
+
+    let gapDays = 0;
+
+    let earliestDate = firstIssueDate;
+
+    let internshipVerified = true;
+
+
+    /* بررسی سابقه کارآموزی */
+
+    if (data.hasInternship === true) {
+
+        const internshipStart =
+
+            parseExperienceDate(
+
+                internshipStartDate
+
+            );
+
+        const internshipEnd =
+
+            parseExperienceDate(
+
+                internshipEndDate
+
+            );
+
+        if (
+
+            !internshipStart ||
+
+            !internshipEnd ||
+
+            internshipStart >= firstIssue ||
+
+            internshipEnd < internshipStart ||
+
+            internshipEnd > firstIssue
+
+        ) {
+
+            return createInvalidExperienceResult(
+
+                "تاریخ‌های دوره کارآموزی معتبر نیستند."
+
+            );
+
+        }
+
+        internship = calculateExperiencePeriod(
+
+            internshipStartDate,
+
+            internshipEndDate,
+
+            inactivePeriods
+
+        );
+
+        if (!internship.valid) {
+
+            return internship;
+
+        }
+
+        gapDays = Math.max(
+
+            0,
+
+            (firstIssue - internshipEnd) /
+
+            EXPERIENCE_DAY_MS
+
+        );
+
+        earliestDate = internshipStartDate;
+
+        internshipVerified =
+
+            data.internshipDatesVerified === true;
+
+    } else if (data.hasInternship !== false) {
+
+        return createInvalidExperienceResult(
+
+            "وضعیت سابقه کارآموزی مشخص نشده است."
+
+        );
+
+    }
+
+
+    /* محاسبه سابقه وکالت پایه یک */
+
+    const fullLawyer = calculateExperiencePeriod(
+
+        firstIssueDate,
+
+        referenceDate,
+
+        inactivePeriods
+
+    );
+
+    if (!fullLawyer.valid) {
+
+        return fullLawyer;
+
+    }
+
+
+    /* محاسبه مجموع سابقه حرفه‌ای */
+
+    const totalDays =
+
+        internship.totalDays +
+
+        fullLawyer.totalDays;
+
+    const inactiveDays =
+
+        internship.inactiveDays +
+
+        fullLawyer.inactiveDays;
+
+    const activeDays =
+
+        internship.activeDays +
+
+        fullLawyer.activeDays;
+
+    const earliest =
+
+        parseExperienceDate(earliestDate);
+
+    const adjustedEnd = new Date(
+
+        earliest.getTime() +
+
+        activeDays * EXPERIENCE_DAY_MS
+
+    );
+
+    const totalMonths =
+
+        calculatePersianExperienceMonths(
+
+            earliest,
+
+            adjustedEnd
+
+        );
+
+    const verified =
+
+        data.firstIssueDateVerified === true &&
+
+        internshipVerified &&
+
+        data.inactivePeriodsVerified === true;
+
+    return {
+
+        valid: true,
+
+        verified,
+
+        referenceDate,
+
+        firstIssueDate,
+
+        internshipLicenseIssueDate:
+
+            internshipStartDate || null,
+
+        internshipEndDate:
+
+            internshipEndDate || null,
+
+        hasInternship:
+
+            data.hasInternship === true,
+
+        internshipExperience: internship,
+
+        fullLawyerExperience: fullLawyer,
+
+        gapDays,
+
+        totalDays,
+
+        inactiveDays,
+
+        activeDays,
+
+        totalMonths,
+
+        years: Math.floor(totalMonths / 12),
+
+        months: totalMonths % 12,
+
+        calculatedAt: new Date().toISOString(),
+
+        demo: true
 
     };
 
@@ -327,15 +843,21 @@ function calculateLawyerExperience(
 function formatLawyerExperience(result) {
 
     if (!result || !result.valid) {
+
         return "سابقه وکالت تعیین نشده است";
+
     }
 
     const years = result.years.toLocaleString(
+
         "fa-IR"
+
     );
 
     const months = result.months.toLocaleString(
+
         "fa-IR"
+
     );
 
     return years + " سال و " + months + " ماه";
@@ -343,22 +865,110 @@ function formatLawyerExperience(result) {
 }
 
 
-/* بررسی حداقل سابقه لازم برای تیک آبی */
+/* تهیه گزارش کامل سابقه */
+
+function getProfessionalExperienceReport(result) {
+
+    if (!result || !result.valid) {
+
+        return {
+
+            valid: false,
+
+            message: "سابقه حرفه‌ای تعیین نشده است."
+
+        };
+
+    }
+
+    return {
+
+        valid: true,
+
+        verified: result.verified === true,
+
+        internshipExperience:
+
+            formatLawyerExperience(
+
+                result.internshipExperience
+
+            ),
+
+        fullLawyerExperience:
+
+            formatLawyerExperience(
+
+                result.fullLawyerExperience
+
+            ),
+
+        totalProfessionalExperience:
+
+            formatLawyerExperience(result),
+
+        inactiveDays: result.inactiveDays,
+
+        gapDays: result.gapDays,
+
+        meetsBlueTickExperience:
+
+            meetsBlueTickExperience(result),
+
+        status:
+
+            result.verified === true
+
+                ? "تأییدشده"
+
+                : "در انتظار بررسی مدیریت",
+
+        demo: true
+
+    };
+
+}
+
+
+/* بررسی شرط سابقه برای تیک آبی */
 
 function meetsBlueTickExperience(result) {
 
     if (!result || !result.valid) {
+
         return false;
+
     }
 
-    const minimumYears =
+    const config =
+
         typeof PLATFORM_CONFIG !== "undefined"
+
             ? PLATFORM_CONFIG.blueTick
-                .minimumExperienceYears
-            : 5;
+
+            : {
+
+                minimumExperienceYears: 5,
+
+                requireVerifiedExperience: true
+
+            };
+
+    if (
+
+        config.requireVerifiedExperience &&
+
+        result.verified !== true
+
+    ) {
+
+        return false;
+
+    }
 
     return result.totalMonths >=
-        minimumYears * 12;
+
+        config.minimumExperienceYears * 12;
 
 }
 
@@ -367,26 +977,198 @@ function meetsBlueTickExperience(result) {
 
 function testLawyerExperience() {
 
-    const result = calculateLawyerExperience(
-        "2018-01-01",
-        [],
-        "2026-01-01"
-    );
+    const tests = [
 
-    console.log(
-        "Experience result:",
-        result
-    );
+        {
 
-    console.log(
-        formatLawyerExperience(result)
-    );
+            title: "وکیل دارای سابقه کارآموزی",
 
-    console.log(
-        "Blue tick experience:",
-        meetsBlueTickExperience(result)
-    );
+            data: {
 
-    return result;
+                hasInternship: true,
+
+                internshipLicenseIssueDate:
+
+                    "2014-01-01",
+
+                internshipEndDate:
+
+                    "2016-01-01",
+
+                firstIssueDate:
+
+                    "2016-01-01",
+
+                internshipDatesVerified: true,
+
+                firstIssueDateVerified: true,
+
+                inactivePeriodsVerified: true,
+
+                inactivePeriods: []
+
+            },
+
+            referenceDate: "2026-01-01",
+
+            expectedDays: 4383
+
+        },
+
+        {
+
+            title: "وکیل بدون سابقه کارآموزی",
+
+            data: {
+
+                hasInternship: false,
+
+                firstIssueDate:
+
+                    "2018-01-01",
+
+                firstIssueDateVerified: true,
+
+                inactivePeriodsVerified: true,
+
+                inactivePeriods: []
+
+            },
+
+            referenceDate: "2026-01-01",
+
+            expectedDays: 2922
+
+        },
+
+        {
+
+            title: "فاصله بدون مجوز فعالیت",
+
+            data: {
+
+                hasInternship: true,
+
+                internshipLicenseIssueDate:
+
+                    "2014-01-01",
+
+                internshipEndDate:
+
+                    "2015-01-01",
+
+                firstIssueDate:
+
+                    "2016-01-01",
+
+                internshipDatesVerified: true,
+
+                firstIssueDateVerified: true,
+
+                inactivePeriodsVerified: true,
+
+                inactivePeriods: []
+
+            },
+
+            referenceDate: "2026-01-01",
+
+            expectedDays: 4018
+
+        },
+
+        {
+
+            title: "دوره‌های تعلیق هم‌پوشان",
+
+            data: {
+
+                hasInternship: false,
+
+                firstIssueDate:
+
+                    "2018-01-01",
+
+                firstIssueDateVerified: true,
+
+                inactivePeriodsVerified: true,
+
+                inactivePeriods: [
+
+                    {
+
+                        startDate: "2020-01-01",
+
+                        endDate: "2020-07-01",
+
+                        approved: true
+
+                    },
+
+                    {
+
+                        startDate: "2020-04-01",
+
+                        endDate: "2020-10-01",
+
+                        approved: true
+
+                    }
+
+                ]
+
+            },
+
+            referenceDate: "2026-01-01",
+
+            expectedDays: 2648
+
+        }
+
+    ];
+
+    const results = tests.map(test => {
+
+        const result =
+
+            calculateProfessionalExperience(
+
+                test.data,
+
+                test.referenceDate
+
+            );
+
+        const passed =
+
+            result.valid &&
+
+            result.activeDays === test.expectedDays;
+
+        console.log(
+
+            test.title,
+
+            passed ? "PASS" : "FAIL",
+
+            getProfessionalExperienceReport(result),
+
+            result
+
+        );
+
+        return {
+
+            title: test.title,
+
+            passed,
+
+            result
+
+        };
+
+    });
+
+    return results;
 
 }
