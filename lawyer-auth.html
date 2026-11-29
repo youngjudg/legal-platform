@@ -12,6 +12,8 @@ content="width=device-width, initial-scale=1">
 
 <link rel="stylesheet" href="css/style.css?v=8.2">
 
+<link rel="stylesheet" href="css/persian-datepicker.css?v=1.0">
+
 <style>
 
 .formField {
@@ -109,8 +111,6 @@ content="width=device-width, initial-scale=1">
     margin: 15px 0;
 }
 
-/* بخش جدید اطلاعات پروانه */
-
 .professionalSection {
     margin: 22px 0;
     padding: 16px;
@@ -160,6 +160,31 @@ content="width=device-width, initial-scale=1">
 
 #experiencePreview p {
     margin: 8px 0;
+}
+
+/* ظاهر فیلدهای انتخاب تاریخ */
+
+.dateFieldWrapper {
+    position: relative;
+}
+
+.dateFieldWrapper input {
+    padding-left: 42px;
+    padding-right: 42px;
+    cursor: pointer;
+    text-align: center;
+    background: #fff;
+    color: #183153;
+    font-weight: bold;
+}
+
+.dateFieldIcon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 20px;
+    pointer-events: none;
 }
 
 </style>
@@ -467,17 +492,27 @@ placeholder="شهر محل فعالیت">
 
 </label>
 
+<div class="dateFieldWrapper">
+
 <input type="text"
 id="internshipLicenseIssueDate"
-maxlength="10"
+data-persian-datepicker
+data-max-date="today"
+readonly
+inputmode="none"
 dir="ltr"
-placeholder="1395/01/01"
+placeholder="انتخاب تاریخ"
 autocomplete="off">
+
+<span class="dateFieldIcon"
+aria-hidden="true">📅</span>
+
+</div>
 
 <p class="fieldHelp">
 
-تاریخ را به‌صورت شمسی و با قالب
-سال/ماه/روز وارد کنید.
+برای انتخاب تاریخ صدور پروانه کارآموزی،
+روی فیلد تاریخ بزنید.
 
 </p>
 
@@ -491,17 +526,29 @@ autocomplete="off">
 
 </label>
 
+<div class="dateFieldWrapper">
+
 <input type="text"
 id="internshipEndDate"
-maxlength="10"
+data-persian-datepicker
+data-min-date="#internshipLicenseIssueDate"
+data-min-exclusive="true"
+data-max-date="today"
+readonly
+inputmode="none"
 dir="ltr"
-placeholder="1396/07/01"
+placeholder="انتخاب تاریخ"
 autocomplete="off">
+
+<span class="dateFieldIcon"
+aria-hidden="true">📅</span>
+
+</div>
 
 <p class="fieldHelp">
 
 تاریخ واقعی پایان دوره مجاز فعالیت
-کارآموزی را وارد کنید.
+کارآموزی را از تقویم انتخاب کنید.
 
 </p>
 
@@ -542,17 +589,28 @@ autocomplete="off">
 
 </label>
 
+<div class="dateFieldWrapper">
+
 <input type="text"
 id="firstIssueDate"
-maxlength="10"
+data-persian-datepicker
+data-min-date="#internshipEndDate"
+data-max-date="today"
+readonly
+inputmode="none"
 dir="ltr"
-placeholder="1396/07/01"
+placeholder="انتخاب تاریخ"
 autocomplete="off">
+
+<span class="dateFieldIcon"
+aria-hidden="true">📅</span>
+
+</div>
 
 <p class="fieldHelp">
 
 تاریخ اولین صدور پروانه پایه یک
-را وارد کنید، نه تاریخ آخرین تمدید آن.
+را انتخاب کنید، نه تاریخ آخرین تمدید آن.
 
 </p>
 
@@ -566,12 +624,23 @@ autocomplete="off">
 
 </label>
 
+<div class="dateFieldWrapper">
+
 <input type="text"
 id="lastRenewalDate"
-maxlength="10"
+data-persian-datepicker
+data-min-date="#firstIssueDate"
+data-max-date="today"
+readonly
+inputmode="none"
 dir="ltr"
-placeholder="1405/01/01"
+placeholder="انتخاب تاریخ"
 autocomplete="off">
+
+<span class="dateFieldIcon"
+aria-hidden="true">📅</span>
+
+</div>
 
 </div>
 
@@ -592,17 +661,27 @@ id="neverRenewed">
 
 </label>
 
+<div class="dateFieldWrapper">
+
 <input type="text"
 id="expiryDate"
-maxlength="10"
+data-persian-datepicker
+data-min-date="today"
+readonly
+inputmode="none"
 dir="ltr"
-placeholder="1406/12/29"
+placeholder="انتخاب تاریخ"
 autocomplete="off">
+
+<span class="dateFieldIcon"
+aria-hidden="true">📅</span>
+
+</div>
 
 <p class="fieldHelp">
 
 تاریخ پایان اعتبار پروانه فعلی
-را به‌صورت شمسی وارد کنید.
+را از تقویم شمسی انتخاب کنید.
 
 </p>
 
@@ -651,6 +730,7 @@ aria-live="polite">
 </p>
 
 </div>
+
 
 <!-- سازگاری موقت با ماژول‌های قبلی -->
 
@@ -1485,7 +1565,12 @@ onclick="logoutLawyer()">
 <script src="js/common.js?v=8.0"></script>
 
 
-<!-- ماژول‌های جدید مدیریت حرفه‌ای -->
+<!-- ماژول تقویم شمسی یکپارچه -->
+
+<script src="js/persian-datepicker.js?v=1.0"></script>
+
+
+<!-- ماژول‌های مدیریت حرفه‌ای -->
 
 <script src="js/lawyer-license.js?v=9.0.1"></script>
 
@@ -1507,6 +1592,121 @@ onclick="logoutLawyer()">
 <script src="js/lawyer-pdf.js?v=8.2"></script>
 
 <script src="js/lawyer-auth.js?v=8.2"></script>
+
+
+<!-- هماهنگ‌سازی محدودیت‌های تقویم -->
+
+<script>
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function () {
+
+        const internshipStart =
+            document.getElementById(
+                "internshipLicenseIssueDate"
+            );
+
+        const internshipEnd =
+            document.getElementById(
+                "internshipEndDate"
+            );
+
+        const firstIssue =
+            document.getElementById(
+                "firstIssueDate"
+            );
+
+        const hasInternship =
+            document.getElementById(
+                "hasInternship"
+            );
+
+        function synchronizeDateLimits() {
+
+            if (
+                hasInternship.value === "yes" &&
+                firstIssue.value
+            ) {
+
+                internshipStart.dataset.maxDate =
+                    "#firstIssueDate";
+
+                internshipStart.dataset.maxExclusive =
+                    "true";
+
+                internshipEnd.dataset.maxDate =
+                    "#firstIssueDate";
+
+            } else {
+
+                internshipStart.dataset.maxDate =
+                    "today";
+
+                delete internshipStart.dataset.maxExclusive;
+
+                internshipEnd.dataset.maxDate =
+                    "today";
+
+            }
+
+            if (
+                hasInternship.value === "yes" &&
+                internshipEnd.value
+            ) {
+
+                firstIssue.dataset.minDate =
+                    "#internshipEndDate";
+
+                delete firstIssue.dataset.minExclusive;
+
+            } else if (
+                hasInternship.value === "yes" &&
+                internshipStart.value
+            ) {
+
+                firstIssue.dataset.minDate =
+                    "#internshipLicenseIssueDate";
+
+                firstIssue.dataset.minExclusive =
+                    "true";
+
+            } else {
+
+                delete firstIssue.dataset.minDate;
+
+                delete firstIssue.dataset.minExclusive;
+
+            }
+
+        }
+
+        [
+            internshipStart,
+            internshipEnd,
+            firstIssue,
+            hasInternship
+        ].forEach(function (field) {
+
+            field.addEventListener(
+                "change",
+                synchronizeDateLimits
+            );
+
+        });
+
+        synchronizeDateLimits();
+
+        if (window.PersianDatepicker) {
+
+            window.PersianDatepicker.initialize();
+
+        }
+
+    }
+);
+
+</script>
 
 </body>
 
