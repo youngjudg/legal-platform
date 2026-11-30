@@ -6,6 +6,7 @@
 <title>ثبت‌نام و ورود وکلا</title>
 <link rel="stylesheet" href="css/style.css?v=8.2">
 <link rel="stylesheet" href="css/persian-datepicker.css?v=1.1">
+<script src="js/platform-debug.js?v=1.0"></script>
 <style>
 .formField{margin:15px 0;text-align:right}
 .formField label{display:block;margin-bottom:8px;font-weight:bold}
@@ -361,6 +362,7 @@
 <footer>
 <p>پلتفرم خدمات حقوقی</p>
 <p>نسخه آزمایشی V9.0.1</p>
+<p>نسخه عیب‌یابی 9.0.1.12</p>
 </footer>
 <script>
 window.failedLawyerModules=[];
@@ -380,6 +382,9 @@ startLawyerRegistration();
 const box=document.getElementById("moduleError");
 box.hidden=false;
 box.textContent="خطای شروع ثبت‌نام: "+error.message;
+if(window.PlatformDebug){
+window.PlatformDebug.run();
+}
 }
 }
 </script>
@@ -396,7 +401,7 @@ box.textContent="خطای شروع ثبت‌نام: "+error.message;
 <script src="js/lawyer-verification.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
 <script src="js/lawyer-pdf.js?v=8.2" onerror="reportModuleFailure(this.src)"></script>
 <script src="js/lawyer-registration-data.js?v=1.0" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-auth.js?v=9.0.1.11" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-auth.js?v=9.0.1.12" onerror="reportModuleFailure(this.src)"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
 const start=document.getElementById("internshipLicenseIssueDate");
@@ -428,6 +433,13 @@ field.addEventListener("change",synchronizeDateLimits);
 synchronizeDateLimits();
 if(window.PersianDatepicker&&typeof window.PersianDatepicker.initialize==="function"){
 window.PersianDatepicker.initialize();
+}
+});
+window.addEventListener("load",function(){
+if(!window.PlatformDebug){
+const box=document.getElementById("moduleError");
+box.hidden=false;
+box.textContent="ماژول عیب‌یابی بارگذاری نشده است.";
 }
 });
 </script>
