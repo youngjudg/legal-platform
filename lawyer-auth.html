@@ -31,35 +31,32 @@
 .dateFieldWrapper{position:relative}
 .dateFieldWrapper input{padding-left:42px;padding-right:42px;cursor:pointer;text-align:center;background:#fff;color:#183153;font-weight:bold}
 .dateFieldIcon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:20px;pointer-events:none}
+.moduleError{background:#fff0f0;color:#a00000;padding:12px;border:1px solid #e4aaaa;border-radius:8px;margin:12px 0;line-height:1.9}
 </style>
 </head>
 <body>
-
 <header>
 <h1>⚖ <span data-platform-name>پلتفرم خدمات حقوقی</span></h1>
 <p>ثبت‌نام و احراز صلاحیت وکلا</p>
 </header>
-
 <main>
 <div class="notice">
 <span data-platform-version-title>نسخه آزمایشی V9.0.1</span><br>
 از اطلاعات هویتی، بانکی، شماره پروانه و مدارک واقعی استفاده نکنید.
 </div>
-
+<div id="moduleError" class="moduleError" hidden></div>
 <section id="home" class="page active">
 <h2>به سامانه اختصاصی وکلا خوش آمدید</h2>
 <p>برای عضویت در پلتفرم، مراحل ثبت‌نام و بررسی صلاحیت حرفه‌ای را طی کنید.</p>
-<button class="primary" onclick="startLawyerRegistration()">👤 ثبت‌نام وکیل جدید</button>
+<button class="primary" onclick="safeStartRegistration()">👤 ثبت‌نام وکیل جدید</button>
 <button onclick="showPage('login')">🔐 ورود به حساب کاربری</button>
 <button onclick="checkApplication()">📋 پیگیری وضعیت درخواست عضویت</button>
 <button onclick="goLawyer()">بازگشت به محیط اختصاصی وکلا</button>
 </section>
-
 <div id="registrationProgress" hidden>
 <p id="progressText">مرحله ۱ از ۵</p>
 <div class="progressTrack"><div id="progressBar"></div></div>
 </div>
-
 <section id="step1" class="page">
 <h2>مرحله اول: اطلاعات هویتی</h2>
 <div class="card">
@@ -79,7 +76,6 @@
 <button class="primary" onclick="nextLawyerStep(1)">ادامه ـ اطلاعات حرفه‌ای</button>
 <button onclick="exitRegistration()">انصراف و بازگشت</button>
 </section>
-
 <section id="step2" class="page">
 <h2>مرحله دوم: اطلاعات حرفه‌ای</h2>
 <div class="card">
@@ -105,9 +101,8 @@
 </div>
 <div class="formField">
 <label for="workCity">شهر محل فعالیت</label>
-<input type="text" id="workCity" maxlength="60" placeholder="شهر محل فعالیت">
+<input type="text" id="workCity" maxlength="60">
 </div>
-
 <div class="professionalSection">
 <h3>📚 اطلاعات دوران کارآموزی وکالت</h3>
 <div class="formField">
@@ -123,33 +118,28 @@
 <label for="internshipLicenseIssueDate">تاریخ صدور پروانه کارآموزی وکالت</label>
 <div class="dateFieldWrapper">
 <input type="text" id="internshipLicenseIssueDate" data-persian-datepicker data-max-date="today" readonly inputmode="none" dir="ltr" placeholder="انتخاب تاریخ" autocomplete="off">
-<span class="dateFieldIcon" aria-hidden="true">📅</span>
+<span class="dateFieldIcon">📅</span>
 </div>
-<p class="fieldHelp">برای انتخاب تاریخ صدور پروانه کارآموزی، روی فیلد تاریخ بزنید.</p>
 </div>
 <div class="formField">
 <label for="internshipEndDate">تاریخ پایان دوره مجاز فعالیت کارآموزی</label>
 <div class="dateFieldWrapper">
 <input type="text" id="internshipEndDate" data-persian-datepicker data-min-date="#internshipLicenseIssueDate" data-min-exclusive="true" data-max-date="today" readonly inputmode="none" dir="ltr" placeholder="انتخاب تاریخ" autocomplete="off">
-<span class="dateFieldIcon" aria-hidden="true">📅</span>
+<span class="dateFieldIcon">📅</span>
 </div>
-<p class="fieldHelp">تاریخ واقعی پایان دوره مجاز فعالیت کارآموزی را از تقویم انتخاب کنید.</p>
 </div>
 <div class="internshipNotice">
-مطابق ضوابط ارزیابی حرفه‌ای پلتفرم، حداکثر ۱۸ ماه از مدت مجاز فعالیت در دوران کارآموزی وکالت، صرف‌نظر از مرجع صدور پروانه، در مجموع سابقه حرفه‌ای قابل احتساب است.
-<br><br>
-چنانچه مدت مجاز کارآموزی کمتر از ۱۸ ماه باشد، همان مدت واقعی محاسبه خواهد شد.
+حداکثر ۱۸ ماه از مدت مجاز فعالیت در دوران کارآموزی وکالت، صرف‌نظر از مرجع صدور پروانه، در مجموع سابقه حرفه‌ای قابل احتساب است. چنانچه مدت مجاز کارآموزی کمتر از ۱۸ ماه باشد، همان مدت واقعی محاسبه خواهد شد.
 </div>
 </div>
 </div>
-
 <div class="professionalSection">
 <h3>⚖ اطلاعات پروانه وکالت پایه یک</h3>
 <div class="formField">
 <label for="firstIssueDate">تاریخ صدور اولین پروانه وکالت پایه یک</label>
 <div class="dateFieldWrapper">
 <input type="text" id="firstIssueDate" data-persian-datepicker data-min-date="#internshipEndDate" data-max-date="today" readonly inputmode="none" dir="ltr" placeholder="انتخاب تاریخ" autocomplete="off">
-<span class="dateFieldIcon" aria-hidden="true">📅</span>
+<span class="dateFieldIcon">📅</span>
 </div>
 <p class="fieldHelp">تاریخ اولین صدور پروانه پایه یک را انتخاب کنید، نه تاریخ آخرین تمدید آن.</p>
 </div>
@@ -157,7 +147,7 @@
 <label for="lastRenewalDate">تاریخ آخرین تمدید پروانه وکالت</label>
 <div class="dateFieldWrapper">
 <input type="text" id="lastRenewalDate" data-persian-datepicker data-min-date="#firstIssueDate" data-max-date="today" readonly inputmode="none" dir="ltr" placeholder="انتخاب تاریخ" autocomplete="off">
-<span class="dateFieldIcon" aria-hidden="true">📅</span>
+<span class="dateFieldIcon">📅</span>
 </div>
 </div>
 <label class="checkItem">
@@ -167,4 +157,147 @@
 <div class="formField">
 <label for="expiryDate">تاریخ پایان اعتبار پروانه وکالت</label>
 <div class="dateFieldWrapper">
-<input type="text" id="expiryDate" data-persian-datepicker data-min-date="today" readonly inputmode="none" dir="ltr
+<input type="text" id="expiryDate" data-persian-datepicker data-min-date="today" readonly inputmode="none" dir="ltr" placeholder="انتخاب تاریخ" autocomplete="off">
+<span class="dateFieldIcon">📅</span>
+</div>
+</div>
+</div>
+<div class="experienceResult">
+<h3>محاسبه خودکار سابقه حرفه‌ای</h3>
+<div id="experiencePreview">ابتدا تاریخ‌های مربوط را تکمیل کنید.</div>
+</div>
+<input type="hidden" id="experience">
+<div class="formField">
+<label for="degree">مدرک تحصیلی</label>
+<select id="degree">
+<option value="">انتخاب مدرک تحصیلی</option>
+<option value="bachelor">کارشناسی</option>
+<option value="master">کارشناسی ارشد</option>
+<option value="doctorate">دکتری</option>
+</select>
+</div>
+<div class="formField">
+<label for="university">دانشگاه محل تحصیل</label>
+<input type="text" id="university">
+</div>
+<div class="formField">
+<label for="studyField">رشته و گرایش تحصیلی</label>
+<input type="text" id="studyField">
+</div>
+<div class="formField">
+<label for="caseCount">تعداد پرونده‌های وکالتی</label>
+<input type="text" id="caseCount" inputmode="numeric">
+</div>
+<div class="formField">
+<label for="disciplinaryHistory">آیا دارای سابقه محکومیت انتظامی هستید؟</label>
+<select id="disciplinaryHistory">
+<option value="">انتخاب کنید</option>
+<option value="no">خیر</option>
+<option value="yes">بله</option>
+</select>
+</div>
+<h3>حوزه‌های تخصصی</h3>
+<div id="specialtyList"></div>
+<div class="formField">
+<label for="resume">رزومه کاری</label>
+<textarea id="resume" rows="5"></textarea>
+</div>
+<div class="formField">
+<label for="activityArea">محدوده جغرافیایی فعالیت</label>
+<select id="activityArea">
+<option value="">انتخاب کنید</option>
+<option value="license">حوزه جغرافیایی پروانه وکالت</option>
+<option value="province">سطح استان</option>
+<option value="country">سراسر کشور</option>
+</select>
+</div>
+</div>
+<button class="primary" onclick="nextLawyerStep(2)">ادامه ـ انتخاب خدمات</button>
+<button onclick="previousLawyerStep(2)">مرحله قبل</button>
+<button onclick="exitRegistration()">انصراف</button>
+</section>
+<section id="step3" class="page">
+<h2>مرحله سوم: انتخاب خدمات</h2>
+<div class="card">
+<label class="checkItem"><input type="checkbox" name="lawyerService" value="representation">قبول وکالت پرونده</label>
+<label class="checkItem"><input type="checkbox" name="lawyerService" value="consultation">مشاوره حقوقی</label>
+<label class="checkItem"><input type="checkbox" name="lawyerService" value="petition">تنظیم دادخواست</label>
+<label class="checkItem"><input type="checkbox" name="lawyerService" value="complaint">تنظیم شکوائیه</label>
+<label class="checkItem"><input type="checkbox" name="lawyerService" value="brief">تنظیم لایحه</label>
+<label class="checkItem"><input type="checkbox" name="lawyerService" value="notice">تنظیم اظهارنامه</label>
+</div>
+<button class="primary" onclick="nextLawyerStep(3)">ادامه ـ مدارک و مستندات</button>
+<button onclick="previousLawyerStep(3)">مرحله قبل</button>
+<button onclick="exitRegistration()">انصراف</button>
+</section>
+<section id="step4" class="page">
+<h2>مرحله چهارم: مدارک و مستندات</h2>
+<div class="notice">ارسال مدارک در این نسخه صرفاً شبیه‌سازی می‌شود.</div>
+<div class="card">
+<h3>تصویر پروانه معتبر وکالت</h3>
+<p id="licenseDocumentStatus">ثبت نشده</p>
+<button onclick="simulateDocument('license')">ثبت آزمایشی پروانه</button>
+<button onclick="removeLawyerDocument('license')">حذف</button>
+</div>
+<div class="card">
+<h3>تصویر کارت ملی</h3>
+<p id="identityDocumentStatus">ثبت نشده</p>
+<button onclick="simulateDocument('identity')">ثبت آزمایشی کارت ملی</button>
+<button onclick="removeLawyerDocument('identity')">حذف</button>
+</div>
+<div class="card">
+<h3>مدارک تحصیلی</h3>
+<p id="degreeDocumentStatus">ثبت نشده</p>
+<button onclick="simulateDocument('degree')">ثبت آزمایشی مدرک تحصیلی</button>
+<button onclick="removeLawyerDocument('degree')">حذف</button>
+</div>
+<div class="card">
+<h3>تقاضای تصویری عضویت</h3>
+<p id="videoDocumentStatus">ثبت نشده</p>
+<button onclick="simulateDocument('video')">ثبت آزمایشی تقاضای تصویری</button>
+<button onclick="removeLawyerDocument('video')">حذف</button>
+</div>
+<div class="formField">
+<label for="iban">شماره شبای آزمایشی</label>
+<input type="text" id="iban" value="IR000000000000000000000000" readonly dir="ltr">
+</div>
+<button class="primary" onclick="nextLawyerStep(4)">ادامه ـ بررسی نهایی</button>
+<button onclick="previousLawyerStep(4)">مرحله قبل</button>
+<button onclick="exitRegistration()">انصراف</button>
+</section>
+<section id="step5" class="page">
+<h2>مرحله پنجم: بررسی و تأیید نهایی</h2>
+<div class="card">
+<h3>خلاصه اطلاعات ثبت‌نام</h3>
+<div id="registrationSummary"></div>
+</div>
+<div class="card">
+<h3>🔵 ارزیابی شرایط دریافت تیک آبی</h3>
+<div id="blueTickPreview"></div>
+</div>
+<h3>فرم درخواست عضویت و همکاری</h3>
+<p class="formVersion">نسخه آزمایشی فرم عضویت: 1.1</p>
+<div id="membershipFormContent" class="membershipForm"></div>
+<button onclick="downloadMembershipForm()">📄 مشاهده و ذخیره PDF فرم عضویت</button>
+<label class="checkItem">
+<input type="checkbox" id="acceptMembershipForm" onchange="updateMembershipConfirmation()">
+فرم درخواست عضویت را مطالعه و تأیید می‌کنم.
+</label>
+<p id="membershipConfirmationStatus">⚪ فرم هنوز تأیید نشده است.</p>
+<label class="checkItem">
+<input type="checkbox" id="confirmInformation">
+صحت اطلاعات اظهارشده را تأیید می‌کنم.
+</label>
+<button onclick="showLawyerRules()">مطالعه قوانین و مقررات</button>
+<label class="checkItem">
+<input type="checkbox" id="acceptLawyerRules">
+قوانین و مقررات عضویت را مطالعه کرده و می‌پذیرم.
+</label>
+<button class="primary" onclick="submitLawyerApplication()">ثبت نهایی درخواست عضویت</button>
+<button onclick="previousLawyerStep(5)">مرحله قبل</button>
+<button onclick="exitRegistration()">انصراف</button>
+</section>
+<section id="rules" class="page">
+<h2>قوانین و مقررات عضویت وکلا</h2>
+<div class="membershipForm">
+<p
