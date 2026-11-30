@@ -1,0 +1,375 @@
+/* Persian Datepicker
+   Version 1.1
+   Bottom Sheet Design
+*/
+
+:root {
+    --pdp-primary: #183153;
+    --pdp-gold: #c5a059;
+    --pdp-light: #f3f5f9;
+    --pdp-border: #e2e7ee;
+    --pdp-text: #26364a;
+}
+
+
+/* فیلد انتخاب تاریخ */
+
+input.pdp-input {
+    cursor: pointer;
+    background: #fff;
+    color: var(--pdp-primary);
+    text-align: center;
+    font-weight: bold;
+    border: 1px solid var(--pdp-border);
+    border-radius: 12px;
+    min-height: 48px;
+}
+
+input.pdp-input:focus {
+    outline: none;
+    border-color: var(--pdp-gold);
+}
+
+input.pdp-input:disabled {
+    background: #eee;
+    color: #aaa;
+    cursor: not-allowed;
+}
+
+
+/* پس‌زمینه تقویم */
+
+.pdp-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
+    background: rgba(15, 25, 45, 0.45);
+    overscroll-behavior: contain;
+}
+
+
+/* پنجره کشویی */
+
+.pdp-panel {
+    width: 100%;
+    max-width: 480px;
+    max-height: 92vh;
+    max-height: 92dvh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    background: #fff;
+    color: var(--pdp-text);
+    border: none;
+    border-radius: 26px 26px 0 0;
+    padding: 12px 20px 24px;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.15);
+    font-family: inherit;
+    direction: rtl;
+    animation: pdpSlideUp 0.25s ease-out;
+}
+
+
+/* نشانگر بالای پنجره */
+
+.pdp-panel::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 5px;
+    border-radius: 10px;
+    background: #d5d9df;
+    margin: 0 auto 18px;
+}
+
+
+/* حرکت پنجره از پایین */
+
+@keyframes pdpSlideUp {
+    from {
+        transform: translateY(100%);
+    }
+
+    to {
+        transform: translateY(0);
+    }
+}
+
+
+/* عنوان */
+
+.pdp-panel h3 {
+    margin: 0 0 20px;
+    padding: 0;
+    text-align: center;
+    color: var(--pdp-primary);
+    font-size: 19px;
+    font-weight: bold;
+}
+
+
+/* انتخاب سال و ماه */
+
+.pdp-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 0 0 20px;
+}
+
+.pdp-controls select {
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    margin: 0;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--pdp-border);
+    border-radius: 12px;
+    background: var(--pdp-light);
+    color: var(--pdp-primary);
+    text-align: center;
+    font: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+
+/* حذف بخش اضافی جابه‌جایی ماه */
+
+.pdp-panel .pdp-navigation {
+    display: none;
+}
+
+
+/* تنظیمات مشترک دکمه‌ها */
+
+.pdp-panel button {
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    box-shadow: none;
+    font: inherit;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background-color 0.15s;
+}
+
+
+/* جدول تقویم */
+
+.pdp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    direction: rtl;
+    margin: 0;
+}
+
+
+/* عنوان روزهای هفته */
+
+.pdp-weekday {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    color: #8792a2;
+    font-size: 13px;
+    font-weight: bold;
+    background: transparent;
+}
+
+.pdp-weekday:nth-child(7) {
+    color: #d05b5b;
+}
+
+
+/* خانه‌های خالی تقویم */
+
+.pdp-empty {
+    min-height: 42px;
+}
+
+
+/* روزهای ماه */
+
+.pdp-panel .pdp-day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    color: var(--pdp-primary);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+
+/* لمس روز */
+
+.pdp-panel .pdp-day:active:not(:disabled) {
+    background: #e8edf5;
+}
+
+
+/* تاریخ امروز */
+
+.pdp-panel .pdp-today {
+    border: 2px solid var(--pdp-gold);
+    background: #fff9ed;
+    font-weight: bold;
+}
+
+
+/* تاریخ انتخاب‌شده */
+
+.pdp-panel .pdp-selected {
+    background: var(--pdp-primary);
+    border-color: var(--pdp-primary);
+    color: #fff;
+    font-weight: bold;
+}
+
+
+/* روزهای غیرمجاز */
+
+.pdp-panel button:disabled {
+    color: #c8cdd5;
+    background: transparent;
+    border-color: transparent;
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+
+/* دکمه‌های پایین پنجره */
+
+.pdp-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--pdp-border);
+}
+
+.pdp-panel .pdp-actions button {
+    min-height: 44px;
+    padding: 10px 4px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+
+/* دکمه امروز */
+
+.pdp-panel .pdp-today-button:not(:disabled) {
+    background: var(--pdp-primary);
+    color: #fff;
+}
+
+
+/* دکمه پاک کردن */
+
+.pdp-panel .pdp-clear-button {
+    background: #fff3f3;
+    color: #bb4545;
+}
+
+
+/* دکمه انصراف */
+
+.pdp-panel .pdp-cancel-button {
+    background: var(--pdp-light);
+    color: var(--pdp-primary);
+}
+
+
+/* دسترسی با صفحه‌کلید */
+
+.pdp-panel button:focus-visible,
+.pdp-panel select:focus-visible {
+    outline: 2px solid var(--pdp-gold);
+    outline-offset: 2px;
+}
+
+
+/* جلوگیری از حرکت صفحه پشت تقویم */
+
+body:has(.pdp-overlay) {
+    overflow: hidden;
+}
+
+
+/* گوشی‌های کوچک */
+
+@media (max-width: 360px) {
+
+    .pdp-panel {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .pdp-grid {
+        gap: 2px;
+    }
+
+    .pdp-panel .pdp-day {
+        height: 40px;
+        font-size: 14px;
+    }
+
+}
+
+
+/* نمایش در لپ‌تاپ و رایانه */
+
+@media (min-width: 768px) {
+
+    .pdp-overlay {
+        align-items: center;
+        padding: 20px;
+    }
+
+    .pdp-panel {
+        border-radius: 24px;
+        padding: 20px;
+    }
+
+    .pdp-panel::before {
+        display: none;
+    }
+
+}
+
+
+/* کاهش حرکت برای کاربران حساس */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .pdp-panel {
+        animation: none;
+    }
+
+    .pdp-panel button {
+        transition: none;
+    }
+
+}
