@@ -1,413 +1,404 @@
 // ماژول احراز صلاحیت و تیک آبی وکلا
-// Version 8.0
+// Version 9.0.1
+
+"use strict";
 
 const LAWYER_VERIFICATION_STATUSES = {
-
-    pending: {
-
-        title: "در انتظار بررسی",
-
-        icon: "🟡"
-
-    },
-
-    reviewing: {
-
-        title: "در حال بررسی",
-
-        icon: "🔵"
-
-    },
-
-    incomplete: {
-
-        title: "نقص مدارک",
-
-        icon: "🟠"
-
-    },
-
-    approved: {
-
-        title: "تأیید صلاحیت",
-
-        icon: "🟢"
-
-    },
-
-    rejected: {
-
-        title: "رد درخواست",
-
-        icon: "🔴"
-
-    },
-
-    suspended: {
-
-        title: "تعلیق حساب",
-
-        icon: "⚫"
-
-    }
-
+    pending: {title:"در انتظار بررسی",icon:"🟡"},
+    reviewing: {title:"در حال بررسی",icon:"🔵"},
+    incomplete: {title:"نقص مدارک",icon:"🟠"},
+    approved: {title:"تأیید صلاحیت",icon:"🟢"},
+    rejected: {title:"رد درخواست",icon:"🔴"},
+    suspended: {title:"تعلیق حساب",icon:"⚫"}
 };
-
-
-// معیارهای دریافت تیک آبی
 
 const BLUE_TICK_REQUIREMENTS = {
-
-    minimumExperience: 5,
-
-    acceptedDegrees: [
-
-        "master",
-
-        "doctorate"
-
-    ],
-
-    minimumCases: 150,
-
-    disciplinaryHistory: "no"
-
+    minimumExperience:5,
+    acceptedDegrees:["master","doctorate"],
+    minimumCases:150,
+    disciplinaryHistory:"no"
 };
-
-
-// عنوان مدارک تحصیلی
 
 const LAWYER_DEGREE_TITLES = {
-
-    bachelor: "کارشناسی",
-
-    master: "کارشناسی ارشد",
-
-    doctorate: "دکتری"
-
+    bachelor:"کارشناسی",
+    master:"کارشناسی ارشد",
+    doctorate:"دکتری"
 };
 
+const BLUE_TICK_STATUSES = {
+    ineligible:"⚪ شرایط دریافت تیک آبی تکمیل نیست",
+    pending:"🟡 واجد شرایط اولیه؛ در انتظار تأیید",
+    approved:"🔵 دارای تیک آبی تأییدشده",
+    inactive:"⚫ تیک آبی غیرفعال"
+};
 
-// بررسی شرایط اولیه تیک آبی
+// دریافت معیارها از تنظیمات مرکزی
 
-function evaluateBlueTick(data) {
+function getBlueTickRequirements(){
+    const config=typeof getBlueTickConfig==="function"
+        ? getBlueTickConfig() : {};
+    return {
+        enabled:config.enabled!==false,
+        minimumExperience:Number(
+            config.minimumExperienceYears ??
+            config.minimumExperience ??
+            BLUE_TICK_REQUIREMENTS.minimumExperience
+        ),
+        acceptedDegrees:Array.isArray(config.acceptedDegrees)
+            ? config.acceptedDegrees
+            : BLUE_TICK_REQUIREMENTS.acceptedDegrees,
+        minimumCases:Number(
+            config.minimumCases ??
+            BLUE_TICK_REQUIREMENTS.minimumCases
+        ),
+        disciplinaryHistory:"no"
+    };
+}
 
-    const experience = Number(data.experience);
+// محاسبه سابقه حرفه‌ای قابل احتساب
 
-    const caseCount = Number(data.caseCount);
+function getBlueTickExperience(data,refresh=false){
+    if(!data)return null;
 
-    const criteria = [
+    if(refresh &&
+       typeof calculateProfessionalExperience==="function"){
+        return calculateProfessionalExperience(data);
+    }
 
+    return data.professionalExperience || null;
+}
+
+// بررسی شرایط اولیه و نهایی
+
+function evaluateBlueTick(data={},options={}){
+    const requirements=getBlueTickRequirements();
+    const experience=getBlueTickExperience(
+        data,options.refreshExperience===true
+    );
+    const months=experience?.valid===true
+        ? experience.totalMonths : null;
+
+    const caseCount=Number(data.caseCount);
+
+    const expiryDate=data.license?.expiryDate ||
+        data.expiryDate;
+
+    const remainingDays=
+        typeof getLicenseRemainingDays==="function"
+        ? getLicenseRemainingDays(expiryDate)
+        : null;
+
+    const criteria=[
         {
-
-            title: "حداقل ۵ سال سابقه وکالت",
-
-            passed:
-
-                Number.isFinite(experience) &&
-
-                experience >=
-                BLUE_TICK_REQUIREMENTS.minimumExperience
-
+            title:"حداقل "+requirements.minimumExperience
+                +" سال سابقه حرفه‌ای قابل احتساب",
+            passed:Number.isFinite(months) &&
+                months>=requirements.minimumExperience*12
         },
-
         {
-
-            title: "حداقل مدرک کارشناسی ارشد",
-
-            passed:
-
-                BLUE_TICK_REQUIREMENTS.acceptedDegrees
-
-                .includes(data.degree)
-
+            title:"حداقل مدرک کارشناسی ارشد",
+            passed:requirements.acceptedDegrees.includes(
+                data.degree
+            )
         },
-
         {
-
-            title: "سابقه وکالت در حداقل ۱۵۰ پرونده",
-
-            passed:
-
-                Number.isFinite(caseCount) &&
-
-                caseCount >=
-                BLUE_TICK_REQUIREMENTS.minimumCases
-
+            title:"سابقه وکالت در حداقل "
+                +requirements.minimumCases+" پرونده",
+            passed:data.caseCount!=="" &&
+                data.caseCount!=null &&
+                Number.isInteger(caseCount) &&
+                caseCount>=requirements.minimumCases
         },
-
         {
-
-            title: "فقدان سابقه محکومیت انتظامی",
-
-            passed:
-
-                data.disciplinaryHistory ===
-                BLUE_TICK_REQUIREMENTS.disciplinaryHistory
-
+            title:"فقدان سابقه محکومیت انتظامی",
+            passed:data.disciplinaryHistory==="no"
+        },
+        {
+            title:"عدم انقضای زمانی پروانه وکالت",
+            passed:Number.isFinite(remainingDays) &&
+                remainingDays>=0
         }
-
     ];
 
-    const passedCount = criteria.filter(
-
-        item => item.passed
-
+    const passedCount=criteria.filter(
+        item=>item.passed
     ).length;
 
+    const eligible=requirements.enabled &&
+        passedCount===criteria.length;
+
+    const verifiedExperience=
+        experience?.verified===true;
+
+    const verifiedLicense=
+        !!data.license &&
+        typeof canProvideServicesByLicense==="function" &&
+        canProvideServicesByLicense(data.license);
+
+    const validInquiry=
+        !!data.inquiry &&
+        typeof canAcceptRequestsByInquiry==="function" &&
+        canAcceptRequestsByInquiry(
+            data.inquiry,data.license
+        );
+
+    const professionalVerified=
+        data.verification?.status==="approved" &&
+        data.verification?.professionalVerified===true;
+
+    const finalCriteria=[
+        {
+            title:"تأیید سابقه حرفه‌ای",
+            passed:verifiedExperience
+        },
+        {
+            title:"اعتبار تأییدشده پروانه وکالت",
+            passed:verifiedLicense
+        },
+        {
+            title:"اعتبار استعلام پروانه",
+            passed:validInquiry
+        },
+        {
+            title:"تأیید صلاحیت حرفه‌ای وکیل",
+            passed:professionalVerified
+        }
+    ];
+
+    const verified=eligible &&
+        finalCriteria.every(item=>item.passed);
+
+    const managementApproved=
+        data.verification?.blueTickAwarded===true;
+
+    const awarded=verified && managementApproved;
+
+    let status="ineligible";
+
+    if(awarded){
+        status="approved";
+    }else if(managementApproved){
+        status="inactive";
+    }else if(eligible){
+        status="pending";
+    }
+
     return {
-
-        eligible: passedCount === criteria.length,
-
-        passedCount: passedCount,
-
-        totalCriteria: criteria.length,
-
-        criteria: criteria,
-
-        verified: false,
-
-        awarded: false,
-
-        evaluatedAt: new Date().toISOString()
-
+        eligible,
+        passedCount,
+        totalCriteria:criteria.length,
+        criteria,
+        finalCriteria,
+        experienceMonths:months,
+        verified,
+        managementApproved,
+        awarded,
+        status,
+        statusTitle:BLUE_TICK_STATUSES[status],
+        evaluatedAt:new Date().toISOString(),
+        demo:true
     };
-
 }
 
+// دریافت اطلاعات فرم ثبت‌نام
 
-// دریافت اطلاعات لازم از فرم ثبت‌نام
-
-function getBlueTickFormData() {
+function getBlueTickFormData(){
+    const professionalData=
+        typeof collectLawyerProfessionalData==="function"
+        ? collectLawyerProfessionalData()
+        : null;
 
     return {
-
-        experience: lawyerNormalizeDigits(
-            lawyerValue("experience")
-        ),
-
-        degree: lawyerValue("degree"),
-
-        caseCount: lawyerNormalizeDigits(
+        ...(professionalData || {}),
+        degree:lawyerValue("degree"),
+        caseCount:lawyerNormalizeDigits(
             lawyerValue("caseCount")
         ),
-
-        disciplinaryHistory:
-
-            lawyerValue("disciplinaryHistory")
-
+        disciplinaryHistory:lawyerValue(
+            "disciplinaryHistory"
+        ),
+        demo:true
     };
-
 }
 
+// نمایش ارزیابی اولیه تیک آبی
 
-// نمایش نتیجه اولیه بررسی تیک آبی
-
-function renderBlueTickPreview() {
-
-    const container = document.getElementById(
-
+function renderBlueTickPreview(){
+    const container=document.getElementById(
         "blueTickPreview"
-
     );
 
-    if (!container) return;
+    if(!container)return;
 
-    const result = evaluateBlueTick(
-
+    const result=evaluateBlueTick(
         getBlueTickFormData()
-
     );
 
-    container.textContent = "";
+    container.textContent="";
 
-    const title = document.createElement("h3");
-
-    title.textContent =
-
-        "🔷 بررسی اولیه شرایط دریافت تیک آبی";
-
+    const title=document.createElement("h3");
+    title.textContent="🔷 بررسی اولیه شرایط دریافت تیک آبی";
     container.appendChild(title);
 
-    result.criteria.forEach(item => {
-
-        const row = document.createElement("p");
-
-        row.textContent =
-
-            (item.passed ? "✅ " : "❌ ") +
-
-            item.title;
-
+    result.criteria.forEach(item=>{
+        const row=document.createElement("p");
+        row.textContent=
+            (item.passed?"✅ ":"❌ ")+item.title;
         container.appendChild(row);
-
     });
 
-    const summary = document.createElement("p");
+    if(Number.isFinite(result.experienceMonths)){
+        const row=document.createElement("p");
+        const years=Math.floor(
+            result.experienceMonths/12
+        );
+        const months=result.experienceMonths%12;
 
-    summary.textContent =
+        row.textContent=
+            "سابقه حرفه‌ای قابل احتساب: "+
+            years.toLocaleString("fa-IR")+" سال و "+
+            months.toLocaleString("fa-IR")+" ماه";
 
-        "تعداد شرایط احراز شده بر اساس اطلاعات اظهارشده: " +
+        container.appendChild(row);
+    }
 
-        result.passedCount +
-
-        " از " +
-
-        result.totalCriteria;
+    const summary=document.createElement("p");
+    summary.textContent=
+        "شرایط اولیه احرازشده بر اساس اطلاعات اظهارشده: "+
+        result.passedCount.toLocaleString("fa-IR")+
+        " از "+
+        result.totalCriteria.toLocaleString("fa-IR");
 
     container.appendChild(summary);
 
-    const conclusion = document.createElement("p");
-
-    conclusion.textContent = result.eligible
-
-        ? "🔵 واجد شرایط اولیه درخواست تیک آبی"
-
-        : "⚪ شرایط اولیه دریافت تیک آبی تکمیل نیست";
-
-    conclusion.style.fontWeight = "bold";
+    const conclusion=document.createElement("p");
+    conclusion.textContent=result.statusTitle;
+    conclusion.style.fontWeight="bold";
+    conclusion.style.color=result.eligible
+        ? "#9a741d" : "#777";
 
     container.appendChild(conclusion);
 
-    const notice = document.createElement("p");
-
-    notice.textContent =
-
-        "این نتیجه صرفاً بر اساس اطلاعات آزمایشی اظهارشده است و به معنای تأیید صلاحیت یا اعطای تیک آبی نیست.";
+    const notice=document.createElement("p");
+    notice.textContent=
+        "اعطای تیک آبی منوط به بررسی مدارک، تأیید سابقه حرفه‌ای، اعتبار پروانه، استعلام معتبر و تأیید مدیریت پلتفرم است. برخورداری از شرایط اولیه به معنای اعطای تیک آبی نیست.";
 
     container.appendChild(notice);
 
     return result;
-
 }
 
+// ایجاد پرونده احراز صلاحیت
 
-// ایجاد وضعیت اولیه احراز صلاحیت
-
-function createLawyerVerification() {
-
-    const now = new Date().toISOString();
+function createLawyerVerification(){
+    const now=new Date().toISOString();
 
     return {
-
-        status: "pending",
-
-        submittedAt: now,
-
-        reviewedAt: null,
-
-        approvedAt: null,
-
-        reviewerId: null,
-
-        rejectionReason: null,
-
-        missingDocuments: [],
-
-        professionalVerified: false,
-
-        blueTickAwarded: false,
-
-        history: [
-
-            {
-
-                status: "pending",
-
-                date: now,
-
-                description:
-
-                    "ثبت آزمایشی درخواست عضویت"
-
-            }
-
-        ]
-
+        status:"pending",
+        submittedAt:now,
+        reviewedAt:null,
+        approvedAt:null,
+        reviewerId:null,
+        rejectionReason:null,
+        missingDocuments:[],
+        professionalVerified:false,
+        blueTickAwarded:false,
+        blueTickAwardedAt:null,
+        blueTickAwardedBy:null,
+        history:[{
+            status:"pending",
+            date:now,
+            description:"ثبت آزمایشی درخواست عضویت"
+        }],
+        demo:true
     };
-
 }
 
+// عنوان وضعیت احراز صلاحیت
 
-// دریافت عنوان وضعیت احراز صلاحیت
-
-function getLawyerVerificationTitle(status) {
-
-    const definition =
-
+function getLawyerVerificationTitle(status){
+    const definition=
         LAWYER_VERIFICATION_STATUSES[status];
 
-    if (!definition) {
-
-        return "وضعیت نامشخص";
-
-    }
-
-    return definition.icon +
-
-        " " +
-
-        definition.title;
-
+    return definition
+        ? definition.icon+" "+definition.title
+        : "وضعیت نامشخص";
 }
 
+// بررسی صلاحیت پذیرش درخواست
 
-// بررسی مجاز بودن فعالیت وکیل
-
-function canLawyerProvideServices(application) {
-
-    // ارائه خدمات واقعی در نسخه آزمایشی غیرفعال است.
-
-    return false;
-
-}
-
-
-// بررسی وضعیت نمایش تیک آبی
-
-function hasLawyerBlueTick(application) {
-
-    if (!application || !application.verification) {
-
+function meetsLawyerServiceRequirements(application){
+    if(!application ||
+       application.verification?.status!=="approved" ||
+       application.verification?.professionalVerified!==true){
         return false;
-
     }
 
-    return (
+    if(typeof canProvideServicesByLicense!=="function" ||
+       !canProvideServicesByLicense(application.license)){
+        return false;
+    }
 
-        application.verification.status === "approved" &&
+    if(typeof canAcceptRequestsByInquiry!=="function" ||
+       !canAcceptRequestsByInquiry(
+           application.inquiry,application.license
+       )){
+        return false;
+    }
 
-        application.verification.professionalVerified === true &&
+    if(typeof hasBlockingLicenseChangeReport!=="function" ||
+       !application.licenseChange ||
+       hasBlockingLicenseChangeReport(application.licenseChange)){
+        return false;
+    }
 
-        application.verification.blueTickAwarded === true
-
-    );
-
+    return true;
 }
 
+// ارائه خدمات واقعی در نسخه آزمایشی ممنوع است
+
+function canLawyerProvideServices(application){
+    return false;
+}
+
+// بررسی اعتبار فعلی تیک آبی
+
+function hasLawyerBlueTick(application){
+    if(!application ||
+       !meetsLawyerServiceRequirements(application)){
+        return false;
+    }
+
+    return evaluateBlueTick(application,{
+        refreshExperience:true
+    }).awarded===true;
+}
+
+// دریافت وضعیت فعلی تیک آبی
+
+function getLawyerBlueTickStatus(application){
+    const result=evaluateBlueTick(application || {},{
+        refreshExperience:!!application
+    });
+
+    if(result.awarded &&
+       !meetsLawyerServiceRequirements(application)){
+        result.awarded=false;
+        result.status="inactive";
+        result.statusTitle=BLUE_TICK_STATUSES.inactive;
+    }
+
+    return result;
+}
 
 // ایجاد کد رهگیری آزمایشی
 
-function generateLawyerTrackingCode() {
+function generateLawyerTrackingCode(){
+    const timestamp=Date.now()
+        .toString(36).toUpperCase();
 
-    const timestamp =
+    const random=Math.random()
+        .toString(36).substring(2,8).toUpperCase();
 
-        Date.now().toString(36).toUpperCase();
-
-    const random = Math.random()
-
-        .toString(36)
-
-        .substring(2, 8)
-
-        .toUpperCase();
-
-    return "LAW-TEST-" +
-
-        timestamp +
-
-        "-" +
-
-        random;
-
+    return "LAW-TEST-"+timestamp+"-"+random;
 }
