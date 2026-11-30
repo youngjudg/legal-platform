@@ -1,5 +1,5 @@
 // ماژول ثبت‌نام و ورود وکلا
-// Version 8.2
+// Version 9.0.1
 
 const LAWYER_APPLICATION_KEY =
     "legal_platform_demo_lawyer_application";
@@ -9,7 +9,7 @@ const LAWYER_SESSION_KEY =
 
 const LAWYER_DEMO_OTP = "123456";
 
-const MEMBERSHIP_FORM_VERSION = "1.0";
+const MEMBERSHIP_FORM_VERSION = "1.1";
 
 let currentLawyerStep = 1;
 let lawyerApplication = null;
@@ -39,6 +39,25 @@ const LAWYER_AREA_TITLES = {
     country: "سراسر کشور"
 
 };
+
+
+// بررسی آمادگی ماژول‌های حرفه‌ای
+
+function lawyerProfessionalModulesReady() {
+
+    return (
+
+        typeof collectLawyerProfessionalData === "function" &&
+
+        typeof createLawyerProfessionalRecords === "function" &&
+
+        typeof getLawyerRegistrationExperienceSummary === "function" &&
+
+        typeof resetLawyerProfessionalDates === "function"
+
+    );
+
+}
 
 
 // مدیریت صفحات
@@ -71,6 +90,16 @@ function goLawyerAuthHome() {
 // شروع ثبت‌نام
 
 function startLawyerRegistration() {
+
+    if (!lawyerProfessionalModulesReady()) {
+
+        alert(
+            "ماژول اطلاعات حرفه‌ای هنوز بارگذاری نشده است."
+        );
+
+        return;
+
+    }
 
     lawyerApplication =
         getSavedLawyerApplication();
@@ -171,6 +200,8 @@ function exitRegistration() {
 }
 
 
+// پاک‌سازی فرم ثبت‌نام
+
 function resetLawyerRegistration() {
 
     document.querySelectorAll(
@@ -202,6 +233,37 @@ function resetLawyerRegistration() {
 
     updateLicenseAuthority();
 
+    if (
+        typeof resetLawyerProfessionalDates === "function"
+    ) {
+
+        resetLawyerProfessionalDates();
+
+    }
+
+    const summary =
+        document.getElementById(
+            "registrationSummary"
+        );
+
+    if (summary) {
+
+        summary.textContent = "";
+
+    }
+
+    const form =
+        document.getElementById(
+            "membershipFormContent"
+        );
+
+    if (form) {
+
+        form.textContent =
+            "فرم درخواست عضویت در این قسمت نمایش داده خواهد شد.";
+
+    }
+
     currentLawyerStep = 1;
 
 }
@@ -210,6 +272,21 @@ function resetLawyerRegistration() {
 // جمع‌آوری اطلاعات ثبت‌نام
 
 function collectLawyerData() {
+
+    if (!lawyerProfessionalModulesReady()) {
+
+        return null;
+
+    }
+
+    const professionalData =
+        collectLawyerProfessionalData();
+
+    if (!professionalData) {
+
+        return null;
+
+    }
 
     return {
 
@@ -238,11 +315,7 @@ function collectLawyerData() {
         workCity:
             lawyerValue("workCity"),
 
-        experience: Number(
-            lawyerNormalizeDigits(
-                lawyerValue("experience")
-            )
-        ),
+        ...professionalData,
 
         degree: lawyerValue("degree"),
 
@@ -281,6 +354,29 @@ function collectLawyerData() {
 }
 
 
+// تبدیل تاریخ ذخیره‌شده به تاریخ شمسی
+
+function formatRegistrationDate(value) {
+
+    if (!value) {
+
+        return "تعیین نشده";
+
+    }
+
+    if (
+        typeof formatLicensePersianDate === "function"
+    ) {
+
+        return formatLicensePersianDate(value);
+
+    }
+
+    return value;
+
+}
+
+
 // نمایش امن اطلاعات
 
 function appendLawyerDetail(
@@ -299,6 +395,244 @@ function appendLawyerDetail(
 }
 
 
+// تهیه جزئیات حرفه‌ای
+
+function getLawyerProfessionalDetails(data) {
+
+    if (!data) return [];
+
+    const details = [
+
+        [
+            "سابقه کارآموزی وکالت",
+
+            data.hasInternship === true
+                ? "دارد"
+                : data.hasInternship === false
+                    ? "ندارد"
+                    : "تعیین نشده"
+        ]
+
+    ];
+
+    if (data.hasInternship === true) {
+
+        details.push(
+
+            [
+                "تاریخ صدور پروانه کارآموزی",
+
+                formatRegistrationDate(
+                    data.internshipLicenseIssueDate
+                )
+            ],
+
+            [
+                "تاریخ پایان کارآموزی",
+
+                formatRegistrationDate(
+                    data.internshipEndDate
+                )
+            ]
+
+        );
+
+    }
+
+    details.push(
+
+        [
+            "تاریخ اولین صدور پروانه پایه یک",
+
+            formatRegistrationDate(
+                data.firstIssueDate
+            )
+        ],
+
+        [
+            "تاریخ آخرین تمدید پروانه",
+
+            data.neverRenewed === true
+
+                ? "تاکنون تمدید نشده است"
+
+                : formatRegistrationDate(
+                    data.lastRenewalDate
+                )
+        ],
+
+        [
+            "تاریخ پایان اعتبار پروانه",
+
+            formatRegistrationDate(
+                data.expiryDate
+            )
+        ]
+
+    );
+
+    const report =
+
+        typeof getLawyerRegistrationExperienceSummary === "function"
+
+            ? getLawyerRegistrationExperienceSummary(data)
+
+            : null;
+
+    if (report) {
+
+        details.push(
+
+            [
+                "مدت واقعی کارآموزی",
+
+                report.actualInternshipExperience
+            ],
+
+            [
+                "مدت قابل احتساب کارآموزی",
+
+                report.creditedInternshipExperience
+            ],
+
+            [
+                "سابقه وکالت پایه یک",
+
+                report.fullLawyerExperience
+            ],
+
+            [
+                "مجموع سابقه حرفه‌ای",
+
+                report.totalProfessionalExperience
+            ],
+
+            [
+                "وضعیت تأیید سابقه حرفه‌ای",
+
+                report.verified
+
+                    ? "تأیید شده"
+
+                    : "در انتظار بررسی مدیریت"
+            ]
+
+        );
+
+    } else {
+
+        details.push(
+
+            [
+                "سابقه حرفه‌ای",
+
+                "اطلاعات تفکیکی موجود نیست"
+            ]
+
+        );
+
+    }
+
+    return details;
+
+}
+
+
+// نمایش اطلاعات اعتبار پروانه
+
+function appendLawyerLicenseDetails(
+    container,
+    data
+) {
+
+    if (
+
+        !data.license ||
+
+        typeof getLawyerLicenseReport !== "function"
+
+    ) {
+
+        appendLawyerDetail(
+
+            container,
+
+            "وضعیت اعتبار پروانه",
+
+            "نیازمند تکمیل اطلاعات"
+
+        );
+
+        return;
+
+    }
+
+    const report =
+        getLawyerLicenseReport(
+            data.license
+        );
+
+    appendLawyerDetail(
+
+        container,
+
+        "وضعیت اعتبار پروانه",
+
+        report.title || getLicenseStatusTitle(
+            report.status
+        )
+
+    );
+
+    if (
+        Number.isFinite(report.remainingDays)
+    ) {
+
+        appendLawyerDetail(
+
+            container,
+
+            "روزهای باقی‌مانده تا پایان اعتبار",
+
+            report.remainingDays >= 0
+
+                ? report.remainingDays
+                    .toLocaleString("fa-IR")
+
+                : "اعتبار زمانی پایان یافته است"
+
+        );
+
+    }
+
+    if (
+        data.inquiry &&
+        typeof getLawyerInquiryReport === "function"
+    ) {
+
+        const inquiryReport =
+            getLawyerInquiryReport(
+                data.inquiry,
+                data.license
+            );
+
+        appendLawyerDetail(
+
+            container,
+
+            "وضعیت استعلام پروانه",
+
+            inquiryReport.title ||
+            inquiryReport.statusTitle ||
+            "نیازمند بررسی"
+
+        );
+
+    }
+
+}
+
+
 // نمایش خلاصه ثبت‌نام
 
 function renderLawyerRegistrationSummary() {
@@ -311,6 +645,15 @@ function renderLawyerRegistrationSummary() {
         );
 
     container.textContent = "";
+
+    if (!data) {
+
+        container.textContent =
+            "اطلاعات حرفه‌ای کامل یا معتبر نیست.";
+
+        return;
+
+    }
 
     const details = [
 
@@ -337,8 +680,7 @@ function renderLawyerRegistrationSummary() {
         ["شهر محل فعالیت",
             data.workCity],
 
-        ["سابقه وکالت",
-            data.experience + " سال"],
+        ...getLawyerProfessionalDetails(data),
 
         ["مدرک تحصیلی",
 
@@ -426,6 +768,8 @@ function generateMembershipFormId() {
 
 function createMembershipForm(data) {
 
+    if (!data) return null;
+
     const services = data.services.map(
 
         service =>
@@ -438,6 +782,16 @@ function createMembershipForm(data) {
 
     const createdAt =
         new Date().toISOString();
+
+    const professionalParagraphs =
+
+        getLawyerProfessionalDetails(data)
+
+        .map(item =>
+
+            item[0] + ": " + item[1]
+
+        );
 
     const paragraphs = [
 
@@ -468,6 +822,10 @@ function createMembershipForm(data) {
         " ـ " +
         data.workCity,
 
+        "اطلاعات پروانه و سوابق حرفه‌ای:",
+
+        ...professionalParagraphs,
+
         "خدمات مورد تقاضا: " +
         services,
 
@@ -488,13 +846,23 @@ function createMembershipForm(data) {
 
         "۵. رعایت قوانین و مقررات حاکم بر فعالیت حرفه‌ای و ضوابط معتبر پلتفرم الزامی خواهد بود.",
 
-        "۶. تغییر در وضعیت پروانه وکالت یا صلاحیت حرفه‌ای باید مطابق ضوابط به مدیریت پلتفرم اعلام شود.",
+        "۶. تغییر در وضعیت پروانه وکالت یا صلاحیت حرفه‌ای باید بدون تأخیر و مطابق ضوابط به مدیریت پلتفرم اعلام شود.",
 
         "۷. ثبت درخواست عضویت به معنای پذیرش نهایی، تأیید صلاحیت یا اعطای تیک آبی نیست.",
 
         "۸. آغاز همکاری واقعی منوط به احراز شرایط قانونی و پذیرش نهایی درخواست خواهد بود.",
 
-        "۹. این فرم صرفاً آزمایشی است و تأیید آن موجب ایجاد رابطه قراردادی واقعی نمی‌شود.",
+        "۹. اطلاعات مربوط به تاریخ صدور، تمدید و پایان اعتبار پروانه وکالت و سوابق حرفه‌ای نیازمند بررسی و تأیید مدیریت پلتفرم است.",
+
+        "۱۰. حداکثر مدت قابل احتساب دوران کارآموزی در ارزیابی حرفه‌ای پلتفرم، صرف‌نظر از مرجع صدور پروانه، ۱۸ ماه است.",
+
+        "۱۱. دوره‌های رسمی عدم مجوز فعالیت و فاصله‌های فاقد مجوز اشتغال، در سابقه حرفه‌ای قابل احتساب نیستند.",
+
+        "۱۲. محاسبه سابقه حرفه‌ای در پلتفرم صرفاً برای ارزیابی داخلی بوده و به معنای تعیین سابقه قانونی وکالت نیست.",
+
+        "۱۳. در نسخه عملیاتی، در صورت فقدان مجوز معتبر فعالیت، ارائه خدمات جدید باید متوقف شود و تعیین تکلیف خدمات جاری مطابق مقررات انجام خواهد شد.",
+
+        "۱۴. این فرم صرفاً آزمایشی است و تأیید آن موجب ایجاد رابطه قراردادی واقعی نمی‌شود.",
 
         "نام متقاضی: " + data.name,
 
@@ -536,6 +904,26 @@ function renderMembershipForm() {
 
     const data = collectLawyerData();
 
+    const container =
+        document.getElementById(
+            "membershipFormContent"
+        );
+
+    if (!data) {
+
+        membershipForm = null;
+
+        membershipConfirmation = null;
+
+        invalidateMembershipConfirmation();
+
+        container.textContent =
+            "ابتدا اطلاعات حرفه‌ای را تکمیل کنید.";
+
+        return;
+
+    }
+
     const snapshot = JSON.stringify(data);
 
     if (
@@ -549,14 +937,11 @@ function renderMembershipForm() {
         membershipForm =
             createMembershipForm(data);
 
+        membershipConfirmation = null;
+
         invalidateMembershipConfirmation();
 
     }
-
-    const container =
-        document.getElementById(
-            "membershipFormContent"
-        );
 
     container.textContent = "";
 
@@ -580,6 +965,18 @@ function renderMembershipForm() {
         }
 
     );
+
+    const versionLabel =
+        document.querySelector(".formVersion");
+
+    if (versionLabel) {
+
+        versionLabel.textContent =
+
+            "نسخه آزمایشی فرم عضویت: " +
+            MEMBERSHIP_FORM_VERSION;
+
+    }
 
 }
 
@@ -615,11 +1012,15 @@ function updateMembershipConfirmation() {
 
     }
 
+    const data = collectLawyerData();
+
     if (
+
+        !data ||
 
         membershipForm.dataSnapshot !==
 
-        JSON.stringify(collectLawyerData())
+        JSON.stringify(data)
 
     ) {
 
@@ -662,7 +1063,11 @@ function updateMembershipConfirmation() {
 
 function validateMembershipConfirmation() {
 
+    const data = collectLawyerData();
+
     if (
+
+        !data ||
 
         !membershipForm ||
 
@@ -681,7 +1086,7 @@ function validateMembershipConfirmation() {
             membershipForm.version ||
 
         membershipForm.dataSnapshot !==
-            JSON.stringify(collectLawyerData())
+            JSON.stringify(data)
 
     ) {
 
@@ -828,7 +1233,18 @@ function saveLawyerApplication(application) {
         !application.membershipConfirmation ||
 
         application.membershipConfirmation
-            .confirmed !== true
+            .confirmed !== true ||
+
+        !application.professionalExperience ||
+
+        application.professionalExperience
+            .valid !== true ||
+
+        !application.license ||
+
+        !application.inquiry ||
+
+        !application.licenseChange
 
     ) {
 
@@ -857,6 +1273,8 @@ function saveLawyerApplication(application) {
 }
 
 
+// دریافت درخواست ذخیره‌شده
+
 function getSavedLawyerApplication() {
 
     try {
@@ -872,6 +1290,8 @@ function getSavedLawyerApplication() {
         const application = JSON.parse(saved);
 
         if (
+
+            !application ||
 
             application.demo !== true ||
 
@@ -899,6 +1319,18 @@ function getSavedLawyerApplication() {
 // ارسال نهایی درخواست
 
 function submitLawyerApplication() {
+
+    if (!lawyerProfessionalModulesReady()) {
+
+        alert(
+
+            "ماژول اطلاعات حرفه‌ای بارگذاری نشده است."
+
+        );
+
+        return;
+
+    }
 
     if (getSavedLawyerApplication()) {
 
@@ -946,9 +1378,38 @@ function submitLawyerApplication() {
 
     const data = collectLawyerData();
 
+    if (!data) {
+
+        alert(
+            "اطلاعات حرفه‌ای کامل یا معتبر نیست."
+        );
+
+        showLawyerStep(2);
+
+        return;
+
+    }
+
+    const records =
+        createLawyerProfessionalRecords(data);
+
+    if (!records) {
+
+        alert(
+            "ایجاد پرونده اطلاعات حرفه‌ای ناموفق بود."
+        );
+
+        return;
+
+    }
+
     lawyerApplication = {
 
         ...data,
+
+        ...records,
+
+        applicationVersion: "9.0.1",
 
         trackingCode:
             generateLawyerTrackingCode(),
@@ -983,6 +1444,8 @@ function submitLawyerApplication() {
     if (!saveLawyerApplication(
         lawyerApplication
     )) {
+
+        lawyerApplication = null;
 
         alert(
 
@@ -1064,6 +1527,25 @@ function renderLawyerApplicationReceipt() {
 
     );
 
+    const report =
+        getLawyerRegistrationExperienceSummary(
+            lawyerApplication
+        );
+
+    if (report) {
+
+        appendLawyerDetail(
+
+            container,
+
+            "مجموع سابقه حرفه‌ای اظهارشده",
+
+            report.totalProfessionalExperience
+
+        );
+
+    }
+
     appendLawyerDetail(
 
         container,
@@ -1137,6 +1619,32 @@ function checkApplication() {
 
     );
 
+    getLawyerProfessionalDetails(
+
+        lawyerApplication
+
+    ).forEach(item => {
+
+        appendLawyerDetail(
+
+            container,
+
+            item[0],
+
+            item[1]
+
+        );
+
+    });
+
+    appendLawyerLicenseDetails(
+
+        container,
+
+        lawyerApplication
+
+    );
+
     appendLawyerDetail(
 
         container,
@@ -1154,13 +1662,13 @@ function checkApplication() {
     appendLawyerDetail(
 
         container,
-        "شرایط اولیه تیک آبی",
+        "ارزیابی مقدماتی تیک آبی",
 
-        lawyerApplication.blueTick.eligible
+        lawyerApplication.blueTick?.eligible
 
-            ? "واجد شرایط اولیه"
+            ? "دارای شرایط مقدماتی اظهارشده"
 
-            : "شرایط تکمیل نیست"
+            : "شرایط مقدماتی تکمیل نیست"
 
     );
 
@@ -1471,6 +1979,32 @@ function renderLawyerProfile() {
             lawyerApplication.verification.status
 
         )
+
+    );
+
+    getLawyerProfessionalDetails(
+
+        lawyerApplication
+
+    ).forEach(item => {
+
+        appendLawyerDetail(
+
+            container,
+
+            item[0],
+
+            item[1]
+
+        );
+
+    });
+
+    appendLawyerLicenseDetails(
+
+        container,
+
+        lawyerApplication
 
     );
 
