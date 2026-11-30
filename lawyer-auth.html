@@ -300,4 +300,136 @@
 <section id="rules" class="page">
 <h2>قوانین و مقررات عضویت وکلا</h2>
 <div class="membershipForm">
-<p
+<p>۱. ثبت‌نام مستلزم ارائه اطلاعات صحیح و معتبر است.</p>
+<p>۲. ارائه خدمات واقعی منوط به احراز صلاحیت حرفه‌ای خواهد بود.</p>
+<p>۳. اعتبار پروانه وکالت باید در تمام مدت همکاری حفظ شود.</p>
+<p>۴. تغییر وضعیت پروانه و صلاحیت حرفه‌ای باید به مدیریت اعلام شود.</p>
+<p>۵. رعایت محرمانگی اطلاعات کاربران ضروری است.</p>
+<p>۶. رعایت مقررات قانونی و انتظامی حرفه وکالت الزامی است.</p>
+<p>۷. ارائه خدمات باید مطابق ضوابط معتبر پلتفرم باشد.</p>
+<p>۸. دریافت تیک آبی منوط به احراز شرایط و تأیید مدیریت است.</p>
+<p>۹. اطلاعات سوابق حرفه‌ای نیازمند بررسی و تأیید است.</p>
+<p>۱۰. سقف احتساب کارآموزی در ارزیابی داخلی پلتفرم ۱۸ ماه است.</p>
+<p>۱۱. در صورت فقدان مجوز معتبر، ارائه خدمات جدید متوقف خواهد شد.</p>
+<p>۱۲. این نسخه صرفاً آزمایشی است و موجب ایجاد رابطه قراردادی واقعی نمی‌شود.</p>
+</div>
+<button onclick="returnFromLawyerRules()">بازگشت به بررسی نهایی</button>
+</section>
+<section id="submitted" class="page">
+<h2>✅ درخواست عضویت ثبت شد</h2>
+<div class="card" id="applicationReceipt"></div>
+<button onclick="downloadSavedMembershipForm()">📄 دریافت PDF فرم عضویت</button>
+<button class="primary" onclick="checkApplication()">پیگیری درخواست عضویت</button>
+<button onclick="goLawyer()">بازگشت به محیط اختصاصی وکلا</button>
+</section>
+<section id="applicationStatus" class="page">
+<h2>وضعیت درخواست عضویت</h2>
+<div class="card" id="applicationStatusContent"></div>
+<button onclick="downloadSavedMembershipForm()">دریافت فرم عضویت</button>
+<button onclick="goLawyerAuthHome()">بازگشت</button>
+</section>
+<section id="login" class="page">
+<h2>ورود به حساب کاربری وکلا</h2>
+<div class="card">
+<div class="formField">
+<label for="lawyerLoginPhone">شماره تلفن همراه</label>
+<input type="tel" id="lawyerLoginPhone" maxlength="11" inputmode="numeric" dir="ltr" placeholder="09000000000">
+</div>
+</div>
+<button class="primary" onclick="loginLawyer()">دریافت رمز ورود آزمایشی</button>
+<button onclick="goLawyerAuthHome()">بازگشت</button>
+</section>
+<section id="lawyerOTP" class="page">
+<h2>تأیید شماره تلفن همراه</h2>
+<div class="notice">رمز ورود آزمایشی: 123456</div>
+<div class="formField">
+<label for="lawyerOTPCode">رمز ورود</label>
+<input type="text" id="lawyerOTPCode" maxlength="6" inputmode="numeric" dir="ltr">
+</div>
+<button class="primary" onclick="verifyLawyerOTP()">تأیید و ورود</button>
+<button onclick="resendLawyerOTP()">دریافت رمز جدید</button>
+<button onclick="goLawyerAuthHome()">بازگشت</button>
+</section>
+<section id="lawyerProfile" class="page">
+<h2>حساب کاربری وکیل</h2>
+<div class="card" id="lawyerProfileContent"></div>
+<button class="primary" onclick="location.href='lawyer.html?v=9.0.1.11'">ورود به داشبورد اختصاصی وکلا</button>
+<button onclick="downloadSavedMembershipForm()">دریافت فرم عضویت</button>
+<button onclick="logoutLawyer()">خروج از حساب کاربری</button>
+</section>
+</main>
+<footer>
+<p>پلتفرم خدمات حقوقی</p>
+<p>نسخه آزمایشی V9.0.1</p>
+</footer>
+<script>
+window.failedLawyerModules=[];
+function reportModuleFailure(path){
+window.failedLawyerModules.push(path);
+const box=document.getElementById("moduleError");
+box.hidden=false;
+box.textContent="خطا در بارگذاری فایل: "+window.failedLawyerModules.join(" | ");
+}
+function safeStartRegistration(){
+try{
+if(typeof startLawyerRegistration!=="function"){
+throw new Error("ماژول ثبت‌نام بارگذاری نشده است.");
+}
+startLawyerRegistration();
+}catch(error){
+const box=document.getElementById("moduleError");
+box.hidden=false;
+box.textContent="خطای شروع ثبت‌نام: "+error.message;
+}
+}
+</script>
+<script src="js/config.js?v=9.0.1.3" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/platform-ui.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/common.js?v=8.0" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/persian-datepicker.js?v=1.0" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-license.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-inquiry.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-license-change.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-experience.js?v=9.0.1.3" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-validation.js?v=9.0.1.3" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-documents.js?v=8.1" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-verification.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-pdf.js?v=8.2" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-registration-data.js?v=1.0" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/lawyer-auth.js?v=9.0.1.11" onerror="reportModuleFailure(this.src)"></script>
+<script>
+document.addEventListener("DOMContentLoaded",function(){
+const start=document.getElementById("internshipLicenseIssueDate");
+const end=document.getElementById("internshipEndDate");
+const first=document.getElementById("firstIssueDate");
+const choice=document.getElementById("hasInternship");
+function synchronizeDateLimits(){
+const hasInternship=choice.value==="yes";
+start.setAttribute("data-max-date",hasInternship&&first.value?"#firstIssueDate":"today");
+end.setAttribute("data-max-date",hasInternship&&first.value?"#firstIssueDate":"today");
+if(hasInternship&&first.value){
+start.setAttribute("data-max-exclusive","true");
+}else{
+start.removeAttribute("data-max-exclusive");
+}
+first.removeAttribute("data-min-exclusive");
+if(hasInternship&&end.value){
+first.setAttribute("data-min-date","#internshipEndDate");
+}else if(hasInternship&&start.value){
+first.setAttribute("data-min-date","#internshipLicenseIssueDate");
+first.setAttribute("data-min-exclusive","true");
+}else{
+first.removeAttribute("data-min-date");
+}
+}
+[start,end,first,choice].forEach(function(field){
+field.addEventListener("change",synchronizeDateLimits);
+});
+synchronizeDateLimits();
+if(window.PersianDatepicker&&typeof window.PersianDatepicker.initialize==="function"){
+window.PersianDatepicker.initialize();
+}
+});
+</script>
+</body>
+</html>
