@@ -1,146 +1,155 @@
 name: Platform Quality Check
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   quality-check:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-
       - name: Check JavaScript syntax
-        run: |
-          find . -type f -name '*.js' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
-
+        run: find . -type f -name '*.js' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
       - name: Check dashboard file endings
         run: |
           grep -Eq '^// END lawyer-dashboard.js V[0-9.]+$' js/lawyer-dashboard.js
           grep -Eq '^<!-- END lawyer.html V[0-9.]+ -->$' lawyer.html
-
       - name: Install HTML and CSS validators
-        run: |
-          npm install --global htmlhint stylelint
-
+        run: npm install --global htmlhint stylelint
       - name: Check HTML files
-        run: |
-          htmlhint --rules "tag-pair=true,tagname-lowercase=true,attr-no-duplication=true,id-unique=true" "**/*.html"
-
+        run: htmlhint --rules "tag-pair=true,tagname-lowercase=true,attr-no-duplication=true,id-unique=true" "**/*.html"
       - name: Create CSS validation configuration
-        run: |
-          echo '{"rules":{"block-no-empty":true,"color-no-invalid-hex":true,"property-no-unknown":true}}' > /tmp/stylelint.config.json
-
+        run: echo '{"rules":{"block-no-empty":true,"color-no-invalid-hex":true,"property-no-unknown":true}}' > /tmp/stylelint.config.json
       - name: Check CSS files
-        run: |
-          stylelint "**/*.css" --config /tmp/stylelint.config.json --allow-empty-input
-
+        run: stylelint "**/*.css" --config /tmp/stylelint.config.json --allow-empty-input
       - name: Check internal links and resources
         run: |
           python3 <<'PY'
           from pathlib import Path
           from html.parser import HTMLParser
           from urllib.parse import urlsplit, unquote
-          import sys
-
           root = Path.cwd().resolve()
           errors = []
           checked = 0
-
           class LinkParser(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.links = []
-
               def handle_starttag(self, tag, attrs):
                   for key, value in attrs:
-                      if key in ("href", "src") and value:
-                          self.links.append(
-                              (value, self.getpos()[0])
-                          )
-
-          for file in sorted(root.rglob("*.html")):
-              if ".git" in file.parts:
-                  continue
-
-              parser = LinkParser()
-              parser.feed(
-                  file.read_text(encoding="utf-8-sig")
-              )
-
-              for value, line in parser.links:
-                  value = value.strip()
-
-                  if not value or value.startswith("#"):
-                      continue
-
-                  url = urlsplit(value)
-
-                  if url.scheme or url.netloc:
-                      continue
-
-                  path = unquote(url.path)
-
-                  if not path:
-                      continue
-
-                  if path.startswith("/legal-platform/"):
-                      target = root / path[len("/legal-platform/"):]
-                  elif path.startswith("/"):
-                      errors.append(
-                          f"{file.relative_to(root)}:{line}: "
-                          f"Unsupported root path: {value}"
-                      )
-                      continue
-                  else:
-                      target = file.parent / path
-
-                  target = target.resolve()
-
-                  if not target.is_relative_to(root):
-                      errors.append(
-                          f"{file.relative_to(root)}:{line}: "
-                          f"Path outside project: {value}"
-                      )
-                      continue
-
-                  if target.is_dir():
-                      target = target / "index.html"
-
-                  checked += 1
-
-                  if not target.is_file():
-                      errors.append(
-                          f"{file.relative_to(root)}:{line}: "
-                          f"Missing resource: {value}"
-                      )
-
-          print(f"Checked internal references: {checked}")
-
+                      if key not in ('href', 'src') or not value:
+                          continue
+                      url = urlsplit(value.strip())
+                      if url.scheme or url.netloc or not url.path:
+                          continue
+                      path = unquote(url.path)
+                      if path.startswith('/legal-platform/'):
+                          target = root / path[len('/legal-platform/'):]
+                      elif path.startswith('/'):
+                          errors.append(f'{file.relative_to(root)}:{self.getpos()[0]}: Unsupported root path: {value}')
+                          continue
+                      else:
+                          target = file.parent / path
+                      target = target.resolve()
+                      global checked
+                      checked += 1
+                      if target.is_dir():
+                          target = target / 'index.html'
+                      if not target.is_relative_to(root) or not target.is_file():
+                          errors.append(f'{file.relative_to(root)}:{self.getpos()[0]}: Missing or invalid resource: {value}')
+          for file in sorted(root.rglob('*.html')):
+              if '.git' not in file.parts:
+                  LinkParser().feed(file.read_text(encoding='utf-8-sig'))
+          print(f'Checked internal references: {checked}')
+          for error in errors:
+              print(error)
           if errors:
-              for error in errors:
-                  print(error)
-
-              print(f"Total errors: {len(errors)}")
-              sys.exit(1)
-
-          print("All checked internal references are valid.")
+              raise SystemExit(1)
           PY
-
+      - name: Install Playwright
+        run: |
+          mkdir -p /tmp/platform-browser-test
+          cd /tmp/platform-browser-test
+          npm init -y
+          npm install playwright
+          npx playwright install --with-deps chromium
+      - name: Start local test server
+        run: |
+          mkdir -p /tmp/platform-site
+          ln -s "$GITHUB_WORKSPACE" /tmp/platform-site/legal-platform
+          nohup python3 -m http.server 8080 --bind 127.0.0.1 --directory /tmp/platform-site > /tmp/platform-server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/legal-platform/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/platform-server.log
+          exit 1
+      - name: Run browser quality tests
+        run: |
+          cat > /tmp/platform-browser-test/check.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const root = process.env.GITHUB_WORKSPACE;
+          const base = 'http://127.0.0.1:8080/legal-platform/';
+          const origin = new URL(base).origin;
+          const errors = [];
+          function findPages(directory) {
+            const pages = [];
+            for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+              if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+              const full = path.join(directory, entry.name);
+              if (entry.isDirectory()) pages.push(...findPages(full));
+              else if (entry.name.endsWith('.html')) pages.push(full);
+            }
+            return pages;
+          }
+          async function run() {
+            const browser = await chromium.launch({headless: true});
+            const files = findPages(root).sort();
+            try {
+              if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error('Main index.html is missing');
+              for (const file of files) {
+                const relative = path.relative(root, file);
+                const encoded = relative.split(path.sep).map(encodeURIComponent).join('/');
+                const context = await browser.newContext();
+                const page = await context.newPage();
+                page.on('pageerror', error => errors.push(`${relative}: JavaScript error: ${error.message}`));
+                page.on('response', response => {
+                  if (new URL(response.url()).origin === origin && response.status() >= 400)
+                    errors.push(`${relative}: HTTP ${response.status()} ${response.url()}`);
+                });
+                page.on('requestfailed', request => {
+                  if (new URL(request.url()).origin === origin)
+                    errors.push(`${relative}: Failed request: ${request.url()}`);
+                });
+                try {
+                  const response = await page.goto(base + encoded, {waitUntil: 'load', timeout: 30000});
+                  if (!response || !response.ok()) errors.push(`${relative}: Page loading failed`);
+                  await page.waitForTimeout(1000);
+                  console.log(`Checked: ${relative}`);
+                } catch (error) {
+                  errors.push(`${relative}: ${error.message}`);
+                } finally {
+                  await context.close();
+                }
+              }
+            } finally {
+              await browser.close();
+            }
+            console.log(`Total pages checked: ${files.length}`);
+            if (errors.length) {
+              for (const error of errors) console.error(error);
+              process.exitCode = 1;
+            } else console.log('All browser tests passed.');
+          }
+          run().catch(error => {console.error(error); process.exitCode = 1;});
+          JS
+          node /tmp/platform-browser-test/check.cjs
       - name: Quality check completed
-        run: echo "Platform Quality Check V3 completed successfully"
-
-# END Platform Quality Check V3.0
+        run: echo "Platform Quality Check V4 completed successfully"
+# END Platform Quality Check V4.0
