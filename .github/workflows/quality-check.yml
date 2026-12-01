@@ -48,7 +48,99 @@ jobs:
         run: |
           stylelint "**/*.css" --config /tmp/stylelint.config.json --allow-empty-input
 
-      - name: Quality check completed
-        run: echo "Platform Quality Check V2 completed successfully"
+      - name: Check internal links and resources
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit, unquote
+          import sys
 
-# END Platform Quality Check V2.0
+          root = Path.cwd().resolve()
+          errors = []
+          checked = 0
+
+          class LinkParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links = []
+
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key in ("href", "src") and value:
+                          self.links.append(
+                              (value, self.getpos()[0])
+                          )
+
+          for file in sorted(root.rglob("*.html")):
+              if ".git" in file.parts:
+                  continue
+
+              parser = LinkParser()
+              parser.feed(
+                  file.read_text(encoding="utf-8-sig")
+              )
+
+              for value, line in parser.links:
+                  value = value.strip()
+
+                  if not value or value.startswith("#"):
+                      continue
+
+                  url = urlsplit(value)
+
+                  if url.scheme or url.netloc:
+                      continue
+
+                  path = unquote(url.path)
+
+                  if not path:
+                      continue
+
+                  if path.startswith("/legal-platform/"):
+                      target = root / path[len("/legal-platform/"):]
+                  elif path.startswith("/"):
+                      errors.append(
+                          f"{file.relative_to(root)}:{line}: "
+                          f"Unsupported root path: {value}"
+                      )
+                      continue
+                  else:
+                      target = file.parent / path
+
+                  target = target.resolve()
+
+                  if not target.is_relative_to(root):
+                      errors.append(
+                          f"{file.relative_to(root)}:{line}: "
+                          f"Path outside project: {value}"
+                      )
+                      continue
+
+                  if target.is_dir():
+                      target = target / "index.html"
+
+                  checked += 1
+
+                  if not target.is_file():
+                      errors.append(
+                          f"{file.relative_to(root)}:{line}: "
+                          f"Missing resource: {value}"
+                      )
+
+          print(f"Checked internal references: {checked}")
+
+          if errors:
+              for error in errors:
+                  print(error)
+
+              print(f"Total errors: {len(errors)}")
+              sys.exit(1)
+
+          print("All checked internal references are valid.")
+          PY
+
+      - name: Quality check completed
+        run: echo "Platform Quality Check V3 completed successfully"
+
+# END Platform Quality Check V3.0
