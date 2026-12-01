@@ -1,0 +1,26 @@
+name: Platform Quality Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          find . -type f -name '*.js' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+      - name: Check dashboard file endings
+        run: |
+          grep -Eq '^// END lawyer-dashboard.js V[0-9.]+$' js/lawyer-dashboard.js
+          grep -Eq '^<!-- END lawyer.html V[0-9.]+ -->$' lawyer.html
