@@ -1,26 +1,54 @@
 name: Platform Quality Check
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   quality-check:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
       - name: Check JavaScript syntax
         run: |
           find . -type f -name '*.js' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+
       - name: Check dashboard file endings
         run: |
           grep -Eq '^// END lawyer-dashboard.js V[0-9.]+$' js/lawyer-dashboard.js
           grep -Eq '^<!-- END lawyer.html V[0-9.]+ -->$' lawyer.html
+
+      - name: Install HTML and CSS validators
+        run: |
+          npm install --global htmlhint stylelint
+
+      - name: Check HTML files
+        run: |
+          htmlhint --rules "tag-pair=true,tagname-lowercase=true,attr-no-duplication=true,id-unique=true" "**/*.html"
+
+      - name: Create CSS validation configuration
+        run: |
+          echo '{"rules":{"block-no-empty":true,"color-no-invalid-hex":true,"property-no-unknown":true}}' > /tmp/stylelint.config.json
+
+      - name: Check CSS files
+        run: |
+          stylelint "**/*.css" --config /tmp/stylelint.config.json --allow-empty-input
+
+      - name: Quality check completed
+        run: echo "Platform Quality Check V2 completed successfully"
+
+# END Platform Quality Check V2.0
