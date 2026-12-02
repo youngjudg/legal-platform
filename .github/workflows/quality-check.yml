@@ -150,6 +150,90 @@ jobs:
           run().catch(error => {console.error(error); process.exitCode = 1;});
           JS
           node /tmp/platform-browser-test/check.cjs
+      - name: Run guest navigation tests
+        run: |
+          cat > /tmp/platform-browser-test/navigation.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          const base = 'http://127.0.0.1:8080/legal-platform/';
+          const errors = [];
+          async function run() {
+            const browser = await chromium.launch({headless: true});
+            async function test(name, start, action) {
+              const context = await browser.newContext();
+              const page = await context.newPage();
+              page.setDefaultTimeout(10000);
+              page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
+              page.on('response', r => {
+                if (new URL(r.url()).origin === new URL(base).origin && r.status() >= 400)
+                  errors.push(`${name}: HTTP ${r.status()} ${r.url()}`);
+              });
+              page.on('requestfailed', r => {
+                if (new URL(r.url()).origin === new URL(base).origin)
+                  errors.push(`${name}: Failed request ${r.url()}`);
+              });
+              page.on('dialog', async d => {
+                errors.push(`${name}: Unexpected dialog ${d.message()}`);
+                await d.dismiss();
+              });
+              try {
+                const response = await page.goto(base + start, {waitUntil: 'load'});
+                assert(response && response.ok(), 'Start page failed');
+                await action(page);
+                console.log(`PASS: ${name}`);
+              } catch (e) {
+                errors.push(`${name}: ${e.message}`);
+              } finally { await context.close(); }
+            }
+            async function navigate(page, selector, target) {
+              const destination = new URL(target, base);
+              const [response] = await Promise.all([
+                page.waitForNavigation({waitUntil: 'load', timeout: 10000}),
+                page.locator(selector).click()
+              ]);
+              assert(response && response.ok(), 'Destination failed');
+              assert.equal(new URL(page.url()).origin, destination.origin);
+              assert.equal(new URL(page.url()).pathname, destination.pathname);
+            }
+            async function visible(page, selector) {
+              await page.locator(selector).waitFor({state: 'visible'});
+            }
+            async function hidden(page, selector) {
+              const item = page.locator(selector);
+              assert.equal(await item.count(), 1, `Missing ${selector}`);
+              await item.waitFor({state: 'hidden'});
+            }
+            try {
+              await test('Home to customer', 'index.html', async p => {
+                await navigate(p, 'button[onclick="openCustomer()"]', 'customer.html');
+                await visible(p, '#guestPanel');
+                await hidden(p, '#activePanel');
+              });
+              await test('Home to lawyer', 'index.html', async p => {
+                await navigate(p, 'button[onclick="openLawyer()"]', 'lawyer.html');
+                await visible(p, '#lawyerGuest');
+                await hidden(p, '#lawyerWorkspace');
+                await hidden(p, '#dashboardBottomNav');
+              });
+              await test('Customer registration and login', 'customer.html', p =>
+                navigate(p, '#guestPanel button[onclick="openAccount()"]', 'customer-auth.html'));
+              await test('Customer return home', 'customer.html', p =>
+                navigate(p, 'button[onclick="returnToPlatform()"]', 'index.html'));
+              await test('Lawyer registration and login', 'lawyer.html', p =>
+                navigate(p, '#lawyerGuest button[onclick="openLawyerAuth()"].primary', 'lawyer-auth.html'));
+              await test('Lawyer membership tracking', 'lawyer.html', p =>
+                navigate(p, '#lawyerGuest button[onclick="openLawyerAuth()"]:not(.primary)', 'lawyer-auth.html'));
+              await test('Lawyer return home', 'lawyer.html', p =>
+                navigate(p, '#lawyerGuest button[onclick="goDashboardHome()"]', 'index.html'));
+            } finally { await browser.close(); }
+            if (errors.length) {
+              errors.forEach(e => console.error(e));
+              process.exitCode = 1;
+            } else console.log('All 7 guest navigation scenarios passed.');
+          }
+          run().catch(e => { console.error(e); process.exitCode = 1; });
+          JS
+          node /tmp/platform-browser-test/navigation.cjs
       - name: Quality check completed
-        run: echo "Platform Quality Check V4 completed successfully"
-# END Platform Quality Check V4.0
+        run: echo "Platform Quality Check V4.1 completed successfully"
+# END Platform Quality Check V4.1
