@@ -234,6 +234,68 @@ jobs:
           run().catch(e => { console.error(e); process.exitCode = 1; });
           JS
           node /tmp/platform-browser-test/navigation.cjs
+      - name: Run authentication and professional module tests
+        run: |
+          cat > /tmp/platform-browser-test/auth.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const base='http://127.0.0.1:8080/legal-platform/';
+          const errors=[];
+          (async()=>{
+           const browser=await chromium.launch();
+           async function test(name,file,fn){
+            const context=await browser.newContext();
+            const p=await context.newPage();
+            p.on('dialog',d=>d.accept());
+            p.on('pageerror',e=>errors.push(name+': '+e.message));
+            try { const r=await p.goto(base+file); assert(r.ok()); await fn(p); console.log('PASS '+name); }
+            catch(e){errors.push(name+': '+e.message);} finally{await context.close();}
+           }
+           async function check(name,fn){await test(name,'lawyer-auth.html',async p=>assert.equal(await p.evaluate(fn),true));}
+           try {
+           await test('Customer registration, OTP, logout and login','customer-auth.html',async p=>{
+            await p.locator('#home button[onclick="showPage(\'register\')"]').click();
+            await p.locator('#fullName').fill('کاربر آزمایشی');
+            await p.locator('#registerPhone').fill('09000000000');
+            await p.locator('#acceptRules').check();
+            await p.locator('button[onclick="registerCustomer()"]').click();
+            await p.locator('#otpCode').fill('111111');
+            await p.locator('button[onclick="verifyOTP()"]').click();
+            assert.equal(await p.evaluate(()=>isLoggedIn()),false);
+            await p.locator('#otpCode').fill('123456');
+            await p.locator('button[onclick="verifyOTP()"]').click();
+            assert.equal(await p.evaluate(()=>isLoggedIn()),true);
+            await p.locator('button[onclick="logoutCustomer()"]').click();
+            assert.equal(await p.evaluate(()=>isLoggedIn()),false);
+            assert.equal(await p.evaluate(()=>!!getSavedCustomer()),true);
+            await p.locator('#home button[onclick="showPage(\'login\')"]').click();
+            await p.locator('#loginPhone').fill('09000000000');
+            await p.locator('button[onclick="loginCustomer()"]').click();
+            await p.locator('#otpCode').fill('123456');
+            await p.locator('button[onclick="verifyOTP()"]').click();
+            assert.equal(await p.evaluate(()=>isLoggedIn()),true);
+            assert.equal(await p.evaluate(()=>{const s=getSession();s.expiresAt=Date.now()-1;sessionStorage.setItem(SESSION_KEY,JSON.stringify(s));return getSession()===null;}),true);
+           });
+           await test('Customer validation and OTP limits','customer-auth.html',async p=>{
+            assert.equal(await p.evaluate(()=>{showPage('register');document.getElementById('fullName').value='123';document.getElementById('registerPhone').value='09000000000';document.getElementById('acceptRules').checked=true;registerCustomer();return pendingCustomer===null;}),true);
+            assert.equal(await p.evaluate(()=>{document.getElementById('fullName').value='کاربر آزمایشی';registerCustomer();otpExpiresAt=Date.now()-1;document.getElementById('otpCode').value='123456';verifyOTP();return !isLoggedIn();}),true);
+            assert.equal(await p.evaluate(()=>{resendOTP();for(let i=0;i<5;i++){document.getElementById('otpCode').value='111111';verifyOTP();}document.getElementById('otpCode').value='123456';verifyOTP();return !isLoggedIn();}),true);
+           });
+           await check('Lawyer registration entry and invalid identity',()=>{startLawyerRegistration();return currentLawyerStep===1 && validateLawyerStep1()===false;});
+           await check('Lawyer guest session and login restriction',()=>{document.getElementById('lawyerLoginPhone').value='09000000000';loginLawyer();return getLawyerSession()===null && getSavedLawyerApplication()===null;});
+           await check('Lawyer documents',()=>{document.getElementById('degree').value='master';resetLawyerDocuments();if(validateLawyerStep4())return false;for(const t of ['license','identity','degree','video'])simulateDocument(t);return validateLawyerStep4() && getLawyerDocumentProgress().percent===100;});
+           await check('Professional experience regression',()=>testLawyerExperience().every(x=>x.passed===true));
+           await check('License expiry boundary',()=>{const l=createLawyerLicenseRecord({firstIssueDate:'2018-01-01',currentIssueDate:'2026-01-01',expiryDate:'2027-01-01'});l.status='valid';l.verified=true;return canProvideServicesByLicense(l,'2027-01-01')&&!canProvideServicesByLicense(l,'2027-01-02');});
+           await check('Inquiry grace boundary',()=>{const r=createLawyerInquiryRecord();registerLawyerInquiry(r,{inquiryDate:'2026-09-01',result:'valid',source:'TEST',reviewer:'TEST',adminConfirmed:true},'2026-09-01');return getLawyerInquiryStatus(r,'2026-12-01')==='due'&&getLawyerInquiryStatus(r,'2026-12-08')==='grace'&&getLawyerInquiryStatus(r,'2026-12-09')==='overdue';});
+           await check('License change restriction',()=>{const l=createLawyerLicenseRecord({firstIssueDate:'2018-01-01',currentIssueDate:getLicenseToday(),expiryDate:'2099-01-01'});l.status='valid';l.verified=true;const r=createLicenseChangeRecord();const x=submitLicenseChangeReport(r,l,{type:'suspended',effectiveDate:getLicenseToday(),description:'TEST report',confirmed:true});return x.success&&x.servicesRestricted&&hasBlockingLicenseChangeReport(r);});
+           await check('Demo restrictions',()=>isPlatformDemo()&&!PLATFORM_CONFIG.features.realPayments&&!PLATFORM_CONFIG.features.realLegalServices&&!PLATFORM_CONFIG.features.realDocumentUpload&&!canLawyerProvideServices({}));
+           await check('Blue tick requires management approval',()=>{const x=evaluateBlueTick({degree:'master',caseCount:150,disciplinaryHistory:'no',expiryDate:'2099-01-01',professionalExperience:{valid:true,totalMonths:60,verified:false}});return x.eligible&&!x.awarded;});
+           await check('Blue tick reads changed central case threshold',()=>{const original=getBlueTickConfig;try{getBlueTickConfig=()=>({...original(),minimumCaseCount:200});return getBlueTickRequirements().minimumCases===200;}finally{getBlueTickConfig=original;}});
+           } finally {await browser.close();}
+           if(errors.length){errors.forEach(e=>console.error(e));process.exitCode=1;}
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          node /tmp/platform-browser-test/auth.cjs
       - name: Quality check completed
-        run: echo "Platform Quality Check V4.1 completed successfully"
-# END Platform Quality Check V4.1
+        run: echo "Platform Quality Check V4.2 completed successfully"
+# END Platform Quality Check V4.2
