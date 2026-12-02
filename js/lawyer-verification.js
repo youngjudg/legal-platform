@@ -48,7 +48,7 @@ function getBlueTickRequirements(){
             ? config.acceptedDegrees
             : BLUE_TICK_REQUIREMENTS.acceptedDegrees,
         minimumCases:Number(
-            config.minimumCases ??
+            config.minimumCaseCount ??
             BLUE_TICK_REQUIREMENTS.minimumCases
         ),
         disciplinaryHistory:"no"
