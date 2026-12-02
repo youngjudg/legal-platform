@@ -2,77 +2,58 @@
 
 /* ===================================
    Lawyer License Inquiry Module
-   Version 9.0.1
+   Version 9.0.2
    =================================== */
 
 const INQUIRY_DAY_MS = 86400000;
 
-
-/* وضعیت‌های استعلام */
-
 const LAWYER_INQUIRY_STATUSES = Object.freeze({
-
     required: "نیازمند استعلام",
-
     current: "استعلام به‌روز",
-
     upcoming: "نزدیک به موعد استعلام",
-
     due: "موعد استعلام",
-
     grace: "در مهلت ارفاقی",
-
     overdue: "پایان مهلت ارفاقی",
-
     blocked: "دارای مانع حرفه‌ای"
-
 });
 
-
-/* دریافت تنظیمات مرکزی */
+const LAWYER_INQUIRY_BLOCKING_RESULTS = Object.freeze([
+    "expired",
+    "suspended",
+    "revoked",
+    "deposited",
+    "prohibited",
+    "restricted"
+]);
 
 function getInquirySettings() {
-
-    if (typeof PLATFORM_CONFIG !== "undefined") {
-
-        return PLATFORM_CONFIG.licenseInquiry;
-
-    }
-
-    return {
-
+    const defaults = {
         periodicIntervalMonths: 3,
-
         warningBeforeDueDays: 7,
-
         gracePeriodDays: 7,
-
         blockNewRequestsAfterGrace: true
-
     };
 
+    const config =
+        typeof PLATFORM_CONFIG !== "undefined"
+            ? PLATFORM_CONFIG.licenseInquiry
+            : null;
+
+    return {
+        ...defaults,
+        ...(config || {})
+    };
 }
-
-
-/* دریافت تاریخ جاری */
 
 function getInquiryToday() {
-
     return getLicenseToday();
-
 }
 
-
-/* افزودن روز به تاریخ */
-
 function addInquiryDays(value, days) {
-
     const date = parseLicenseDate(value);
 
     if (!date) {
-
         return null;
-
     }
 
     date.setUTCDate(
@@ -80,20 +61,13 @@ function addInquiryDays(value, days) {
     );
 
     return date.toISOString().slice(0, 10);
-
 }
 
-
-/* افزودن ماه تقویمی */
-
 function addInquiryMonths(value, months) {
-
     const date = parseLicenseDate(value);
 
     if (!date) {
-
         return null;
-
     }
 
     const originalDay = date.getUTCDate();
@@ -117,59 +91,99 @@ function addInquiryMonths(value, months) {
     );
 
     return date.toISOString().slice(0, 10);
-
 }
 
-
-/* محاسبه اختلاف روزها */
-
 function getInquiryDayDifference(from, to) {
-
     const start = parseLicenseDate(from);
-
     const end = parseLicenseDate(to);
 
     if (!start || !end) {
-
         return null;
-
     }
 
     return Math.floor(
         (end - start) / INQUIRY_DAY_MS
     );
-
 }
-
-
-/* ایجاد پرونده استعلام */
 
 function createLawyerInquiryRecord() {
-
     return {
-
         method: "semi-automatic",
-
         lastSuccessfulInquiryDate: null,
-
         nextInquiryDate: null,
-
         lastResult: null,
-
         lastSource: null,
-
         lastReviewer: null,
-
         history: [],
-
         demo: true,
-
         createdAt: new Date().toISOString()
-
     };
-
 }
 
+/* دریافت جدیدترین استعلام معتبر */
+
+function getLatestConfirmedInquiry(
+    record,
+    referenceDate = getInquiryToday()
+) {
+    const history = Array.isArray(record?.history)
+        ? record.history
+        : [];
+
+    const today = parseLicenseDate(referenceDate);
+
+    if (!today) {
+        return null;
+    }
+
+    const allowedResults = [
+        "valid",
+        ...LAWYER_INQUIRY_BLOCKING_RESULTS
+    ];
+
+    const confirmedResults = history
+        .map((item, index) => ({
+            item,
+            index
+        }))
+        .filter(({ item }) => {
+            if (!item) {
+                return false;
+            }
+
+            const date = parseLicenseDate(
+                item.inquiryDate
+            );
+
+            return (
+                item.adminConfirmed === true &&
+                allowedResults.includes(item.result) &&
+                date &&
+                date <= today
+            );
+        });
+
+    confirmedResults.sort((a, b) => {
+        const dateA = parseLicenseDate(
+            a.item.inquiryDate
+        );
+
+        const dateB = parseLicenseDate(
+            b.item.inquiryDate
+        );
+
+        return (
+            dateB - dateA ||
+            String(b.item.recordedAt || "")
+                .localeCompare(
+                    String(a.item.recordedAt || "")
+                ) ||
+            b.index - a.index
+        );
+    });
+
+    return confirmedResults[0]?.item || null;
+}
 
 /* ثبت نتیجه آزمایشی استعلام */
 
@@ -178,11 +192,8 @@ function registerLawyerInquiry(
     data,
     referenceDate = getInquiryToday()
 ) {
-
     if (!record || record.demo !== true || !data) {
-
         return null;
-
     }
 
     const inquiryDate =
@@ -195,43 +206,22 @@ function registerLawyerInquiry(
         parseLicenseDate(referenceDate);
 
     if (!parsedDate || !today || parsedDate > today) {
-
         return null;
-
     }
 
     const allowedResults = [
-
         "valid",
-
-        "expired",
-
-        "suspended",
-
-        "revoked",
-
-        "deposited",
-
-        "prohibited",
-
-        "restricted",
-
+        ...LAWYER_INQUIRY_BLOCKING_RESULTS,
         "unavailable",
-
         "inconclusive"
-
     ];
 
     if (!allowedResults.includes(data.result)) {
-
         return null;
-
     }
 
     if (data.adminConfirmed !== true) {
-
         return null;
-
     }
 
     const source = String(
@@ -243,81 +233,61 @@ function registerLawyerInquiry(
     ).trim();
 
     if (!source || !reviewer) {
-
         return null;
-
     }
 
     const entry = {
-
         id: "INQ-TEST-" +
             Date.now().toString(36).toUpperCase() +
             "-" +
             Math.random().toString(36).slice(2, 8),
 
-        inquiryDate,
+        inquiryDate:
+            parsedDate.toISOString().slice(0, 10),
 
         result: data.result,
-
         source,
-
         reviewer,
-
         adminConfirmed: true,
 
-        notes: String(data.notes || "").slice(0, 1000),
+        notes: String(
+            data.notes || ""
+        ).slice(0, 1000),
 
         recordedAt: new Date().toISOString(),
-
         demo: true
-
     };
 
     if (!Array.isArray(record.history)) {
-
         record.history = [];
-
     }
 
     record.history.push(entry);
 
-    record.lastResult = entry.result;
+    const latest = getLatestConfirmedInquiry(
+        record,
+        referenceDate
+    );
 
-    record.lastSource = entry.source;
+    if (latest) {
+        const settings = getInquirySettings();
 
-    record.lastReviewer = entry.reviewer;
+        record.lastSuccessfulInquiryDate =
+            latest.inquiryDate;
 
-    const successful =
-        entry.result !== "unavailable" &&
-        entry.result !== "inconclusive";
+        record.nextInquiryDate =
+            addInquiryMonths(
+                latest.inquiryDate,
+                settings.periodicIntervalMonths
+            );
 
-    if (successful) {
-
-        const previousDate = parseLicenseDate(
-            record.lastSuccessfulInquiryDate
-        );
-
-        if (!previousDate || parsedDate >= previousDate) {
-
-            const settings = getInquirySettings();
-
-            record.lastSuccessfulInquiryDate =
-                inquiryDate;
-
-            record.nextInquiryDate =
-                addInquiryMonths(
-                    inquiryDate,
-                    settings.periodicIntervalMonths
-                );
-
-        }
-
+        record.lastResult = latest.result;
+        record.lastSource = latest.source;
+        record.lastReviewer = latest.reviewer;
     }
 
     return record;
-
 }
-
 
 /* تشخیص وضعیت استعلام */
 
@@ -325,113 +295,59 @@ function getLawyerInquiryStatus(
     record,
     referenceDate = getInquiryToday()
 ) {
-
-    if (!record || !record.lastSuccessfulInquiryDate) {
-
-        return "required";
-
-    }
-
-    const blockingResults = [
-
-        "expired",
-
-        "suspended",
-
-        "revoked",
-
-        "deposited",
-
-        "prohibited",
-
-        "restricted"
-
-    ];
-
-    const history = Array.isArray(record.history)
-        ? record.history
-        : [];
-
-    const confirmedResults = history.filter(
-        item =>
-            item.adminConfirmed === true &&
-            item.result !== "unavailable" &&
-            item.result !== "inconclusive" &&
-            parseLicenseDate(item.inquiryDate)
+    const latest = getLatestConfirmedInquiry(
+        record,
+        referenceDate
     );
 
-    confirmedResults.sort(
-        (a, b) =>
-            b.inquiryDate.localeCompare(a.inquiryDate) ||
-            b.recordedAt.localeCompare(a.recordedAt)
-    );
-
-    const latestConfirmed = confirmedResults[0];
-
-    if (!latestConfirmed) {
-
+    if (!latest) {
         return "required";
-
     }
 
-    if (blockingResults.includes(latestConfirmed.result)) {
-
+    if (
+        LAWYER_INQUIRY_BLOCKING_RESULTS
+            .includes(latest.result)
+    ) {
         return "blocked";
-
     }
 
     const settings = getInquirySettings();
 
     const nextDate = addInquiryMonths(
-
-        latestConfirmed.inquiryDate,
-
+        latest.inquiryDate,
         settings.periodicIntervalMonths
-
     );
 
     const remaining = getInquiryDayDifference(
-
         referenceDate,
-
         nextDate
-
     );
 
     if (remaining === null) {
-
         return "required";
-
     }
 
     if (remaining > settings.warningBeforeDueDays) {
-
         return "current";
-
     }
 
     if (remaining > 0) {
-
         return "upcoming";
-
     }
 
     if (remaining === 0) {
-
         return "due";
-
     }
 
-    if (Math.abs(remaining) <= settings.gracePeriodDays) {
-
+    if (
+        Math.abs(remaining) <=
+        settings.gracePeriodDays
+    ) {
         return "grace";
-
     }
 
     return "overdue";
-
 }
-
 
 /* بررسی امکان پذیرش درخواست جدید */
 
@@ -440,38 +356,44 @@ function canAcceptRequestsByInquiry(
     license,
     referenceDate = getInquiryToday()
 ) {
-
     if (
         typeof canProvideServicesByLicense !== "function" ||
-        !canProvideServicesByLicense(license, referenceDate)
+        !canProvideServicesByLicense(
+            license,
+            referenceDate
+        )
     ) {
-
         return false;
-
     }
 
     const status = getLawyerInquiryStatus(
-
         record,
-
         referenceDate
-
     );
 
+    const settings = getInquirySettings();
+
+    if (
+        status === "blocked" ||
+        status === "required"
+    ) {
+        return false;
+    }
+
+    if (status === "overdue") {
+        return (
+            settings.blockNewRequestsAfterGrace
+                === false
+        );
+    }
+
     return [
-
         "current",
-
         "upcoming",
-
         "due",
-
         "grace"
-
     ].includes(status);
-
 }
-
 
 /* تهیه گزارش استعلام */
 
@@ -480,19 +402,20 @@ function getLawyerInquiryReport(
     license,
     referenceDate = getInquiryToday()
 ) {
-
     const settings = getInquirySettings();
 
     const status = getLawyerInquiryStatus(
-
         record,
-
         referenceDate
+    );
 
+    const latest = getLatestConfirmedInquiry(
+        record,
+        referenceDate
     );
 
     const lastDate =
-        record?.lastSuccessfulInquiryDate || null;
+        latest?.inquiryDate || null;
 
     const nextDate = lastDate
         ? addInquiryMonths(
@@ -509,7 +432,6 @@ function getLawyerInquiryReport(
         : null;
 
     return {
-
         status,
 
         statusTitle:
@@ -536,11 +458,9 @@ function getLawyerInquiryReport(
                 nextDate
             ),
 
-        lastResult: record?.lastResult || null,
-
-        lastSource: record?.lastSource || null,
-
-        lastReviewer: record?.lastReviewer || null,
+        lastResult: latest?.result || null,
+        lastSource: latest?.source || null,
+        lastReviewer: latest?.reviewer || null,
 
         inquiryConditionSatisfied:
             canAcceptRequestsByInquiry(
@@ -550,68 +470,44 @@ function getLawyerInquiryReport(
             ),
 
         checkedAt: new Date().toISOString(),
-
         demo: true
-
     };
-
 }
-
 
 /* آزمایش مستقل ماژول */
 
 function testLawyerInquiry() {
-
     const record = createLawyerInquiryRecord();
 
     registerLawyerInquiry(
-
         record,
-
         {
-
             inquiryDate: "2026-09-01",
-
             result: "valid",
-
             source: "مرجع فرضی آزمایشی",
-
             reviewer: "مدیر آزمایشی",
-
             adminConfirmed: true
-
         },
-
         "2026-09-01"
-
     );
 
     const license = {
-
         firstIssueDate: "2018-01-01",
-
         currentIssueDate: "2026-01-01",
-
         expiryDate: "2027-01-01",
-
         status: "valid",
-
         verified: true
-
     };
 
     const report = getLawyerInquiryReport(
-
         record,
-
         license,
-
         "2026-11-29"
-
     );
 
     console.log("Inquiry report:", report);
 
     return report;
-
 }
+
+// END lawyer-inquiry.js V9.0.2
