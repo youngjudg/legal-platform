@@ -298,6 +298,8 @@ jobs:
           node /tmp/platform-browser-test/auth.cjs
       - name: Run dedicated lawyer inquiry tests
         run: node tests/lawyer-inquiry.test.cjs
+      - name: Run dedicated lawyer verification tests
+        run: node tests/lawyer-verification.test.cjs
       - name: Quality check completed
-        run: echo "Platform Quality Check V4.3 completed successfully"
-# END Platform Quality Check V4.3
+        run: echo "Platform Quality Check V4.4 completed successfully"
+# END Platform Quality Check V4.4
