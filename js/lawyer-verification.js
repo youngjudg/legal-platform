@@ -1,5 +1,5 @@
 // ماژول احراز صلاحیت و تیک آبی وکلا
-// Version 9.0.1
+// Version 9.0.2
 
 "use strict";
 
@@ -12,18 +12,20 @@ const LAWYER_VERIFICATION_STATUSES = {
     suspended: {title:"تعلیق حساب",icon:"⚫"}
 };
 
-const BLUE_TICK_REQUIREMENTS = {
+const BLUE_TICK_REQUIREMENTS = Object.freeze({
     minimumExperience:5,
-    acceptedDegrees:["master","doctorate"],
+    acceptedDegrees:Object.freeze([
+        "master","doctorate"
+    ]),
     minimumCases:150,
     disciplinaryHistory:"no"
-};
+});
 
-const LAWYER_DEGREE_TITLES = {
+const LAWYER_DEGREE_TITLES = Object.freeze({
     bachelor:"کارشناسی",
     master:"کارشناسی ارشد",
     doctorate:"دکتری"
-};
+});
 
 const BLUE_TICK_STATUSES = {
     ineligible:"⚪ شرایط دریافت تیک آبی تکمیل نیست",
@@ -32,27 +34,97 @@ const BLUE_TICK_STATUSES = {
     inactive:"⚫ تیک آبی غیرفعال"
 };
 
+// اعتبارسنجی مقادیر عددی تنظیمات
+
+function isValidBlueTickNumber(value){
+    return typeof value==="number" &&
+        Number.isSafeInteger(value) &&
+        value>=0;
+}
+
 // دریافت معیارها از تنظیمات مرکزی
 
 function getBlueTickRequirements(){
-    const config=typeof getBlueTickConfig==="function"
-        ? getBlueTickConfig() : {};
+    const config=
+        typeof getBlueTickConfig==="function"
+        ? getBlueTickConfig()
+        : {};
+
+    const safeConfig=
+        config && typeof config==="object"
+        ? config : {};
+
+    const minimumExperience=
+        safeConfig.minimumExperienceYears ??
+        safeConfig.minimumExperience ??
+        BLUE_TICK_REQUIREMENTS.minimumExperience;
+
+    const minimumCases=
+        safeConfig.minimumCaseCount ??
+        BLUE_TICK_REQUIREMENTS.minimumCases;
+
+    const acceptedDegrees=
+        safeConfig.acceptedDegrees ??
+        BLUE_TICK_REQUIREMENTS.acceptedDegrees;
+
+    const validExperience=
+        isValidBlueTickNumber(minimumExperience);
+
+    const validCases=
+        isValidBlueTickNumber(minimumCases);
+
+    const validDegrees=
+        Array.isArray(acceptedDegrees) &&
+        acceptedDegrees.length>0 &&
+        acceptedDegrees.every(degree=>
+            Object.prototype.hasOwnProperty.call(
+                LAWYER_DEGREE_TITLES,degree
+            )
+        );
+
+    const validEnabled=
+        safeConfig.enabled===undefined ||
+        typeof safeConfig.enabled==="boolean";
+
+    const configurationValid=
+        validExperience &&
+        validCases &&
+        validDegrees &&
+        validEnabled;
+
     return {
-        enabled:config.enabled!==false,
-        minimumExperience:Number(
-            config.minimumExperienceYears ??
-            config.minimumExperience ??
-            BLUE_TICK_REQUIREMENTS.minimumExperience
-        ),
-        acceptedDegrees:Array.isArray(config.acceptedDegrees)
-            ? config.acceptedDegrees
-            : BLUE_TICK_REQUIREMENTS.acceptedDegrees,
-        minimumCases:Number(
-            config.minimumCaseCount ??
-            BLUE_TICK_REQUIREMENTS.minimumCases
-        ),
+        enabled:configurationValid &&
+            safeConfig.enabled!==false,
+
+        configurationValid,
+
+        minimumExperience:validExperience
+            ? minimumExperience : null,
+
+        minimumCases:validCases
+            ? minimumCases : null,
+
+        acceptedDegrees:validDegrees
+            ? [...new Set(acceptedDegrees)] : [],
+
         disciplinaryHistory:"no"
     };
+}
+
+// تولید عنوان پویای مدارک تحصیلی
+
+function getBlueTickDegreeTitle(degrees){
+    if(!Array.isArray(degrees) ||
+       degrees.length===0){
+        return "مدارک تحصیلی قابل قبول تعیین نشده است";
+    }
+
+    const titles=degrees.map(degree=>
+        LAWYER_DEGREE_TITLES[degree]
+    ).filter(Boolean);
+
+    return "مدرک تحصیلی قابل قبول: "+
+        titles.join(" یا ");
 }
 
 // محاسبه سابقه حرفه‌ای قابل احتساب
@@ -60,25 +132,66 @@ function getBlueTickRequirements(){
 function getBlueTickExperience(data,refresh=false){
     if(!data)return null;
 
-    if(refresh &&
-       typeof calculateProfessionalExperience==="function"){
+    if(refresh){
+        if(typeof calculateProfessionalExperience
+            !=="function"){
+            return null;
+        }
+
         return calculateProfessionalExperience(data);
     }
 
     return data.professionalExperience || null;
 }
 
-// بررسی شرایط اولیه و نهایی
+// بررسی گزارش‌های محدودکننده پروانه
+
+function isBlueTickLicenseChangeClear(data){
+    if(!data ||
+       !data.licenseChange ||
+       !Array.isArray(data.licenseChange.reports)){
+        return false;
+    }
+
+    if(typeof hasBlockingLicenseChangeReport
+        !=="function"){
+        return false;
+    }
+
+    return hasBlockingLicenseChangeReport(
+        data.licenseChange
+    )===false;
+}
+
+// بررسی شرایط اولیه و نهایی تیک آبی
 
 function evaluateBlueTick(data={},options={}){
+    data=data || {};
+    options=options || {};
+
     const requirements=getBlueTickRequirements();
+
     const experience=getBlueTickExperience(
         data,options.refreshExperience===true
     );
+
     const months=experience?.valid===true
         ? experience.totalMonths : null;
 
-    const caseCount=Number(data.caseCount);
+    const rawCaseCount=data.caseCount;
+
+    const caseCount=Number(rawCaseCount);
+
+    const validCaseCount=
+        (
+            typeof rawCaseCount==="number" ||
+            (
+                typeof rawCaseCount==="string" &&
+                /^[0-9]+$/.test(rawCaseCount.trim())
+            )
+        ) &&
+        Number.isSafeInteger(caseCount) &&
+        caseCount>=0;
 
     const expiryDate=data.license?.expiryDate ||
         data.expiryDate;
@@ -90,31 +203,47 @@ function evaluateBlueTick(data={},options={}){
 
     const criteria=[
         {
-            title:"حداقل "+requirements.minimumExperience
-                +" سال سابقه حرفه‌ای قابل احتساب",
-            passed:Number.isFinite(months) &&
+            title:requirements.minimumExperience!==null
+                ? "حداقل "+
+                    requirements.minimumExperience+
+                    " سال سابقه حرفه‌ای قابل احتساب"
+                : "تنظیمات سابقه حرفه‌ای نامعتبر است",
+
+            passed:
+                requirements.minimumExperience!==null &&
+                Number.isFinite(months) &&
+                months>=0 &&
                 months>=requirements.minimumExperience*12
         },
         {
-            title:"حداقل مدرک کارشناسی ارشد",
+            title:getBlueTickDegreeTitle(
+                requirements.acceptedDegrees
+            ),
+
             passed:requirements.acceptedDegrees.includes(
                 data.degree
             )
         },
         {
-            title:"سابقه وکالت در حداقل "
-                +requirements.minimumCases+" پرونده",
-            passed:data.caseCount!=="" &&
-                data.caseCount!=null &&
-                Number.isInteger(caseCount) &&
+            title:requirements.minimumCases!==null
+                ? "سابقه وکالت در حداقل "+
+                    requirements.minimumCases+" پرونده"
+                : "تنظیمات تعداد پرونده‌ها نامعتبر است",
+
+            passed:
+                requirements.minimumCases!==null &&
+                validCaseCount &&
                 caseCount>=requirements.minimumCases
         },
         {
             title:"فقدان سابقه محکومیت انتظامی",
-            passed:data.disciplinaryHistory==="no"
+
+            passed:data.disciplinaryHistory===
+                requirements.disciplinaryHistory
         },
         {
             title:"عدم انقضای زمانی پروانه وکالت",
+
             passed:Number.isFinite(remainingDays) &&
                 remainingDays>=0
         }
@@ -124,27 +253,33 @@ function evaluateBlueTick(data={},options={}){
         item=>item.passed
     ).length;
 
-    const eligible=requirements.enabled &&
+    const eligible=
+        requirements.configurationValid &&
+        requirements.enabled &&
         passedCount===criteria.length;
 
     const verifiedExperience=
+        experience?.valid===true &&
         experience?.verified===true;
 
     const verifiedLicense=
         !!data.license &&
         typeof canProvideServicesByLicense==="function" &&
-        canProvideServicesByLicense(data.license);
+        canProvideServicesByLicense(data.license)===true;
 
     const validInquiry=
         !!data.inquiry &&
         typeof canAcceptRequestsByInquiry==="function" &&
         canAcceptRequestsByInquiry(
             data.inquiry,data.license
-        );
+        )===true;
 
     const professionalVerified=
         data.verification?.status==="approved" &&
         data.verification?.professionalVerified===true;
+
+    const licenseChangeClear=
+        isBlueTickLicenseChangeClear(data);
 
     const finalCriteria=[
         {
@@ -162,16 +297,22 @@ function evaluateBlueTick(data={},options={}){
         {
             title:"تأیید صلاحیت حرفه‌ای وکیل",
             passed:professionalVerified
+        },
+        {
+            title:"فقدان گزارش محدودکننده تغییر وضعیت پروانه",
+            passed:licenseChangeClear
         }
     ];
 
-    const verified=eligible &&
+    const verified=
+        eligible &&
         finalCriteria.every(item=>item.passed);
 
     const managementApproved=
         data.verification?.blueTickAwarded===true;
 
-    const awarded=verified && managementApproved;
+    const awarded=
+        verified && managementApproved;
 
     let status="ineligible";
 
@@ -190,6 +331,8 @@ function evaluateBlueTick(data={},options={}){
         criteria,
         finalCriteria,
         experienceMonths:months,
+        configurationValid:
+            requirements.configurationValid,
         verified,
         managementApproved,
         awarded,
@@ -210,13 +353,17 @@ function getBlueTickFormData(){
 
     return {
         ...(professionalData || {}),
+
         degree:lawyerValue("degree"),
+
         caseCount:lawyerNormalizeDigits(
             lawyerValue("caseCount")
         ),
+
         disciplinaryHistory:lawyerValue(
             "disciplinaryHistory"
         ),
+
         demo:true
     };
 }
@@ -237,21 +384,39 @@ function renderBlueTickPreview(){
     container.textContent="";
 
     const title=document.createElement("h3");
-    title.textContent="🔷 بررسی اولیه شرایط دریافت تیک آبی";
+
+    title.textContent=
+        "🔷 بررسی اولیه شرایط دریافت تیک آبی";
+
     container.appendChild(title);
+
+    if(!result.configurationValid){
+        const warning=document.createElement("p");
+
+        warning.textContent=
+            "تنظیمات ارزیابی تیک آبی نامعتبر است.";
+
+        warning.style.color="#b91c1c";
+
+        container.appendChild(warning);
+    }
 
     result.criteria.forEach(item=>{
         const row=document.createElement("p");
+
         row.textContent=
             (item.passed?"✅ ":"❌ ")+item.title;
+
         container.appendChild(row);
     });
 
     if(Number.isFinite(result.experienceMonths)){
         const row=document.createElement("p");
+
         const years=Math.floor(
             result.experienceMonths/12
         );
+
         const months=result.experienceMonths%12;
 
         row.textContent=
@@ -263,6 +428,7 @@ function renderBlueTickPreview(){
     }
 
     const summary=document.createElement("p");
+
     summary.textContent=
         "شرایط اولیه احرازشده بر اساس اطلاعات اظهارشده: "+
         result.passedCount.toLocaleString("fa-IR")+
@@ -272,16 +438,20 @@ function renderBlueTickPreview(){
     container.appendChild(summary);
 
     const conclusion=document.createElement("p");
+
     conclusion.textContent=result.statusTitle;
+
     conclusion.style.fontWeight="bold";
+
     conclusion.style.color=result.eligible
         ? "#9a741d" : "#777";
 
     container.appendChild(conclusion);
 
     const notice=document.createElement("p");
+
     notice.textContent=
-        "اعطای تیک آبی منوط به بررسی مدارک، تأیید سابقه حرفه‌ای، اعتبار پروانه، استعلام معتبر و تأیید مدیریت پلتفرم است. برخورداری از شرایط اولیه به معنای اعطای تیک آبی نیست.";
+        "اعطای تیک آبی منوط به بررسی مدارک، تأیید سابقه حرفه‌ای، اعتبار پروانه، استعلام معتبر، فقدان گزارش محدودکننده و تأیید مدیریت پلتفرم است. برخورداری از شرایط اولیه به معنای اعطای تیک آبی نیست.";
 
     container.appendChild(notice);
 
@@ -305,11 +475,13 @@ function createLawyerVerification(){
         blueTickAwarded:false,
         blueTickAwardedAt:null,
         blueTickAwardedBy:null,
+
         history:[{
             status:"pending",
             date:now,
             description:"ثبت آزمایشی درخواست عضویت"
         }],
+
         demo:true
     };
 }
@@ -335,20 +507,20 @@ function meetsLawyerServiceRequirements(application){
     }
 
     if(typeof canProvideServicesByLicense!=="function" ||
-       !canProvideServicesByLicense(application.license)){
+       canProvideServicesByLicense(
+           application.license
+       )!==true){
         return false;
     }
 
     if(typeof canAcceptRequestsByInquiry!=="function" ||
-       !canAcceptRequestsByInquiry(
+       canAcceptRequestsByInquiry(
            application.inquiry,application.license
-       )){
+       )!==true){
         return false;
     }
 
-    if(typeof hasBlockingLicenseChangeReport!=="function" ||
-       !application.licenseChange ||
-       hasBlockingLicenseChangeReport(application.licenseChange)){
+    if(!isBlueTickLicenseChangeClear(application)){
         return false;
     }
 
@@ -364,31 +536,22 @@ function canLawyerProvideServices(application){
 // بررسی اعتبار فعلی تیک آبی
 
 function hasLawyerBlueTick(application){
-    if(!application ||
-       !meetsLawyerServiceRequirements(application)){
-        return false;
-    }
+    if(!application)return false;
 
-    return evaluateBlueTick(application,{
-        refreshExperience:true
-    }).awarded===true;
+    return getLawyerBlueTickStatus(
+        application
+    ).awarded===true;
 }
 
 // دریافت وضعیت فعلی تیک آبی
 
 function getLawyerBlueTickStatus(application){
-    const result=evaluateBlueTick(application || {},{
-        refreshExperience:!!application
-    });
-
-    if(result.awarded &&
-       !meetsLawyerServiceRequirements(application)){
-        result.awarded=false;
-        result.status="inactive";
-        result.statusTitle=BLUE_TICK_STATUSES.inactive;
-    }
-
-    return result;
+    return evaluateBlueTick(
+        application || {},
+        {
+            refreshExperience:!!application
+        }
+    );
 }
 
 // ایجاد کد رهگیری آزمایشی
@@ -402,3 +565,5 @@ function generateLawyerTrackingCode(){
 
     return "LAW-TEST-"+timestamp+"-"+random;
 }
+
+// END lawyer-verification.js V9.0.2
