@@ -1,10 +1,13 @@
 "use strict";
 
+// Platform Central Configuration
+// Version 9.0.2
+
 const PLATFORM_CONFIG = Object.freeze({
 
     name: "پلتفرم خدمات حقوقی",
 
-    version: "9.0.1",
+    version: "9.0.2",
 
     mode: "demo",
 
@@ -18,7 +21,108 @@ const PLATFORM_CONFIG = Object.freeze({
 
     timeZone: "Asia/Tehran",
 
-    sessionDurationMinutes: 60,
+    sessionDurationMinutes: 30,
+
+
+    /* تنظیمات مرکزی مشاوره */
+
+    consultation: Object.freeze({
+
+        initialDurationMinutes: 30,
+
+        warningBeforeEndMinutes: 5,
+
+        extension: Object.freeze({
+
+            enabled: true,
+
+            allowedDurationsMinutes: Object.freeze([
+                15, 30
+            ]),
+
+            allowDuringActiveSession: true,
+
+            allowAfterSessionEnd: true,
+
+            postSessionWindowMinutes: 60,
+
+            windowStartsFrom: "latestSessionEnd",
+
+            renewWindowAfterSuccessfulExtension: true,
+
+            requireLawyerApproval: true,
+
+            lawyerResponseTimeoutSeconds: 60,
+
+            responseTimerStartsFrom: "lawyerAvailable",
+
+            waitForLawyerAvailability: true,
+
+            availabilityDeadline: "postSessionWindowEnd",
+
+            allowFullResponseTimeAfterAvailability: true,
+
+            pauseResponseTimerOnOffline: false,
+
+            resetResponseTimerOnReconnect: false,
+
+            requireSuccessfulPayment: true,
+
+            paymentTimeoutSeconds: 300,
+
+            paymentTimerStartsFrom: "lawyerApproval",
+
+            resetPaymentTimerOnNavigation: false,
+
+            reserveLawyerCapacityDuringPayment: true,
+
+            pauseSessionTimerDuringExtension: false,
+
+            preventDuplicateRequests: true,
+
+            preventDuplicatePayments: true,
+
+            requireScheduleConflictCheck: true,
+
+            allowCancellationBeforePayment: true,
+
+            allowRetryWithinValidWindow: true,
+
+            preserveTrackingCode: true,
+
+            preserveConversationHistory: true,
+
+            readOnlyBetweenSessions: true,
+
+            excludeInactiveTimeFromDuration: true,
+
+            allowReopeningAfterFinalClosure: false,
+
+            retainExtensionHistory: true,
+
+            notifyLawyerOnRequest: true,
+
+            notifyCustomerOnApproval: true,
+
+            notifyCustomerOnRejection: true,
+
+            notifyCustomerOnExpiration: true
+
+        }),
+
+        review: Object.freeze({
+
+            allowImmediatelyAfterSessionEnd: true,
+
+            preventReviewFromBlockingExtension: true,
+
+            allowEditAfterSuccessfulExtension: true,
+
+            preventDuplicateReviews: true
+
+        })
+
+    }),
 
 
     /* مدیریت اعتبار پروانه وکالت */
@@ -362,6 +466,77 @@ function getBrandingConfig() {
 }
 
 
+/* توابع تنظیمات مرکزی مشاوره */
+
+function getConsultationConfig() {
+
+    return PLATFORM_CONFIG.consultation;
+
+}
+
+
+function getConsultationDurationMinutes() {
+
+    return getConsultationConfig()
+        .initialDurationMinutes;
+
+}
+
+
+function getConsultationWarningMinutes() {
+
+    return getConsultationConfig()
+        .warningBeforeEndMinutes;
+
+}
+
+
+function getConsultationExtensionConfig() {
+
+    return getConsultationConfig().extension;
+
+}
+
+
+function getConsultationReviewConfig() {
+
+    return getConsultationConfig().review;
+
+}
+
+
+function getAllowedExtensionDurations() {
+
+    return getConsultationExtensionConfig()
+        .allowedDurationsMinutes.slice();
+
+}
+
+
+function getPostSessionExtensionWindowMinutes() {
+
+    return getConsultationExtensionConfig()
+        .postSessionWindowMinutes;
+
+}
+
+
+function getExtensionResponseTimeoutSeconds() {
+
+    return getConsultationExtensionConfig()
+        .lawyerResponseTimeoutSeconds;
+
+}
+
+
+function getExtensionPaymentTimeoutSeconds() {
+
+    return getConsultationExtensionConfig()
+        .paymentTimeoutSeconds;
+
+}
+
+
 /* دریافت سقف سابقه قابل احتساب کارآموزی */
 
 function getMaximumInternshipExperienceMonths() {
@@ -427,3 +602,5 @@ if (document.readyState === "loading") {
     applyPlatformConfig();
 
 }
+
+// END config.js V9.0.2
