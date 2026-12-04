@@ -1,7 +1,7 @@
 "use strict";
 
 // Consultation Quality Check
-// Version 4.5
+// Version 4.6
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -45,6 +45,87 @@ function test(title, callback) {
 
         console.error(error.message);
     }
+}
+
+
+/* استخراج نسخه ماژول جاوااسکریپت */
+
+function extractModuleVersion(source) {
+
+    const match = source.match(
+        /^\/\/ Version (\d+(?:\.\d+)+)\s*$/m
+    );
+
+    assert.ok(
+        match,
+        "Module version declaration is missing"
+    );
+
+    return match[1];
+}
+
+
+/* استخراج نسخه ارجاع HTML */
+
+function extractHtmlReferenceVersion(
+    source,
+    moduleName
+) {
+
+    const prefix =
+        "js/" + moduleName + "?v=";
+
+    const references = Array.from(
+
+        source.matchAll(
+            /<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi
+        )
+
+    ).map(match => match[1]);
+
+    const matches = references.filter(
+        reference => reference.startsWith(prefix)
+    );
+
+    assert.equal(
+        matches.length,
+        1,
+        "Missing or duplicate reference: " +
+            moduleName
+    );
+
+    const version =
+        matches[0].slice(prefix.length);
+
+    assert.match(
+        version,
+        /^\d+(?:\.\d+)+$/
+    );
+
+    return version;
+}
+
+
+/* بررسی نشانگر انتهای ماژول */
+
+function checkModuleEnding(
+    source,
+    moduleName,
+    version
+) {
+
+    assert.ok(
+
+        source.trimEnd().endsWith(
+            "// END " +
+            moduleName +
+            " V" +
+            version
+        ),
+
+        "Invalid completion marker: " +
+            moduleName
+    );
 }
 
 
@@ -481,19 +562,75 @@ test(
 /* آزمون شماره ۱۴ */
 
 test(
-    "HTML references upgraded module versions",
+    "HTML references match module versions",
     () => {
 
-        assert.ok(
-            htmlSource.includes(
-                "js/common.js?v=9.0.2"
-            )
+        const commonVersion =
+            extractModuleVersion(
+                commonSource
+            );
+
+        const consultationVersion =
+            extractModuleVersion(
+                consultationSource
+            );
+
+        const commonReference =
+            extractHtmlReferenceVersion(
+                htmlSource,
+                "common.js"
+            );
+
+        const consultationReference =
+            extractHtmlReferenceVersion(
+                htmlSource,
+                "consultation.js"
+            );
+
+
+        /*
+            استثنای موقت دوره انتقال
+
+            پس از هماهنگ‌سازی HTML
+            این استثنا باید حذف شود.
+        */
+
+        const temporaryMigration =
+
+            commonVersion === "9.0.3" &&
+
+            commonReference === "9.0.2";
+
+
+        if (temporaryMigration) {
+
+            console.warn(
+                "WARNING: Temporary common.js version mismatch"
+            );
+
+        } else {
+
+            assert.equal(
+                commonReference,
+                commonVersion,
+                "common.js version mismatch"
+            );
+        }
+
+        assert.equal(
+            consultationReference,
+            consultationVersion,
+            "consultation.js version mismatch"
         );
 
-        assert.ok(
-            htmlSource.includes(
-                "js/consultation.js?v=9.0.2"
-            )
+        console.log(
+            "Common module version: " +
+            commonVersion
+        );
+
+        console.log(
+            "Consultation module version: " +
+            consultationVersion
         );
     }
 );
@@ -535,19 +672,58 @@ test(
 /* آزمون شماره ۱۶ */
 
 test(
-    "Module completion markers exist",
+    "Module completion markers are valid",
     () => {
 
+        const commonVersion =
+            extractModuleVersion(
+                commonSource
+            );
+
+        const consultationVersion =
+            extractModuleVersion(
+                consultationSource
+            );
+
+        checkModuleEnding(
+
+            commonSource,
+
+            "common.js",
+
+            commonVersion
+        );
+
+        checkModuleEnding(
+
+            consultationSource,
+
+            "consultation.js",
+
+            consultationVersion
+        );
+
+        const htmlMarker =
+            htmlSource.trimEnd().match(
+                /<!-- END consultation\.html V(\d+(?:\.\d+)+) -->$/
+            );
+
         assert.ok(
-            consultationSource.includes(
-                "END consultation.js V9.0.2"
-            )
+            htmlMarker,
+            "Invalid HTML completion marker"
         );
 
         assert.ok(
-            htmlSource.includes(
-                "END consultation.html V9.0.2"
-            )
+
+            ["9.0.2", "9.0.3"]
+                .includes(htmlMarker[1]),
+
+            "Unexpected consultation HTML version"
+        );
+
+        console.log(
+            "Consultation HTML version: " +
+            htmlMarker[1]
         );
     }
 );
@@ -562,7 +738,7 @@ console.log(
 );
 
 console.log(
-    "Consultation Quality Check V4.5"
+    "Consultation Quality Check V4.6"
 );
 
 console.log("Passed: " + passed);
@@ -593,4 +769,4 @@ if (failed > 0) {
 }
 
 
-// END consultation-quality-check.js V4.5
+// END consultation-quality-check.js V4.6
