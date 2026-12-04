@@ -576,7 +576,10 @@ jobs:
       - name: Run consultation state V2 tests
         run: node tests/consultation-state-v2.test.cjs
 
-      - name: Quality check completed
-        run: echo "Platform Quality Check V4.8 completed successfully"
+      - name: Run consultation state V2.1 tests
+        run: node tests/consultation-state-v2.1.test.cjs
 
-# END Platform Quality Check V4.8
+      - name: Quality check completed
+        run: echo "Platform Quality Check V4.9 completed successfully"
+
+# END Platform Quality Check V4.9
