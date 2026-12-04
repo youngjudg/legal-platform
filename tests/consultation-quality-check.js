@@ -1,0 +1,596 @@
+"use strict";
+
+// Consultation Quality Check
+// Version 4.5
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "..");
+
+let passed = 0;
+let failed = 0;
+
+
+/* خواندن فایل‌های پروژه */
+
+function readFile(file) {
+
+    return fs.readFileSync(
+        path.join(root, file),
+        "utf8"
+    );
+}
+
+
+/* اجرای آزمون */
+
+function test(title, callback) {
+
+    try {
+
+        callback();
+
+        passed++;
+
+        console.log("PASS: " + title);
+
+    } catch (error) {
+
+        failed++;
+
+        console.error("FAIL: " + title);
+
+        console.error(error.message);
+    }
+}
+
+
+/* محیط آزمایشی مستقل */
+
+let demoMode = true;
+
+let blueTickConfig = {
+
+    enabled: true,
+
+    minimumExperienceYears: 5,
+
+    minimumCaseCount: 150,
+
+    acceptedDegrees: [
+        "master",
+        "doctorate"
+    ]
+};
+
+
+const demoLawyer = {
+
+    id: 1,
+
+    name: "وکیل آزمایشی",
+
+    experience: 12,
+
+    degree: "دکتری حقوق",
+
+    cases: 420,
+
+    disciplinary: false,
+
+    price: 450000
+};
+
+
+const context = vm.createContext({
+
+    console,
+
+    isPlatformDemo: () => demoMode,
+
+    getBlueTickConfig: () => blueTickConfig,
+
+    getPlatformVersion: () => "V9.0.1",
+
+    document: {
+
+        readyState: "loading",
+
+        addEventListener() {},
+
+        getElementById() {
+            return null;
+        }
+    },
+
+    window: {
+
+        scrollTo() {},
+
+        location: {
+            href: ""
+        }
+    }
+});
+
+
+const commonSource = readFile(
+    "js/common.js"
+);
+
+const consultationSource = readFile(
+    "js/consultation.js"
+);
+
+const htmlSource = readFile(
+    "consultation.html"
+);
+
+
+vm.runInContext(
+    commonSource,
+    context,
+    {
+        filename: "common.js"
+    }
+);
+
+vm.runInContext(
+    consultationSource,
+    context,
+    {
+        filename: "consultation.js"
+    }
+);
+
+
+/* بازیابی تنظیمات اولیه */
+
+function resetConfig() {
+
+    demoMode = true;
+
+    blueTickConfig = {
+
+        enabled: true,
+
+        minimumExperienceYears: 5,
+
+        minimumCaseCount: 150,
+
+        acceptedDegrees: [
+            "master",
+            "doctorate"
+        ]
+    };
+}
+
+
+/* آزمون شماره ۱ */
+
+test(
+    "Demo lawyer meets initial criteria",
+    () => {
+
+        resetConfig();
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                demoLawyer
+            ),
+            true
+        );
+    }
+);
+
+
+/* آزمون شماره ۲ */
+
+test(
+    "Minimum case count follows central configuration",
+    () => {
+
+        resetConfig();
+
+        blueTickConfig.minimumCaseCount = 500;
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                demoLawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۳ */
+
+test(
+    "Minimum experience follows central configuration",
+    () => {
+
+        resetConfig();
+
+        blueTickConfig.minimumExperienceYears = 15;
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                demoLawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۴ */
+
+test(
+    "Accepted degrees follow central configuration",
+    () => {
+
+        resetConfig();
+
+        blueTickConfig.acceptedDegrees = [
+            "master"
+        ];
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                demoLawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۵ */
+
+test(
+    "Invalid configuration rejects eligibility",
+    () => {
+
+        resetConfig();
+
+        blueTickConfig.minimumCaseCount = -1;
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                demoLawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۶ */
+
+test(
+    "Disabled blue tick criteria reject eligibility",
+    () => {
+
+        resetConfig();
+
+        blueTickConfig.enabled = false;
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                demoLawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۷ */
+
+test(
+    "Demo criteria cannot authorize production lawyers",
+    () => {
+
+        resetConfig();
+
+        demoMode = false;
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                demoLawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۸ */
+
+test(
+    "Disciplinary record rejects eligibility",
+    () => {
+
+        resetConfig();
+
+        const lawyer = {
+
+            ...demoLawyer,
+
+            disciplinary: true
+        };
+
+        assert.equal(
+            context.meetsDemoLawyerCriteria(
+                lawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۹ */
+
+test(
+    "Consultation module uses central demo criteria",
+    () => {
+
+        resetConfig();
+
+        assert.equal(
+            context.isDemoExcellentLawyer(
+                demoLawyer
+            ),
+            true
+        );
+
+        blueTickConfig.minimumCaseCount = 1000;
+
+        assert.equal(
+            context.isDemoExcellentLawyer(
+                demoLawyer
+            ),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۱۰ */
+
+test(
+    "Consultation module avoids unsafe HTML sinks",
+    () => {
+
+        assert.equal(
+
+            /\b(innerHTML|outerHTML|insertAdjacentHTML)\b/
+                .test(consultationSource),
+
+            false
+        );
+
+        assert.ok(
+            consultationSource.includes(
+                "textContent"
+            )
+        );
+    }
+);
+
+
+/* آزمون شماره ۱۱ */
+
+test(
+    "Invalid page navigation is rejected",
+    () => {
+
+        assert.equal(
+            context.showPage(""),
+            false
+        );
+
+        assert.equal(
+            context.showPage(null),
+            false
+        );
+
+        assert.equal(
+            context.showPage("unknown-page"),
+            false
+        );
+    }
+);
+
+
+/* آزمون شماره ۱۲ */
+
+test(
+    "Invalid consultation prices are rejected",
+    () => {
+
+        assert.ok(
+            Number.isNaN(
+                context.getPrice({
+                    price: -100
+                })
+            )
+        );
+
+        assert.ok(
+            Number.isNaN(
+                context.getPrice({
+                    price: Infinity
+                })
+            )
+        );
+
+        assert.ok(
+            Number.isNaN(
+                context.getPrice(null)
+            )
+        );
+    }
+);
+
+
+/* آزمون شماره ۱۳ */
+
+test(
+    "Consultation prices are calculated correctly",
+    () => {
+
+        vm.runInContext(
+            'type = "متنی";',
+            context
+        );
+
+        assert.equal(
+            context.getPrice(demoLawyer),
+            450000
+        );
+
+        vm.runInContext(
+            'type = "صوتی";',
+            context
+        );
+
+        assert.equal(
+            context.getPrice(demoLawyer),
+            550000
+        );
+
+        vm.runInContext(
+            'type = "تصویری";',
+            context
+        );
+
+        assert.equal(
+            context.getPrice(demoLawyer),
+            650000
+        );
+    }
+);
+
+
+/* آزمون شماره ۱۴ */
+
+test(
+    "HTML references upgraded module versions",
+    () => {
+
+        assert.ok(
+            htmlSource.includes(
+                "js/common.js?v=9.0.2"
+            )
+        );
+
+        assert.ok(
+            htmlSource.includes(
+                "js/consultation.js?v=9.0.2"
+            )
+        );
+    }
+);
+
+
+/* آزمون شماره ۱۵ */
+
+test(
+    "Demo excellence is distinguished from real verification",
+    () => {
+
+        assert.ok(
+            consultationSource.includes(
+                "ممتاز آزمایشی"
+            )
+        );
+
+        assert.ok(
+            consultationSource.includes(
+                "تیک آبی معتبر"
+            )
+        );
+
+        assert.ok(
+            consultationSource.includes(
+                "اعطا نشده است"
+            )
+        );
+
+        assert.ok(
+            htmlSource.includes(
+                "فقط وکلای ممتاز آزمایشی"
+            )
+        );
+    }
+);
+
+
+/* آزمون شماره ۱۶ */
+
+test(
+    "Module completion markers exist",
+    () => {
+
+        assert.ok(
+            consultationSource.includes(
+                "END consultation.js V9.0.2"
+            )
+        );
+
+        assert.ok(
+            htmlSource.includes(
+                "END consultation.html V9.0.2"
+            )
+        );
+    }
+);
+
+
+/* گزارش نهایی */
+
+console.log("");
+
+console.log(
+    "========================================"
+);
+
+console.log(
+    "Consultation Quality Check V4.5"
+);
+
+console.log("Passed: " + passed);
+
+console.log("Failed: " + failed);
+
+console.log(
+    "Total: " + (passed + failed)
+);
+
+console.log(
+    "========================================"
+);
+
+if (failed > 0) {
+
+    console.error(
+        "CONSULTATION QUALITY CHECK FAILED"
+    );
+
+    process.exitCode = 1;
+
+} else {
+
+    console.log(
+        "CONSULTATION QUALITY CHECK PASSED"
+    );
+}
+
+
+// END consultation-quality-check.js V4.5
