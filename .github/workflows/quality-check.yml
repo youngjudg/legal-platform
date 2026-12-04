@@ -567,7 +567,10 @@ jobs:
       - name: Run dedicated consultation quality tests
         run: node tests/consultation-quality-check.js
 
-      - name: Quality check completed
-        run: echo "Platform Quality Check V4.5 completed successfully"
+      - name: Run consultation browser security tests
+        run: node tests/consultation-browser-security.cjs
 
-# END Platform Quality Check V4.5
+      - name: Quality check completed
+        run: echo "Platform Quality Check V4.6 completed successfully"
+
+# END Platform Quality Check V4.6
