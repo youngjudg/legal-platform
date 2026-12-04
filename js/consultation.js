@@ -1,5 +1,7 @@
-// ماژول مدیریت مشاوره حقوقی
-// Version 6.4
+"use strict";
+
+// Platform Consultation Module
+// Version 9.0.2
 
 let topic = "";
 let type = "";
@@ -20,7 +22,18 @@ const request = {
     refundAmount: 0
 };
 
+
+/* محاسبه تعرفه آزمایشی */
+
 function getPrice(lawyer) {
+
+    if (
+        !lawyer ||
+        !Number.isFinite(lawyer.price) ||
+        lawyer.price < 0
+    ) {
+        return NaN;
+    }
 
     if (type === "صوتی") {
         return lawyer.price + 100000;
@@ -31,247 +44,630 @@ function getPrice(lawyer) {
     }
 
     return lawyer.price;
-
 }
+
+
+/* ساخت امن عناصر رابط کاربری */
+
+function createConsultationElement(
+    tag,
+    text = "",
+    className = ""
+) {
+
+    const element = document.createElement(tag);
+
+    element.textContent = String(text);
+
+    if (className) {
+        element.className = className;
+    }
+
+    return element;
+}
+
+
+/* ساخت دکمه */
+
+function createConsultationButton(
+    title,
+    handler,
+    className = ""
+) {
+
+    const button = createConsultationElement(
+        "button",
+        title,
+        className
+    );
+
+    button.type = "button";
+
+    button.addEventListener("click", handler);
+
+    return button;
+}
+
+
+/* افزودن اطلاعات به کارت */
+
+function appendConsultationDetail(
+    container,
+    title,
+    value
+) {
+
+    const row = createConsultationElement(
+        "div",
+        title + ": " + String(value ?? "نامشخص")
+    );
+
+    container.appendChild(row);
+}
+
+
+/* ارزیابی اولیه وکیل آزمایشی */
+
+function isDemoExcellentLawyer(lawyer) {
+
+    if (
+        typeof meetsDemoLawyerCriteria !==
+        "function"
+    ) {
+        return false;
+    }
+
+    return meetsDemoLawyerCriteria(lawyer);
+}
+
+
+/* نمایش امن وضعیت فعالیت */
+
+function createConsultationStatus(lawyer) {
+
+    if (lawyer.status === "online") {
+
+        return createConsultationElement(
+            "span",
+            "● آماده مشاوره",
+            "online"
+        );
+    }
+
+    if (lawyer.status === "busy") {
+
+        return createConsultationElement(
+            "span",
+            "● در حال مشاوره",
+            "busy"
+        );
+    }
+
+    return createConsultationElement(
+        "span",
+        "● آفلاین ـ امکان رزرو",
+        "offline"
+    );
+}
+
+
+/* نمایش نام و نشان آزمایشی */
+
+function createConsultationLawyerHeading(lawyer) {
+
+    const heading = createConsultationElement(
+        "h3",
+        lawyer.name
+    );
+
+    if (isDemoExcellentLawyer(lawyer)) {
+
+        heading.appendChild(
+            document.createTextNode(" ")
+        );
+
+        const badge = createConsultationElement(
+            "span",
+            "ممتاز آزمایشی",
+            "notice"
+        );
+
+        badge.title =
+            "صرفاً احراز معیارهای اولیه آزمایشی؛ " +
+            "فاقد تأیید رسمی و تیک آبی معتبر";
+
+        heading.appendChild(badge);
+    }
+
+    return heading;
+}
+
+
+/* ایجاد کارت پایه وکیل */
+
+function createConsultationLawyerCard(lawyer) {
+
+    const card = createConsultationElement(
+        "div",
+        "",
+        "card"
+    );
+
+    const avatar = createConsultationElement(
+        "div",
+        "⚖",
+        "avatar"
+    );
+
+    card.appendChild(avatar);
+
+    card.appendChild(
+        createConsultationLawyerHeading(lawyer)
+    );
+
+    return card;
+}
+
+
+/* ایجاد فهرست موضوعات */
 
 function initializeTopics() {
 
-    const container = document.getElementById("topicList");
+    const container =
+        document.getElementById("topicList");
+
+    if (
+        !container ||
+        typeof topics === "undefined" ||
+        !Array.isArray(topics)
+    ) {
+        return;
+    }
 
     container.textContent = "";
 
-    topics.forEach(t => {
+    topics.forEach(item => {
 
-        const button = document.createElement("button");
-
-        button.textContent = t;
-
-        button.onclick = () => selectTopic(t);
+        const button = createConsultationButton(
+            item,
+            () => selectTopic(item)
+        );
 
         container.appendChild(button);
-
     });
-
 }
 
-function selectTopic(t) {
 
-    topic = t;
+/* انتخاب موضوع مشاوره */
 
-    document.getElementById("topicText").textContent =
+function selectTopic(value) {
+
+    if (
+        typeof topics === "undefined" ||
+        !Array.isArray(topics) ||
+        !topics.includes(value)
+    ) {
+        return false;
+    }
+
+    const target =
+        document.getElementById("topicText");
+
+    if (!target) {
+        return false;
+    }
+
+    topic = value;
+
+    target.textContent =
         "موضوع انتخاب‌شده: " + topic;
 
-    showPage("types");
-
+    return showPage("types");
 }
 
-function selectType(t) {
 
-    type = t;
+/* انتخاب نوع مشاوره */
 
-    document.getElementById("consultationSummary").textContent =
-        "موضوع: " + topic + " | نوع مشاوره: " + type;
+function selectType(value) {
+
+    const allowedTypes = [
+        "متنی",
+        "صوتی",
+        "تصویری"
+    ];
+
+    if (
+        !allowedTypes.includes(value) ||
+        !topic
+    ) {
+        return false;
+    }
+
+    const summary = document.getElementById(
+        "consultationSummary"
+    );
+
+    if (!summary) {
+        return false;
+    }
+
+    type = value;
+
+    summary.textContent =
+        "موضوع: " + topic +
+        " | نوع مشاوره: " + type;
 
     renderLawyers();
 
-    showPage("lawyers");
-
+    return showPage("lawyers");
 }
+
+
+/* نمایش فهرست وکلا */
 
 function renderLawyers() {
 
-    let list = lawyers.filter(l =>
-        l.specialties.includes(topic)
+    const container =
+        document.getElementById("lawyerList");
+
+    const statusField =
+        document.getElementById("status");
+
+    const verifiedField =
+        document.getElementById("verified");
+
+    const cityField =
+        document.getElementById("city");
+
+    const sortField =
+        document.getElementById("sort");
+
+    if (
+        !container ||
+        !statusField ||
+        !verifiedField ||
+        !cityField ||
+        !sortField ||
+        typeof lawyers === "undefined" ||
+        !Array.isArray(lawyers)
+    ) {
+        return false;
+    }
+
+    container.textContent = "";
+
+    let list = lawyers.filter(lawyer =>
+
+        lawyer &&
+
+        Array.isArray(lawyer.specialties) &&
+
+        lawyer.specialties.includes(topic) &&
+
+        Number.isSafeInteger(lawyer.id) &&
+
+        Number.isFinite(getPrice(lawyer))
     );
 
-    const status = document.getElementById("status").value;
-    const verified = document.getElementById("verified").value;
-    const city = document.getElementById("city").value;
-    const sort = document.getElementById("sort").value;
+    const status = statusField.value;
+    const verified = verifiedField.value;
+    const city = cityField.value;
+    const sort = sortField.value;
+
+
+    /* فیلتر وضعیت فعالیت */
 
     if (status !== "all") {
-        list = list.filter(l => l.status === status);
+
+        list = list.filter(
+            lawyer => lawyer.status === status
+        );
     }
+
+
+    /* فیلتر وکلای ممتاز آزمایشی */
 
     if (verified === "yes") {
-        list = list.filter(isVerified);
+
+        list = list.filter(
+            isDemoExcellentLawyer
+        );
     }
+
+
+    /* فیلتر شهر */
 
     if (city !== "all") {
-        list = list.filter(l => l.city === city);
+
+        list = list.filter(
+            lawyer => lawyer.city === city
+        );
     }
 
+
+    /* مرتب‌سازی */
+
     if (sort === "cheap") {
-        list.sort((a, b) => getPrice(a) - getPrice(b));
+
+        list.sort(
+            (a, b) => getPrice(a) - getPrice(b)
+        );
     }
 
     if (sort === "expensive") {
-        list.sort((a, b) => getPrice(b) - getPrice(a));
+
+        list.sort(
+            (a, b) => getPrice(b) - getPrice(a)
+        );
     }
 
     if (sort === "experience") {
-        list.sort((a, b) => b.experience - a.experience);
+
+        list.sort(
+            (a, b) => b.experience - a.experience
+        );
     }
 
     if (sort === "rating") {
-        list.sort((a, b) => b.rating - a.rating);
+
+        list.sort(
+            (a, b) => b.rating - a.rating
+        );
     }
 
-    document.getElementById("lawyerList").innerHTML =
-        list.map(l => `
 
-        <div class="card">
+    /* نتیجه خالی */
 
-            <div class="avatar">⚖</div>
+    if (list.length === 0) {
 
-            <h3>
-                ${l.name}
-                ${isVerified(l)
-                    ? '<span class="blue">✔ ممتاز</span>'
-                    : ""}
-            </h3>
+        container.appendChild(
+            createConsultationElement(
+                "p",
+                "وکیلی مطابق فیلترها یافت نشد.",
+                "description"
+            )
+        );
 
-            ${statusText(l)}
+        return true;
+    }
 
-            <br>
 
-            📍 ${l.city}
+    /* ساخت امن کارت‌های وکلا */
 
-            <br>
+    list.forEach(lawyer => {
 
-            سابقه: ${l.experience} سال
+        const card =
+            createConsultationLawyerCard(lawyer);
 
-            <br>
+        card.appendChild(
+            createConsultationStatus(lawyer)
+        );
 
-            مدرک: ${l.degree}
+        appendConsultationDetail(
+            card,
+            "📍 شهر",
+            lawyer.city
+        );
 
-            <br>
+        appendConsultationDetail(
+            card,
+            "سابقه",
+            lawyer.experience + " سال"
+        );
 
-            تخصص: ${l.specialties.join("، ")}
+        appendConsultationDetail(
+            card,
+            "مدرک",
+            lawyer.degree
+        );
 
-            <br>
+        appendConsultationDetail(
+            card,
+            "تخصص",
+            lawyer.specialties.join("، ")
+        );
 
-            <span class="rating">
-                ⭐ ${l.rating} از ۵
-            </span>
+        card.appendChild(
+            createConsultationElement(
+                "div",
+                "⭐ " + lawyer.rating + " از ۵",
+                "rating"
+            )
+        );
 
-            <br>
+        appendConsultationDetail(
+            card,
+            "تعداد مشاوره",
+            lawyer.consultations
+        );
 
-            تعداد مشاوره: ${l.consultations}
+        appendConsultationDetail(
+            card,
+            "مدت مشاوره",
+            "۳۰ دقیقه"
+        );
 
-            <br>
+        card.appendChild(
+            createConsultationElement(
+                "strong",
+                "تعرفه: " +
+                money(getPrice(lawyer))
+            )
+        );
 
-            مدت مشاوره: ۳۰ دقیقه
+        card.appendChild(
+            createConsultationButton(
+                "مشاهده رزومه کامل",
+                () => showProfile(lawyer.id)
+            )
+        );
 
-            <br>
+        card.appendChild(
+            createConsultationButton(
+                "انتخاب وکیل",
+                () => chooseLawyer(lawyer.id),
+                "primary"
+            )
+        );
 
-            <strong>
-                تعرفه: ${money(getPrice(l))}
-            </strong>
+        container.appendChild(card);
+    });
 
-            <button onclick="showProfile(${l.id})">
-                مشاهده رزومه کامل
-            </button>
-
-            <button class="primary"
-                onclick="chooseLawyer(${l.id})">
-                انتخاب وکیل
-            </button>
-
-        </div>
-
-        `).join("") ||
-
-        '<p class="description">وکیلی مطابق فیلترها یافت نشد.</p>';
-
+    return true;
 }
+
+
+/* نمایش رزومه کامل وکیل */
 
 function showProfile(id) {
 
-    const l = lawyers.find(x => x.id === id);
+    if (
+        !Number.isSafeInteger(id) ||
+        typeof lawyers === "undefined" ||
+        !Array.isArray(lawyers)
+    ) {
+        return false;
+    }
 
-    if (!l) return;
+    const lawyer = lawyers.find(
+        item => item && item.id === id
+    );
 
-    document.getElementById("profileContent").innerHTML = `
+    const container = document.getElementById(
+        "profileContent"
+    );
 
-        <div class="card">
+    if (!lawyer || !container) {
+        return false;
+    }
 
-            <div class="avatar">⚖</div>
+    container.textContent = "";
 
-            <h3>
-                ${l.name}
-                ${isVerified(l)
-                    ? '<span class="blue">✔ ممتاز</span>'
-                    : ""}
-            </h3>
+    const card =
+        createConsultationLawyerCard(lawyer);
 
-            <div class="notice">
-                اطلاعات آزمایشی و فرضی
-            </div>
+    card.appendChild(
+        createConsultationElement(
+            "div",
+            "تمام اطلاعات این پروفایل فرضی و آزمایشی است.",
+            "notice"
+        )
+    );
 
-            ${statusText(l)}
+    card.appendChild(
+        createConsultationStatus(lawyer)
+    );
 
-            <br>
+    appendConsultationDetail(
+        card,
+        "شماره پروانه",
+        "آزمایشی-" + lawyer.id
+    );
 
-            شماره پروانه: آزمایشی-${l.id}
+    appendConsultationDetail(
+        card,
+        "محل فعالیت",
+        lawyer.city
+    );
 
-            <br>
+    appendConsultationDetail(
+        card,
+        "مدرک تحصیلی",
+        lawyer.degree
+    );
 
-            محل فعالیت: ${l.city}
+    appendConsultationDetail(
+        card,
+        "سابقه وکالت",
+        lawyer.experience + " سال"
+    );
 
-            <br>
+    appendConsultationDetail(
+        card,
+        "تعداد پرونده‌ها",
+        lawyer.cases
+    );
 
-            مدرک تحصیلی: ${l.degree}
+    appendConsultationDetail(
+        card,
+        "تعداد مشاوره‌ها",
+        lawyer.consultations
+    );
 
-            <br>
+    const disciplinaryText =
+        lawyer.disciplinary === true
+            ? "دارد"
+            : lawyer.disciplinary === false
+                ? "ندارد"
+                : "نامشخص";
 
-            سابقه وکالت: ${l.experience} سال
+    appendConsultationDetail(
+        card,
+        "محکومیت انتظامی فرضی",
+        disciplinaryText
+    );
 
-            <br>
+    appendConsultationDetail(
+        card,
+        "حوزه تخصص",
+        Array.isArray(lawyer.specialties)
+            ? lawyer.specialties.join("، ")
+            : "نامشخص"
+    );
 
-            تعداد پرونده‌ها: ${l.cases}
+    appendConsultationDetail(
+        card,
+        "امتیاز",
+        lawyer.rating + " از ۵"
+    );
 
-            <br>
+    appendConsultationDetail(
+        card,
+        "احراز معیارهای اولیه ممتاز",
+        isDemoExcellentLawyer(lawyer)
+            ? "بله ـ آزمایشی"
+            : "خیر"
+    );
 
-            تعداد مشاوره‌ها: ${l.consultations}
+    appendConsultationDetail(
+        card,
+        "تیک آبی معتبر",
+        "اعطا نشده است"
+    );
 
-            <br>
+    appendConsultationDetail(
+        card,
+        "تعرفه",
+        money(getPrice(lawyer))
+    );
 
-            محکومیت انتظامی:
-            ${l.disciplinary ? "دارد" : "ندارد"} (فرضی)
+    card.appendChild(
+        createConsultationButton(
+            "انتخاب این وکیل",
+            () => chooseLawyer(lawyer.id),
+            "primary"
+        )
+    );
 
-            <br>
+    container.appendChild(card);
 
-            حوزه تخصص:
-            ${l.specialties.join("، ")}
-
-            <br>
-
-            امتیاز: ${l.rating} از ۵
-
-            <br>
-
-            وکیل ممتاز:
-            ${isVerified(l) ? "بله" : "خیر"}
-
-            <br>
-
-            تعرفه: ${money(getPrice(l))}
-
-            <button class="primary"
-                onclick="chooseLawyer(${l.id})">
-                انتخاب این وکیل
-            </button>
-
-        </div>
-
-    `;
-
-    showPage("profile");
-
+    return showPage("profile");
 }
 
-document.addEventListener(
-    "DOMContentLoaded",
-    initializeTopics
-);
+
+/* راه‌اندازی ماژول */
+
+if (document.readyState === "loading") {
+
+    document.addEventListener(
+        "DOMContentLoaded",
+        initializeTopics
+    );
+
+} else {
+
+    initializeTopics();
+}
+
+
+// END consultation.js V9.0.2
