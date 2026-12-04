@@ -1,7 +1,7 @@
 "use strict";
 
 // Consultation Quality Check
-// Version 4.6
+// Version 4.7
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -52,16 +52,23 @@ function test(title, callback) {
 
 function extractModuleVersion(source) {
 
-    const match = source.match(
-        /^\/\/ Version (\d+(?:\.\d+)+)\s*$/m
+    const matches = Array.from(
+
+        source.matchAll(
+            /^\/\/ Version (\d+(?:\.\d+)+)\s*$/gm
+        )
     );
 
-    assert.ok(
-        match,
-        "Module version declaration is missing"
+    assert.equal(
+
+        matches.length,
+
+        1,
+
+        "Missing or duplicate module version"
     );
 
-    return match[1];
+    return matches[0][1];
 }
 
 
@@ -72,8 +79,11 @@ function extractHtmlReferenceVersion(
     moduleName
 ) {
 
+    const modulePath =
+        "js/" + moduleName;
+
     const prefix =
-        "js/" + moduleName + "?v=";
+        modulePath + "?v=";
 
     const references = Array.from(
 
@@ -84,13 +94,25 @@ function extractHtmlReferenceVersion(
     ).map(match => match[1]);
 
     const matches = references.filter(
-        reference => reference.startsWith(prefix)
+        reference =>
+            reference.split(/[?#]/)[0] === modulePath
     );
 
     assert.equal(
+
         matches.length,
+
         1,
+
         "Missing or duplicate reference: " +
+            moduleName
+    );
+
+    assert.ok(
+
+        matches[0].startsWith(prefix),
+
+        "Missing version parameter: " +
             moduleName
     );
 
@@ -98,8 +120,13 @@ function extractHtmlReferenceVersion(
         matches[0].slice(prefix.length);
 
     assert.match(
+
         version,
-        /^\d+(?:\.\d+)+$/
+
+        /^\d+(?:\.\d+)+$/,
+
+        "Invalid reference version: " +
+            moduleName
     );
 
     return version;
@@ -562,7 +589,7 @@ test(
 /* آزمون شماره ۱۴ */
 
 test(
-    "HTML references match module versions",
+    "HTML references strictly match module versions",
     () => {
 
         const commonVersion =
@@ -589,37 +616,26 @@ test(
 
 
         /*
-            استثنای موقت دوره انتقال
+            کنترل سخت‌گیرانه نسخه‌ها
 
-            پس از هماهنگ‌سازی HTML
-            این استثنا باید حذف شود.
+            هیچ استثنای موقتی پذیرفته نمی‌شود.
         */
 
-        const temporaryMigration =
+        assert.equal(
 
-            commonVersion === "9.0.3" &&
+            commonReference,
 
-            commonReference === "9.0.2";
+            commonVersion,
 
-
-        if (temporaryMigration) {
-
-            console.warn(
-                "WARNING: Temporary common.js version mismatch"
-            );
-
-        } else {
-
-            assert.equal(
-                commonReference,
-                commonVersion,
-                "common.js version mismatch"
-            );
-        }
+            "common.js version mismatch"
+        );
 
         assert.equal(
+
             consultationReference,
+
             consultationVersion,
+
             "consultation.js version mismatch"
         );
 
@@ -631,6 +647,10 @@ test(
         console.log(
             "Consultation module version: " +
             consultationVersion
+        );
+
+        console.log(
+            "Strict version validation passed"
         );
     }
 );
@@ -703,27 +723,39 @@ test(
             consultationVersion
         );
 
-        const htmlMarker =
-            htmlSource.trimEnd().match(
-                /<!-- END consultation\.html V(\d+(?:\.\d+)+) -->$/
-            );
+        const htmlMarkers = Array.from(
 
-        assert.ok(
-            htmlMarker,
-            "Invalid HTML completion marker"
+            htmlSource.matchAll(
+                /<!-- END consultation\.html V(\d+(?:\.\d+)+) -->/g
+            )
         );
 
+        assert.equal(
+
+            htmlMarkers.length,
+
+            1,
+
+            "Missing or duplicate HTML completion marker"
+        );
+
+        const htmlVersion =
+            htmlMarkers[0][1];
+
         assert.ok(
 
-            ["9.0.2", "9.0.3"]
-                .includes(htmlMarker[1]),
+            htmlSource.trimEnd().endsWith(
+                "<!-- END consultation.html V" +
+                htmlVersion +
+                " -->"
+            ),
 
-            "Unexpected consultation HTML version"
+            "HTML completion marker is not at the end"
         );
 
         console.log(
             "Consultation HTML version: " +
-            htmlMarker[1]
+            htmlVersion
         );
     }
 );
@@ -738,7 +770,7 @@ console.log(
 );
 
 console.log(
-    "Consultation Quality Check V4.6"
+    "Consultation Quality Check V4.7"
 );
 
 console.log("Passed: " + passed);
@@ -769,4 +801,4 @@ if (failed > 0) {
 }
 
 
-// END consultation-quality-check.js V4.6
+// END consultation-quality-check.js V4.7
