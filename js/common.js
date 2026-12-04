@@ -1,46 +1,124 @@
 "use strict";
 
 // Platform Common Module
-// Version 9.0.2
+// Version 9.0.3
 
 const platformPageHistory = [];
 
+const PLATFORM_HISTORY_LIMIT = 100;
 
-/* مدیریت صفحات داخلی */
+const platformBackGuards = new Map();
 
-function showPage(id) {
 
-    if (typeof id !== "string" || !id.trim()) {
+/* دریافت صفحه فعال */
+
+function getActivePlatformPage() {
+
+    return document.querySelector(".page.active");
+}
+
+
+/* اعتبارسنجی صفحه داخلی */
+
+function getValidPlatformPage(id) {
+
+    if (
+        typeof id !== "string" ||
+        !id.trim()
+    ) {
+
+        return null;
+    }
+
+    const page = document.getElementById(id);
+
+    if (
+        !page ||
+        !page.classList.contains("page")
+    ) {
+
+        return null;
+    }
+
+    return page;
+}
+
+
+/* دریافت شناسه صفحه فعال */
+
+function getActivePlatformPageId() {
+
+    const page = getActivePlatformPage();
+
+    return page ? page.id : null;
+}
+
+
+/* ثبت تاریخچه صفحات */
+
+function rememberPlatformPage(id) {
+
+    if (!getValidPlatformPage(id)) {
+
         return false;
     }
 
-    const target = document.getElementById(id);
+    const last =
+        platformPageHistory[
+            platformPageHistory.length - 1
+        ];
 
-    if (!target || !target.classList.contains("page")) {
+    if (last === id) {
 
-        console.warn("Invalid platform page:", id);
-
-        return false;
-    }
-
-    const current = document.querySelector(".page.active");
-
-    if (current === target) {
         return true;
     }
 
-    if (current && current.id) {
+    platformPageHistory.push(id);
 
-        platformPageHistory.push(current.id);
+    while (
+        platformPageHistory.length >
+        PLATFORM_HISTORY_LIMIT
+    ) {
 
-        if (platformPageHistory.length > 100) {
-            platformPageHistory.shift();
-        }
+        platformPageHistory.shift();
     }
 
-    document.querySelectorAll(".page").forEach(page => {
-        page.classList.remove("active");
-    });
+    return true;
+}
+
+
+/* پاکسازی تاریخچه */
+
+function clearPlatformPageHistory() {
+
+    platformPageHistory.length = 0;
+}
+
+
+/* دریافت نسخه مستقل تاریخچه */
+
+function getPlatformPageHistory() {
+
+    return platformPageHistory.slice();
+}
+
+
+/* نمایش صفحه بدون ثبت تاریخچه */
+
+function activatePlatformPage(id) {
+
+    const target = getValidPlatformPage(id);
+
+    if (!target) {
+
+        return false;
+    }
+
+    document.querySelectorAll(".page")
+        .forEach(page => {
+
+            page.classList.remove("active");
+        });
 
     target.classList.add("active");
 
@@ -50,11 +128,181 @@ function showPage(id) {
 }
 
 
+/* مدیریت صفحات داخلی */
+
+function showPage(id) {
+
+    const target = getValidPlatformPage(id);
+
+    if (!target) {
+
+        console.warn(
+            "Invalid platform page:",
+            id
+        );
+
+        return false;
+    }
+
+    const current = getActivePlatformPage();
+
+    if (current === target) {
+
+        return true;
+    }
+
+    if (current && current.id) {
+
+        const previousIndex =
+            platformPageHistory.lastIndexOf(id);
+
+        if (previousIndex !== -1) {
+
+            platformPageHistory.splice(
+                previousIndex
+            );
+
+        } else {
+
+            rememberPlatformPage(
+                current.id
+            );
+        }
+    }
+
+    return activatePlatformPage(id);
+}
+
+
+/* ثبت محافظ بازگشت */
+
+function registerPlatformBackGuard(
+    pageId,
+    handler
+) {
+
+    if (
+        !getValidPlatformPage(pageId) ||
+        typeof handler !== "function"
+    ) {
+
+        return false;
+    }
+
+    platformBackGuards.set(
+        pageId,
+        handler
+    );
+
+    return true;
+}
+
+
+/* حذف محافظ بازگشت */
+
+function removePlatformBackGuard(pageId) {
+
+    return platformBackGuards.delete(
+        pageId
+    );
+}
+
+
+/* بررسی مجاز بودن بازگشت */
+
+function canPlatformGoBack() {
+
+    const current =
+        getActivePlatformPageId();
+
+    return platformPageHistory.some(id =>
+
+        id !== current &&
+        getValidPlatformPage(id) !== null
+    );
+}
+
+
+/* اجرای محافظ صفحه */
+
+function checkPlatformBackGuard() {
+
+    const current =
+        getActivePlatformPageId();
+
+    if (!current) {
+
+        return true;
+    }
+
+    const guard =
+        platformBackGuards.get(current);
+
+    if (!guard) {
+
+        return true;
+    }
+
+    try {
+
+        return guard() === true;
+
+    } catch (error) {
+
+        console.error(
+            "Platform back guard failed:",
+            error
+        );
+
+        return false;
+    }
+}
+
+
+/* بازگشت به صفحه قبلی */
+
+function goPlatformBack() {
+
+    if (!canPlatformGoBack()) {
+
+        return false;
+    }
+
+    if (!checkPlatformBackGuard()) {
+
+        return false;
+    }
+
+    const current =
+        getActivePlatformPageId();
+
+    while (platformPageHistory.length) {
+
+        const previous =
+            platformPageHistory.pop();
+
+        if (
+            previous !== current &&
+            getValidPlatformPage(previous)
+        ) {
+
+            return activatePlatformPage(
+                previous
+            );
+        }
+    }
+
+    return false;
+}
+
+
 /* دریافت نسخه مرکزی پلتفرم */
 
 function getNavigationVersion() {
 
-    if (typeof getPlatformVersion === "function") {
+    if (
+        typeof getPlatformVersion === "function"
+    ) {
 
         return String(getPlatformVersion())
             .replace(/^V/i, "");
@@ -69,22 +317,31 @@ function getNavigationVersion() {
 function navigatePlatform(page) {
 
     const allowedPages = [
+
         "index.html",
+
         "customer.html",
+
         "lawyer.html"
     ];
 
     if (!allowedPages.includes(page)) {
 
-        console.warn("Invalid navigation destination");
+        console.warn(
+            "Invalid navigation destination"
+        );
 
         return false;
     }
 
-    const version = getNavigationVersion();
+    const version =
+        getNavigationVersion();
 
     const destination = version
-        ? page + "?v=" + encodeURIComponent(version)
+
+        ? page + "?v=" +
+            encodeURIComponent(version)
+
         : page;
 
     window.location.href = destination;
@@ -95,19 +352,25 @@ function navigatePlatform(page) {
 
 function goCustomer() {
 
-    return navigatePlatform("customer.html");
+    return navigatePlatform(
+        "customer.html"
+    );
 }
 
 
 function goLawyer() {
 
-    return navigatePlatform("lawyer.html");
+    return navigatePlatform(
+        "lawyer.html"
+    );
 }
 
 
 function goHome() {
 
-    return navigatePlatform("index.html");
+    return navigatePlatform(
+        "index.html"
+    );
 }
 
 
@@ -124,7 +387,8 @@ function money(amount) {
         return "مبلغ نامعتبر";
     }
 
-    return amount.toLocaleString("fa-IR") + " تومان";
+    return amount.toLocaleString("fa-IR") +
+        " تومان";
 }
 
 
@@ -240,12 +504,18 @@ function isVerified(lawyer) {
 
 function statusText(lawyer) {
 
-    if (lawyer && lawyer.status === "online") {
+    if (
+        lawyer &&
+        lawyer.status === "online"
+    ) {
 
         return '<span class="online">● آماده مشاوره</span>';
     }
 
-    if (lawyer && lawyer.status === "busy") {
+    if (
+        lawyer &&
+        lawyer.status === "busy"
+    ) {
 
         return '<span class="busy">● در حال مشاوره</span>';
     }
@@ -264,4 +534,4 @@ function comingSoon() {
 }
 
 
-// END common.js V9.0.2
+// END common.js V9.0.3
