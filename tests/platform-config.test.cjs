@@ -237,7 +237,7 @@ const validValue = {
         value.every(item => ["bachelor", "master", "doctorate"].includes(item))
 };
 
-function validate(config, schema = contract, prefix = "") {
+function validateStructure(config, schema = contract, prefix = "") {
     if (!config || typeof config !== "object" || Array.isArray(config)) {
         return [prefix || "PLATFORM_CONFIG"];
     }
@@ -248,9 +248,89 @@ function validate(config, schema = contract, prefix = "") {
                 !Object.hasOwn(config, field) || !validValue[key](config[field])
             ).map(field => prefix + field);
         }
-        return validate(Object.hasOwn(config, key) ? config[key] : undefined,
+        return validateStructure(Object.hasOwn(config, key) ? config[key] : undefined,
             fields, prefix + key + ".");
     }).map(field => field.replace(/\.$/, ""));
+}
+
+const checkBlueTick = vm.runInNewContext(configSource + "\ngetInvalidBlueTickSettings");
+
+function validate(config) {
+    const issues = validateStructure(config);
+    if (issues.length) return issues;
+
+    issues.push(...checkBlueTick(config.blueTick));
+    const { consultation, licenseInquiry, experience, branding, features } = config;
+    const { extension } = consultation;
+    const supported = [
+        ["mode", config.mode, "demo"],
+        ["locale", config.locale, "fa-IR"],
+        ["calendar", config.calendar, "persian"],
+        ["consultation.extension.windowStartsFrom", extension.windowStartsFrom, "latestSessionEnd"],
+        ["consultation.extension.responseTimerStartsFrom", extension.responseTimerStartsFrom, "lawyerAvailable"],
+        ["consultation.extension.availabilityDeadline", extension.availabilityDeadline, "postSessionWindowEnd"],
+        ["consultation.extension.paymentTimerStartsFrom", extension.paymentTimerStartsFrom, "lawyerApproval"],
+        ["licenseInquiry.method", licenseInquiry.method, "semi-automatic"],
+        ["licenseInquiry.inquiryOnStatusChange", licenseInquiry.inquiryOnStatusChange, "when-required"],
+        ["licenseInquiry.inquiryOnComplaint", licenseInquiry.inquiryOnComplaint, "when-required"],
+        ["experience.calculateFrom", experience.calculateFrom, "earliestVerifiedLicenseDate"],
+        ["experience.internshipStartField", experience.internshipStartField, "internshipLicenseIssueDate"],
+        ["experience.internshipEndField", experience.internshipEndField, "internshipEndDate"],
+        ["experience.fullLawyerStartField", experience.fullLawyerStartField, "firstIssueDate"],
+        ["branding.iconMode", branding.iconMode, "temporary"]
+    ];
+    for (const [field, value, expected] of supported) {
+        if (value !== expected) issues.push(field);
+    }
+
+    if (!/^\d+\.\d+\.\d+$/.test(config.version)) issues.push("version");
+    try {
+        new Intl.DateTimeFormat(config.locale, { timeZone: config.timeZone });
+    } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        issues.push("timeZone");
+    }
+
+    for (const key of ["primaryColor", "secondaryColor", "backgroundColor"]) {
+        if (!/^#[0-9a-f]{6}$/i.test(branding[key])) issues.push("branding." + key);
+    }
+
+    const positiveDurations = [
+        ["sessionDurationMinutes", config.sessionDurationMinutes, 60000],
+        ["consultation.initialDurationMinutes", consultation.initialDurationMinutes, 60000],
+        ["consultation.extension.postSessionWindowMinutes", extension.postSessionWindowMinutes, 60000],
+        ["consultation.extension.lawyerResponseTimeoutSeconds", extension.lawyerResponseTimeoutSeconds, 1000],
+        ["consultation.extension.paymentTimeoutSeconds", extension.paymentTimeoutSeconds, 1000],
+        ["licenseInquiry.periodicIntervalMonths", licenseInquiry.periodicIntervalMonths, 1]
+    ];
+    for (const [field, value, scale] of positiveDurations) {
+        if (value < 1 || !Number.isSafeInteger(value * scale)) issues.push(field);
+    }
+
+    if (consultation.initialDurationMinutes > 0 &&
+        consultation.warningBeforeEndMinutes >= consultation.initialDurationMinutes) {
+        issues.push("consultation.warningBeforeEndMinutes");
+    }
+    if (config.sessionDurationMinutes > 0 && consultation.initialDurationMinutes > 0 &&
+        config.sessionDurationMinutes !== consultation.initialDurationMinutes) {
+        issues.push("sessionDurationMinutes");
+    }
+
+    if (new Set(extension.allowedDurationsMinutes).size !== extension.allowedDurationsMinutes.length ||
+        extension.allowedDurationsMinutes.some(minutes => ![15, 30].includes(minutes))) {
+        issues.push("consultation.extension.allowedDurationsMinutes");
+    }
+    if (new Set(config.licenseExpiryWarningDays).size !== config.licenseExpiryWarningDays.length) {
+        issues.push("licenseExpiryWarningDays");
+    }
+    if (extension.enabled && !extension.allowDuringActiveSession && !extension.allowAfterSessionEnd) {
+        issues.push("consultation.extension.enabled");
+    }
+    for (const key of ["realPayments", "realLegalServices", "realDocumentUpload", "automaticBlueTickAward"]) {
+        if (features[key]) issues.push("features." + key);
+    }
+
+    return issues;
 }
 
 function loadConfig(source = configSource) {
@@ -378,4 +458,51 @@ test("disabled blue tick is a valid configuration that cannot award a badge", ()
     const run = loadBlueTick(replaceBlueTick(configSource, "enabled: true", "enabled: false"));
     assert.equal(run("getBlueTickRequirements().configurationValid"), true);
     assert.equal(run("evaluateBlueTick({ ...application, caseCount: 200 }).awarded"), false);
+});
+
+test("every central blue tick policy is required by the award decision", () => {
+    for (const [key, value] of Object.entries(loadConfig().blueTick)) {
+        const missing = { ...loadConfig().blueTick };
+        delete missing[key];
+        assert.deepEqual(Array.from(checkBlueTick(missing)), ["blueTick." + key]);
+
+        const pattern = new RegExp(`^([ \\t]*)${key}:`, "m");
+        const invalid = typeof value === "boolean" ? '"invalid"' :
+            typeof value === "number" ? "-1" : "null";
+        const start = configSource.indexOf("blueTick: Object.freeze({");
+        const end = configSource.indexOf("    }),", start);
+        const section = configSource.slice(start, end);
+        const malformed = key === "acceptedDegrees"
+            ? section.replace('"master"', '"invalid"')
+            : section.replace(new RegExp(`(^[ \\t]*${key}:)[^,\\n]*(?=,|\\n)`, "m"), `$1 ${invalid}`);
+        for (const changed of [section.replace(pattern, `$1${key}Renamed:`), malformed]) {
+            assert.notEqual(changed, section, key);
+            const run = loadBlueTick(configSource.slice(0, start) + changed + configSource.slice(end));
+            assert.equal(run("getBlueTickRequirements().configurationValid"), false, key);
+            assert.equal(run("evaluateBlueTick({...application, caseCount:200}).awarded"), false, key);
+        }
+    }
+});
+
+test("valid experience can be evaluated without the verification module", () => {
+    const context = vm.createContext({});
+    vm.runInContext(configSource, context);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/lawyer-experience.js"), "utf8"), context);
+    assert.equal(vm.runInContext(
+        "meetsBlueTickExperience({valid:true, verified:true, totalMonths:60})", context), true);
+});
+
+test("central contract rejects unsupported values and inconsistent timing", () => {
+    const config = structuredClone(loadConfig());
+    config.mode = "typo";
+    config.consultation.initialDurationMinutes = 0;
+    config.consultation.extension.paymentTimeoutSeconds = 0;
+    config.branding.primaryColor = "not-a-color";
+    assert.deepEqual(validate(config).sort(), [
+        "branding.primaryColor", "consultation.extension.paymentTimeoutSeconds",
+        "consultation.initialDurationMinutes", "mode"
+    ]);
+    const timing = structuredClone(loadConfig());
+    timing.consultation.warningBeforeEndMinutes = timing.consultation.initialDurationMinutes;
+    assert.deepEqual(validate(timing), ["consultation.warningBeforeEndMinutes"]);
 });

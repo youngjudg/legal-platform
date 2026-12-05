@@ -30,6 +30,7 @@ function load(file){
 
 // Load verification module
 
+load("js/config.js");
 load("js/lawyer-verification.js");
 
 // Create isolated test environment
@@ -40,6 +41,7 @@ var testConfig;
 
 function resetSettings(){
     testConfig = {
+        ...PLATFORM_CONFIG.blueTick,
         enabled: true,
         requireVerifiedExperience: true,
         minimumExperienceYears: 5,

@@ -459,6 +459,37 @@ function getBlueTickConfig() {
 }
 
 
+// Shared by the browser evaluators and the configuration contract test.
+function getInvalidBlueTickSettings(config) {
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+        return ["blueTick"];
+    }
+
+    const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0;
+    const required = {
+        enabled: value => typeof value === "boolean",
+        minimumExperienceYears: value =>
+            nonNegativeInteger(value) && Number.isSafeInteger(value * 12),
+        experienceBasis: value => value === "totalProfessionalExperience",
+        includeInternshipExperience: value => value === true,
+        requireVerifiedExperience: value => value === true,
+        minimumCaseCount: nonNegativeInteger,
+        acceptedDegrees: value => Array.isArray(value) && value.length > 0 &&
+            new Set(value).size === value.length &&
+            value.every(degree => ["bachelor", "master", "doctorate"].includes(degree)),
+        requireCleanDisciplinaryRecord: value => value === true,
+        requireValidLicense: value => value === true,
+        dynamicEligibilityEvaluation: value => value === true,
+        requireAdminApproval: value => value === true,
+        automaticAward: value => value === false
+    };
+
+    return Object.entries(required)
+        .filter(([key, check]) => !Object.hasOwn(config, key) || !check(config[key]))
+        .map(([key]) => "blueTick." + key);
+}
+
+
 function getBrandingConfig() {
 
     return PLATFORM_CONFIG.branding;

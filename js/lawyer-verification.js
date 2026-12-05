@@ -27,86 +27,28 @@ const BLUE_TICK_STATUSES = {
 
 // اعتبارسنجی مقادیر عددی تنظیمات
 
-function isValidBlueTickNumber(value){
-    return typeof value==="number" &&
-        Number.isSafeInteger(value) &&
-        value>=0;
-}
-
-// دریافت و اعتبارسنجی تنظیمات مرکزی
-
-function getBlueTickRequirements(){
-
-    const config=
-        typeof getBlueTickConfig==="function"
-        ? getBlueTickConfig()
-        : null;
-
-    const validConfig=
-        !!config &&
-        typeof config==="object" &&
-        !Array.isArray(config);
-
-    const safeConfig=validConfig?config:{};
-
-    const minimumExperience=safeConfig.minimumExperienceYears;
-    const minimumCases=safeConfig.minimumCaseCount;
-    const acceptedDegrees=safeConfig.acceptedDegrees;
-
-    const validExperience=
-        isValidBlueTickNumber(minimumExperience);
-
-    const validCases=
-        isValidBlueTickNumber(minimumCases);
-
-    const validDegrees=
-        Array.isArray(acceptedDegrees) &&
-        acceptedDegrees.length>0 &&
-        acceptedDegrees.every(degree=>
-            Object.prototype.hasOwnProperty.call(
-                LAWYER_DEGREE_TITLES,
-                degree
-            )
-        );
-
-    const validEnabled=
-        typeof safeConfig.enabled==="boolean";
-
-    const configurationValid=
-        validConfig &&
-        validExperience &&
-        validCases &&
-        validDegrees &&
-        validEnabled &&
-        typeof safeConfig.requireVerifiedExperience==="boolean";
+function getBlueTickRequirements() {
+    const config = typeof getBlueTickConfig === "function" ? getBlueTickConfig() : null;
+    const invalid = typeof getInvalidBlueTickSettings === "function"
+        ? getInvalidBlueTickSettings(config)
+        : ["blueTick"];
+    const configurationValid = invalid.length === 0;
+    const sectionValid = !invalid.includes("blueTick");
 
     return {
-        enabled:configurationValid &&
-            safeConfig.enabled===true,
-
+        enabled: configurationValid && config.enabled,
         configurationValid,
-        requireVerifiedExperience:safeConfig.requireVerifiedExperience===true,
-
-        minimumExperience:
-            validExperience
-            ? minimumExperience
-            : null,
-
-        minimumCases:
-            validCases
-            ? minimumCases
-            : null,
-
-        acceptedDegrees:
-            validDegrees
-            ? [...new Set(acceptedDegrees)]
-            : [],
-
-        disciplinaryHistory:"no"
+        requireVerifiedExperience: configurationValid && config.requireVerifiedExperience,
+        minimumExperience: sectionValid && !invalid.includes("blueTick.minimumExperienceYears")
+            ? config.minimumExperienceYears : null,
+        minimumCases: sectionValid && !invalid.includes("blueTick.minimumCaseCount")
+            ? config.minimumCaseCount : null,
+        acceptedDegrees: sectionValid && !invalid.includes("blueTick.acceptedDegrees")
+            ? [...config.acceptedDegrees] : [],
+        disciplinaryHistory: "no"
     };
 }
 
-// تولید عنوان پویای مدارک تحصیلی
 
 function getBlueTickDegreeTitle(degrees){
 
