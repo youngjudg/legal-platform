@@ -148,3 +148,44 @@ test("recovery expires old holds and rejects malformed or future records", () =>
         assert.equal(records.size, 0);
     `);
 });
+
+test("reserved session waits for its time and both parties; changing capacity blocks extension payment", () => {
+    load()(prepare + `
+        let now = 1000000;
+        let capacity = true;
+        const api = createConsultationControllerV11({now: () => now, checkSchedule: () => capacity});
+        book(api, now + 60000);
+        assert(api.confirmPayment("TEST-1", "TEST-PAY-1"));
+        assert(!api.startReservedSession(true, true));
+        now += 60000;
+        assert(!api.startReservedSession(true, false));
+        assert(!api.startReservedSession(false, true));
+        assert(api.startReservedSession(true, true));
+        const deadline = api.getSnapshot().sessionDeadline;
+        for (const action of ["cancelExtension", "rejectExtension"]) {
+            assert(api.requestExtension(15, true));
+            const id = api.getSnapshot().extensionRequest.id;
+            assert(api[action](id));
+            assert(!api.confirmExtensionPayment(id, "TEST-PAY-2"));
+            assert.equal(api.getSnapshot().sessionDeadline, deadline);
+        }
+        assert(api.requestExtension(15, true));
+        const id = api.getSnapshot().extensionRequest.id;
+        assert(api.approveExtension(id));
+        capacity = false;
+        assert(!api.confirmExtensionPayment(id, "TEST-PAY-2"));
+        assert.equal(api.getSnapshot().sessionDeadline, deadline);
+        assert.equal(api.getSnapshot().capacityReservation, null);
+        assert(api.endSession());
+        assert(api.submitReview(4, "آزمایشی"));
+        assert(!api.submitReview(5, "تکراری"));
+        capacity = true;
+        assert(api.requestExtension(15, true));
+        const resumed = api.getSnapshot().extensionRequest.id;
+        assert(api.approveExtension(resumed));
+        assert(api.confirmExtensionPayment(resumed, "TEST-PAY-3"));
+        assert(!api.confirmExtensionPayment(resumed, "TEST-PAY-3"));
+        assert(api.endSession());
+        assert(api.submitReview(5, "ویرایش آزمایشی"));
+    `);
+});

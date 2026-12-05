@@ -597,6 +597,12 @@ jobs:
       - name: Run consultation controller V1.0 tests
         run: node tests/consultation-controller.test.cjs
 
+      - name: Run consultation V4.3 integrated controller tests
+        run: node --test tests/consultation-v4.3.test.cjs
+
+      - name: Run consultation V4.3 browser journeys
+        run: node tests/consultation-v4.3-browser.cjs
+
       - name: Quality check completed
         run: echo "Platform Quality Check V4.11 completed successfully"
 
