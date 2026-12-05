@@ -40,6 +40,9 @@ jobs:
           echo "NODE_PATH=$tools_dir/node_modules" >> "$GITHUB_ENV"
           echo "$tools_dir/node_modules/.bin" >> "$GITHUB_PATH"
 
+      - name: Audit locked quality tools
+        run: npm audit --prefix "$QUALITY_TOOLS_DIR" --package-lock-only --audit-level moderate
+
       - name: Check HTML files
         run: htmlhint --rules "tag-pair=true,tagname-lowercase=true,attr-no-duplication=true,id-unique=true" "**/*.html"
 
@@ -563,6 +566,9 @@ jobs:
 
       - name: Validate the central configuration contract
         run: node --test tests/platform-config.test.cjs
+
+      - name: Run lawyer dashboard invalid configuration browser tests
+        run: node tests/lawyer-dashboard-config-browser.cjs
 
       - name: Run dedicated lawyer inquiry tests
         run: node tests/lawyer-inquiry.test.cjs
