@@ -41,6 +41,7 @@ var testConfig;
 function resetSettings(){
     testConfig = {
         enabled: true,
+        requireVerifiedExperience: true,
         minimumExperienceYears: 5,
         minimumCaseCount: 150,
         acceptedDegrees: [

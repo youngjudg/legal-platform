@@ -12,16 +12,6 @@ const LAWYER_VERIFICATION_STATUSES = {
     suspended:{title:"تعلیق حساب",icon:"⚫"}
 };
 
-const BLUE_TICK_REQUIREMENTS = Object.freeze({
-    minimumExperience:5,
-    acceptedDegrees:Object.freeze([
-        "master",
-        "doctorate"
-    ]),
-    minimumCases:150,
-    disciplinaryHistory:"no"
-});
-
 const LAWYER_DEGREE_TITLES = Object.freeze({
     bachelor:"کارشناسی",
     master:"کارشناسی ارشد",
@@ -59,22 +49,9 @@ function getBlueTickRequirements(){
 
     const safeConfig=validConfig?config:{};
 
-    const minimumExperience=
-        safeConfig.minimumExperienceYears!==undefined
-        ? safeConfig.minimumExperienceYears
-        : safeConfig.minimumExperience!==undefined
-        ? safeConfig.minimumExperience
-        : BLUE_TICK_REQUIREMENTS.minimumExperience;
-
-    const minimumCases=
-        safeConfig.minimumCaseCount!==undefined
-        ? safeConfig.minimumCaseCount
-        : BLUE_TICK_REQUIREMENTS.minimumCases;
-
-    const acceptedDegrees=
-        safeConfig.acceptedDegrees!==undefined
-        ? safeConfig.acceptedDegrees
-        : BLUE_TICK_REQUIREMENTS.acceptedDegrees;
+    const minimumExperience=safeConfig.minimumExperienceYears;
+    const minimumCases=safeConfig.minimumCaseCount;
+    const acceptedDegrees=safeConfig.acceptedDegrees;
 
     const validExperience=
         isValidBlueTickNumber(minimumExperience);
@@ -93,7 +70,6 @@ function getBlueTickRequirements(){
         );
 
     const validEnabled=
-        safeConfig.enabled===undefined ||
         typeof safeConfig.enabled==="boolean";
 
     const configurationValid=
@@ -101,13 +77,15 @@ function getBlueTickRequirements(){
         validExperience &&
         validCases &&
         validDegrees &&
-        validEnabled;
+        validEnabled &&
+        typeof safeConfig.requireVerifiedExperience==="boolean";
 
     return {
         enabled:configurationValid &&
-            safeConfig.enabled!==false,
+            safeConfig.enabled===true,
 
         configurationValid,
+        requireVerifiedExperience:safeConfig.requireVerifiedExperience===true,
 
         minimumExperience:
             validExperience

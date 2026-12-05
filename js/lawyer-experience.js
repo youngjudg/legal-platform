@@ -1021,23 +1021,18 @@ function meetsBlueTickExperience(result) {
 
     }
 
-    const config =
+    const requirements =
+        typeof getBlueTickRequirements === "function"
+            ? getBlueTickRequirements()
+            : null;
 
-        typeof getBlueTickConfig === "function"
-
-            ? getBlueTickConfig()
-
-            : {
-
-                minimumExperienceYears: 5,
-
-                requireVerifiedExperience: true
-
-            };
+    if (!requirements?.configurationValid || !requirements.enabled) {
+        return false;
+    }
 
     if (
 
-        config.requireVerifiedExperience &&
+        requirements.requireVerifiedExperience &&
 
         result.verified !== true
 
@@ -1049,7 +1044,7 @@ function meetsBlueTickExperience(result) {
 
     return result.totalMonths >=
 
-        config.minimumExperienceYears * 12;
+        requirements.minimumExperience * 12;
 
 }
 

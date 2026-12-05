@@ -587,20 +587,12 @@ function applyPlatformConfig() {
 }
 
 
-if (document.readyState === "loading") {
-
-    document.addEventListener(
-
-        "DOMContentLoaded",
-
-        applyPlatformConfig
-
-    );
-
-} else {
-
-    applyPlatformConfig();
-
+if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", applyPlatformConfig);
+    } else {
+        applyPlatformConfig();
+    }
 }
 
 // END config.js V9.0.2
