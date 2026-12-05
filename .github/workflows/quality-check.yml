@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
 
       - name: Check JavaScript syntax
-        run: find . -type f -name '*.js' -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
+        run: find . -type f \( -name '*.js' -o -name '*.cjs' \) -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
 
       - name: Check dashboard file endings
         run: |
@@ -579,10 +579,13 @@ jobs:
       - name: Run consultation state V2.1 tests
         run: node tests/consultation-state-v2.1.test.cjs
 
+      - name: Run consultation state V2.2 tests
+        run: node tests/consultation-state-v2.2.test.cjs
+
       - name: Run consultation controller V1.0 tests
         run: node tests/consultation-controller.test.cjs
 
       - name: Quality check completed
-        run: echo "Platform Quality Check V4.10 completed successfully"
+        run: echo "Platform Quality Check V4.11 completed successfully"
 
-# END Platform Quality Check V4.10
+# END Platform Quality Check V4.11
