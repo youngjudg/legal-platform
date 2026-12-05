@@ -217,7 +217,7 @@ jobs:
 
               page.on('requestfailed', r => {
                 if (new URL(r.url()).origin === new URL(base).origin)
-                  errors.push(`${name}: Failed request ${r.url()}`);
+                    errors.push(`${name}: Failed request ${r.url()}`);
               });
 
               page.on('dialog', async d => {
@@ -579,7 +579,10 @@ jobs:
       - name: Run consultation state V2.1 tests
         run: node tests/consultation-state-v2.1.test.cjs
 
-      - name: Quality check completed
-        run: echo "Platform Quality Check V4.9 completed successfully"
+      - name: Run consultation controller V1.0 tests
+        run: node tests/consultation-controller.test.cjs
 
-# END Platform Quality Check V4.9
+      - name: Quality check completed
+        run: echo "Platform Quality Check V4.10 completed successfully"
+
+# END Platform Quality Check V4.10
