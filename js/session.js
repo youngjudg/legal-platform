@@ -1,5 +1,5 @@
 // ماژول مدیریت نشست آزمایشی کاربران
-// Version 7.2
+// Version 7.3
 
 const SESSION_KEY = "legal_platform_demo_session";
 const CUSTOMER_KEY = "legal_platform_demo_customer";

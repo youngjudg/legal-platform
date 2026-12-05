@@ -6,10 +6,11 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function load(extra = []) {
+function load(extra = [], transformConfig = source => source) {
     const context = vm.createContext({ assert, console });
     for (const file of ["config", "data", "consultation-state-v2.2", "consultation-controller-v1.1", ...extra]) {
-        vm.runInContext(fs.readFileSync(path.join(__dirname, "../js", file + ".js"), "utf8"), context);
+        const source = fs.readFileSync(path.join(__dirname, "../js", file + ".js"), "utf8");
+        vm.runInContext(file === "config" ? transformConfig(source) : source, context);
     }
     return code => vm.runInContext(code, context);
 }
@@ -28,14 +29,15 @@ const prepare = `
 `;
 
 test("V1.1 and V2.2 follow altered central durations and enforce payment transitions", () => {
-    load()(prepare + `
+    load([], source => source
+        .replace("initialDurationMinutes: 30", "initialDurationMinutes: 12")
+        .replace("warningBeforeEndMinutes: 5", "warningBeforeEndMinutes: 2")
+        .replace("15, 30", "6")
+        .replace("paymentTimeoutSeconds: 300", "paymentTimeoutSeconds: 9")
+        .replace("lawyerResponseTimeoutSeconds: 60", "lawyerResponseTimeoutSeconds: 8"))(prepare + `
         let now = 1000000;
-        const central = getConsultationConfig();
         const api = createConsultationControllerV11({
-            now: () => now, checkSchedule: () => true,
-            config: { ...central, initialDurationMinutes: 12, warningBeforeEndMinutes: 2,
-                extension: { ...central.extension, allowedDurationsMinutes: [6],
-                    paymentTimeoutSeconds: 9, lawyerResponseTimeoutSeconds: 8 } }
+            now: () => now, checkSchedule: () => true
         });
         book(api);
         assert(api.failPayment());
@@ -116,5 +118,33 @@ test("replay preserves deadlines and payments and omits confidential text", () =
         owner = "demo:2";
         api = createConsultationDemoSession(options);
         assert.equal(api.getSnapshot().state, "idle");
+    `);
+});
+
+test("recovery expires old holds and rejects malformed or future records", () => {
+    load(["consultation-demo-schedule", "consultation-demo-session"])(prepare + `
+        let now = 1000000;
+        const records = new Map();
+        const storage = { getItem: key => records.get(key), setItem: (key, value) => records.set(key, value),
+            removeItem: key => records.delete(key) };
+        const options = { storage, owner: () => "guest", now: () => now, checkSchedule: () => true };
+        let api = createConsultationDemoSession(options);
+        book(api);
+        assert(api.confirmPayment("TEST-1", "TEST-PAY-1"));
+        assert(api.startSession());
+        assert(api.requestExtension(15, true));
+        const id = api.getSnapshot().extensionRequest.id;
+        assert(api.approveExtension(id));
+        now = api.getSnapshot().extensionRequest.paymentDeadline;
+        api = createConsultationDemoSession(options);
+        assert.equal(api.getSnapshot().extensionState, "expired");
+        assert.equal(api.getSnapshot().capacityReservation, null);
+        assert(!api.confirmExtensionPayment(id, "TEST-PAY-2"));
+        assert.equal(api.getSnapshot().totalDurationMinutes, 30);
+        const saved = JSON.parse(records.get(CONSULTATION_DEMO_STORAGE_KEY));
+        saved.events[0][2] = now + 1;
+        storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, JSON.stringify(saved));
+        assert.equal(createConsultationDemoSession(options).getSnapshot().state, "idle");
+        assert.equal(records.size, 0);
     `);
 });

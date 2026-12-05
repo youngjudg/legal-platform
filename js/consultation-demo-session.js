@@ -51,6 +51,11 @@ function createConsultationDemoSession(options) {
     function invoke(name, args, reviewText = "") {
         if (name === "selectLawyer") return controller.selectLawyer(lawyers.find(lawyer => lawyer.id === args[0]));
         if (name === "submitReview") return controller.submitReview(args[0], reviewText);
+        if (name === "createInvoice") {
+            const state = controller.getSnapshot();
+            const lawyer = lawyers.find(item => String(item.id) === state.selectedLawyer?.id);
+            if (getConsultationDemoPrice(lawyer, state.consultationType) !== args[0]) return false;
+        }
         return controller[name](...args);
     }
 
