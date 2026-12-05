@@ -1021,35 +1021,13 @@ function meetsBlueTickExperience(result) {
 
     }
 
-    const config =
+    const config = typeof getBlueTickConfig === "function" ? getBlueTickConfig() : null;
 
-        typeof getBlueTickConfig === "function"
-
-            ? getBlueTickConfig()
-
-            : {
-
-                minimumExperienceYears: 5,
-
-                requireVerifiedExperience: true
-
-            };
-
-    if (
-
-        config.requireVerifiedExperience &&
-
-        result.verified !== true
-
-    ) {
-
-        return false;
-
-    }
-
-    return result.totalMonths >=
-
-        config.minimumExperienceYears * 12;
+    return typeof getInvalidBlueTickSettings === "function" &&
+        getInvalidBlueTickSettings(config).length === 0 &&
+        config.enabled &&
+        (!config.requireVerifiedExperience || result.verified === true) &&
+        result.totalMonths >= config.minimumExperienceYears * 12;
 
 }
 

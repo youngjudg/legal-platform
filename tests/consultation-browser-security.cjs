@@ -5,11 +5,7 @@
 
 const assert = require("node:assert/strict");
 
-const { chromium } = require(
-    require.resolve("playwright", {
-        paths: ["/tmp/platform-browser-test"]
-    })
-);
+const { chromium } = require("playwright");
 
 const base =
     "http://127.0.0.1:8080/legal-platform/";

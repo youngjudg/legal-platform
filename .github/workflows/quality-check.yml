@@ -12,15 +12,15 @@ permissions:
 
 jobs:
   quality-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '22'
+          node-version: '22.23.5'
 
       - name: Check JavaScript syntax
         run: find . -type f \( -name '*.js' -o -name '*.cjs' \) -not -path './.git/*' -print0 | xargs -0 -r -n1 node --check
@@ -30,11 +30,21 @@ jobs:
           grep -Eq '^// END lawyer-dashboard.js V[0-9.]+$' js/lawyer-dashboard.js
           grep -Eq '^<!-- END lawyer.html V[0-9.]+ -->$' lawyer.html
 
-      - name: Install HTML and CSS validators
-        run: npm install --global htmlhint stylelint
+      - name: Install locked quality tools
+        run: |
+          tools_dir="$RUNNER_TEMP/platform-browser-test"
+          mkdir -p "$tools_dir"
+          cp tests/package.json tests/package-lock.json "$tools_dir/"
+          npm ci --prefix "$tools_dir"
+          echo "QUALITY_TOOLS_DIR=$tools_dir" >> "$GITHUB_ENV"
+          echo "NODE_PATH=$tools_dir/node_modules" >> "$GITHUB_ENV"
+          echo "$tools_dir/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Audit locked quality tools
+        run: npm audit --prefix "$QUALITY_TOOLS_DIR" --package-lock-only --audit-level moderate
 
       - name: Check HTML files
-        run: htmlhint --rules "tag-pair=true,tagname-lowercase=true,attr-no-duplication=true,id-unique=true" "**/*.html"
+        run: node tests/check-html.cjs
 
       - name: Create CSS validation configuration
         run: echo '{"rules":{"block-no-empty":true,"color-no-invalid-hex":true,"property-no-unknown":true}}' > /tmp/stylelint.config.json
@@ -86,11 +96,7 @@ jobs:
 
       - name: Install Playwright
         run: |
-          mkdir -p /tmp/platform-browser-test
-          cd /tmp/platform-browser-test
-          npm init -y
-          npm install playwright
-          npx playwright install --with-deps chromium
+          playwright install --with-deps chromium
 
       - name: Start local test server
         run: |
@@ -106,7 +112,7 @@ jobs:
 
       - name: Run browser quality tests
         run: |
-          cat > /tmp/platform-browser-test/check.cjs <<'JS'
+          cat > "$QUALITY_TOOLS_DIR/check.cjs" <<'JS'
           const { chromium } = require('playwright');
           const fs = require('node:fs');
           const path = require('node:path');
@@ -189,11 +195,11 @@ jobs:
           });
           JS
 
-          node /tmp/platform-browser-test/check.cjs
+          node "$QUALITY_TOOLS_DIR/check.cjs"
 
       - name: Run guest navigation tests
         run: |
-          cat > /tmp/platform-browser-test/navigation.cjs <<'JS'
+          cat > "$QUALITY_TOOLS_DIR/navigation.cjs" <<'JS'
           const { chromium } = require('playwright');
           const assert = require('node:assert/strict');
           const base = 'http://127.0.0.1:8080/legal-platform/';
@@ -318,11 +324,11 @@ jobs:
           });
           JS
 
-          node /tmp/platform-browser-test/navigation.cjs
+          node "$QUALITY_TOOLS_DIR/navigation.cjs"
 
       - name: Run authentication and professional module tests
         run: |
-          cat > /tmp/platform-browser-test/auth.cjs <<'JS'
+          cat > "$QUALITY_TOOLS_DIR/auth.cjs" <<'JS'
           const {chromium}=require('playwright');
           const assert=require('node:assert/strict');
           const base='http://127.0.0.1:8080/legal-platform/';
@@ -556,7 +562,13 @@ jobs:
           });
           JS
 
-          node /tmp/platform-browser-test/auth.cjs
+          node "$QUALITY_TOOLS_DIR/auth.cjs"
+
+      - name: Validate the central configuration contract
+        run: node --test tests/platform-config.test.cjs
+
+      - name: Run lawyer dashboard invalid configuration browser tests
+        run: node tests/lawyer-dashboard-config-browser.cjs
 
       - name: Run dedicated lawyer inquiry tests
         run: node tests/lawyer-inquiry.test.cjs
