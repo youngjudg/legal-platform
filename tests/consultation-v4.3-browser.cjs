@@ -14,7 +14,7 @@ async function main() {
             const errors = [];
             page.on("pageerror", error => errors.push(error.message));
             await page.clock.install({ time: new Date("2027-01-05T05:30:00Z") });
-            await page.clock.pauseAt(new Date("2027-01-05T05:30:01Z"));
+            page.setDefaultTimeout(5000);
             await page.goto(base + "consultation.html");
             const click = selector => page.locator(selector).click();
             const active = () => page.locator(".page.active").getAttribute("id");
@@ -77,6 +77,39 @@ async function main() {
             await context.close();
             console.log("PASS browser " + mode + " consultation, reload, failure, extension and expiry");
         }
+        const page = await browser.newPage({ timezoneId: "Pacific/Auckland" });
+        const errors = [];
+        page.on("pageerror", error => errors.push(error.message));
+        await page.clock.install({ time: new Date("2027-01-05T05:30:00Z") });
+        await page.route(/\/js\/config\.js\?/, async route => {
+            const response = await route.fetch();
+            const source = await response.text();
+            assert.match(source, /initialDurationMinutes: 30/);
+            await route.fulfill({ response, body: source
+                .replace("initialDurationMinutes: 30", "initialDurationMinutes: 12")
+                .replace("warningBeforeEndMinutes: 5", "warningBeforeEndMinutes: 2") });
+        });
+        await page.goto(base + "consultation.html");
+        await page.evaluate(() => createSession({ id: "demo-customer", phone: "09000000000" }));
+        await page.reload();
+        await page.locator("#home button.primary").click();
+        await page.locator("#topicList button:first-child").click();
+        await page.locator("#types button[onclick*='متنی']").click();
+        await page.locator("#lawyerList .card:first-child button.primary").click();
+        await page.locator("#instantOption button").click();
+        assert.match(await page.locator("#invoiceContent").textContent(), /12 دقیقه/);
+        await page.locator("#acceptRules").check();
+        await page.locator("#payButton").click();
+        await page.locator("#payment button[onclick='paymentSuccess()']").click();
+        await page.locator("#roomButton").click();
+        await page.clock.fastForward(10 * 60000 + 1000);
+        assert(await page.locator("#timeWarning").isVisible());
+        await page.evaluate(() => clearSession());
+        await page.reload();
+        assert.equal(await page.locator(".page.active").getAttribute("id"), "home");
+        assert.deepEqual(errors, []);
+        await page.close();
+        console.log("PASS browser central duration and warning overrides, plus explicit logout recovery");
     } finally {
         await browser.close();
     }

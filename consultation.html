@@ -41,6 +41,8 @@
 </div>
 
 
+<p id="consultationNotice" class="description" role="status"></p>
+
 <!-- صفحه اصلی مشاوره -->
 
 <section id="home" class="page active">
@@ -48,13 +50,13 @@
 <h2>خدمات مشاوره حقوقی</h2>
 
 <button class="primary"
-        onclick="showPage('topics')">
+        onclick="navigateConsultation('topics')">
 
 💬 شروع مشاوره حقوقی
 
 </button>
 
-<button onclick="showPage('topics')">
+<button onclick="navigateConsultation('topics')">
 
 🔍 جست‌وجو و انتخاب وکیل
 
@@ -115,7 +117,7 @@
 </button>
 
 <button class="back"
-        onclick="showPage('topics')">
+        onclick="navigateConsultation('topics')">
 
 بازگشت
 
@@ -237,7 +239,7 @@
 <div id="lawyerList"></div>
 
 <button class="back"
-        onclick="showPage('types')">
+        onclick="navigateConsultation('types')">
 
 بازگشت
 
@@ -255,7 +257,7 @@
 <div id="profileContent"></div>
 
 <button class="back"
-        onclick="showPage('lawyers')">
+        onclick="navigateConsultation('lawyers')">
 
 بازگشت
 
@@ -340,7 +342,7 @@
 </div>
 
 <button class="back"
-        onclick="showPage('lawyers')">
+        onclick="navigateConsultation('lawyers')">
 
 تغییر وکیل
 
@@ -383,13 +385,13 @@
 <button id="payButton"
         class="primary"
         disabled
-        onclick="showPage('payment')">
+        onclick="navigateConsultation('payment')">
 
 ادامه و پرداخت آزمایشی
 
 </button>
 
-<button onclick="showPage('booking')">
+<button onclick="navigateConsultation('booking')">
 
 تغییر زمان
 
@@ -434,7 +436,7 @@
 
 </button>
 
-<button onclick="showPage('invoice')">
+<button onclick="navigateConsultation('invoice')">
 
 بازگشت
 
@@ -456,7 +458,7 @@
 </div>
 
 <button class="primary"
-        onclick="showPage('payment')">
+        onclick="navigateConsultation('payment')">
 
 تلاش مجدد
 
@@ -525,7 +527,7 @@
 
 <span id="timer">
 
-30:00
+00:00
 
 </span>
 
@@ -597,7 +599,7 @@
 
 </div>
 
-<button onclick="showPage('extension')">
+<button onclick="navigateConsultation('extension')">
 
 ⏳ تمدید مشاوره
 
@@ -621,24 +623,21 @@
 
 <div class="notice">
 
-تمدید در این نسخه رایگان و آزمایشی است.
-
+تمدید و پرداخت آن شبیه‌سازی می‌شوند و هیچ مبلغی کسر نمی‌شود.
 </div>
 
-<button onclick="extendTime(15)">
-
-تمدید ۱۵ دقیقه
-
-</button>
-
-<button onclick="extendTime(30)">
-
-تمدید ۳۰ دقیقه
-
-</button>
+<p id="extensionStatus" role="status"></p>
+<div id="extensionDurations"></div>
+<div id="extensionSimulation" hidden>
+    <p>کنترل‌های نمایشی پاسخ وکیل</p>
+    <button id="extensionApprove" onclick="approveDemoExtension()">تأیید آزمایشی وکیل</button>
+    <button onclick="respondToExtension('notifyLawyerAvailable')">اعلام آمادگی آزمایشی وکیل</button>
+    <button onclick="respondToExtension('rejectExtension')">رد آزمایشی وکیل</button>
+    <button onclick="respondToExtension('cancelExtension')">لغو درخواست تمدید</button>
+</div>
 
 <button class="back"
-        onclick="showPage('room')">
+        onclick="navigateConsultation('room')">
 
 بازگشت به مشاوره
 
@@ -646,6 +645,14 @@
 
 </section>
 
+
+<section id="extension-payment" class="page">
+<h2>پرداخت آزمایشی تمدید</h2>
+<p id="extensionPaymentStatus" role="status"></p>
+<button id="extensionPaymentConfirm" onclick="payForExtension()">تأیید پرداخت آزمایشی</button>
+<button id="extensionPaymentFail" onclick="consultationNotice('پرداخت ناموفق بود. تا پایان مهلت می‌توانید دوباره تلاش کنید.')">شبیه‌سازی پرداخت ناموفق</button>
+<button onclick="respondToExtension('cancelExtension')">لغو تمدید</button>
+</section>
 
 <!-- ارزیابی مشاوره -->
 
@@ -702,6 +709,10 @@
 
 </button>
 
+<button onclick="navigateConsultation('room')">مشاهدهٔ گفت‌وگوی آزمایشی</button>
+<button onclick="navigateConsultation('extension')">درخواست تمدید</button>
+<button data-new-consultation hidden onclick="navigateConsultation('topics')">مشاورهٔ جدید</button>
+
 <button onclick="goCustomer()">
 
 بازگشت بدون ثبت نظر
@@ -728,6 +739,10 @@
 از همراهی شما سپاسگزاریم.
 
 </div>
+
+<button onclick="navigateConsultation('room')">مشاهدهٔ گفت‌وگوی آزمایشی</button>
+<button onclick="navigateConsultation('extension')">درخواست تمدید</button>
+<button data-new-consultation hidden onclick="navigateConsultation('topics')">مشاورهٔ جدید</button>
 
 <button class="primary"
         onclick="goCustomer()">
@@ -782,21 +797,16 @@
 
 <script src="js/common.js?v=9.0.3"></script>
 
-<script src="js/consultation.js?v=9.0.2"></script>
-
-
-<!-- سایر ماژول‌های مشاوره -->
-
-<script src="js/booking.js?v=6.4"></script>
-
-<script src="js/payment.js?v=6.4"></script>
-
-<script src="js/chat.js?v=6.4"></script>
-
-<script src="js/review.js?v=6.4"></script>
+<script src="js/session.js?v=7.3"></script>
+<script src="js/consultation-state-v2.2.js?v=2.2"></script>
+<script src="js/consultation-controller-v1.1.js?v=1.1"></script>
+<script src="js/consultation-demo-schedule.js?v=1.0"></script>
+<script src="js/consultation-demo-session.js?v=1.0"></script>
+<script src="js/consultation-catalog.js?v=1.0"></script>
+<script src="js/consultation-page.js?v=1.0"></script>
 
 </body>
 
 </html>
 
-<!-- END consultation.html V9.0.3 -->
+<!-- END consultation.html V9.0.4 -->

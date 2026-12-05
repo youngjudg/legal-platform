@@ -597,61 +597,26 @@ test(
                 commonSource
             );
 
-        const consultationVersion =
-            extractModuleVersion(
-                consultationSource
-            );
+        assert.equal(extractHtmlReferenceVersion(htmlSource, "common.js"), commonVersion);
+        const activeModules = [
+            "session.js", "consultation-state-v2.2.js", "consultation-controller-v1.1.js",
+            "consultation-demo-schedule.js", "consultation-demo-session.js",
+            "consultation-catalog.js", "consultation-page.js"
+        ];
+        let previous = -1;
+        for (const name of activeModules) {
+            assert.equal(extractHtmlReferenceVersion(htmlSource, name),
+                extractModuleVersion(readFile("js/" + name)), name);
+            const position = htmlSource.indexOf('src="js/' + name);
+            assert.ok(position > previous, "Incorrect dependency order: " + name);
+            previous = position;
+        }
+        const references = [...htmlSource.matchAll(/<script\b[^>]*\bsrc=["']js\/([^?"']+)/gi)]
+            .map(match => match[1]);
+        assert.deepEqual(references, [
+            "config.js", "platform-ui.js", "data.js", "common.js", ...activeModules
+        ]);
 
-        const commonReference =
-            extractHtmlReferenceVersion(
-                htmlSource,
-                "common.js"
-            );
-
-        const consultationReference =
-            extractHtmlReferenceVersion(
-                htmlSource,
-                "consultation.js"
-            );
-
-
-        /*
-            کنترل سخت‌گیرانه نسخه‌ها
-
-            هیچ استثنای موقتی پذیرفته نمی‌شود.
-        */
-
-        assert.equal(
-
-            commonReference,
-
-            commonVersion,
-
-            "common.js version mismatch"
-        );
-
-        assert.equal(
-
-            consultationReference,
-
-            consultationVersion,
-
-            "consultation.js version mismatch"
-        );
-
-        console.log(
-            "Common module version: " +
-            commonVersion
-        );
-
-        console.log(
-            "Consultation module version: " +
-            consultationVersion
-        );
-
-        console.log(
-            "Strict version validation passed"
-        );
     }
 );
 
