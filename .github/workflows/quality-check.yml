@@ -44,7 +44,7 @@ jobs:
         run: npm audit --prefix "$QUALITY_TOOLS_DIR" --package-lock-only --audit-level moderate
 
       - name: Check HTML files
-        run: htmlhint --rules "tag-pair=true,tagname-lowercase=true,attr-no-duplication=true,id-unique=true" "**/*.html"
+        run: node tests/check-html.cjs
 
       - name: Create CSS validation configuration
         run: echo '{"rules":{"block-no-empty":true,"color-no-invalid-hex":true,"property-no-unknown":true}}' > /tmp/stylelint.config.json
