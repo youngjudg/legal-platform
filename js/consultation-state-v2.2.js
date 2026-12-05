@@ -682,8 +682,8 @@ function createConsultationStateManagerV22(
 
     /* بررسی ظرفیت تمدید */
 
-    function isScheduleAvailable(time) {
-        if (!extensionRequest || !lawyerId) {
+    function isScheduleAvailable(time, candidate = extensionRequest) {
+        if (!candidate || !lawyerId) {
             return false;
         }
 
@@ -692,10 +692,10 @@ function createConsultationStateManagerV22(
                 consultationId:
                     consultationSequence,
                 requestId:
-                    extensionRequest.id,
+                    candidate.id,
                 lawyerId,
                 minutes:
-                    extensionRequest.minutes,
+                    candidate.minutes,
                 sessionDeadline,
                 currentTime: time,
                 trackingCode,
@@ -1271,6 +1271,11 @@ function createConsultationStateManagerV22(
                 .includes(minutes) ||
             typeof lawyerAvailable !== "boolean"
         ) {
+            return false;
+        }
+
+        if (options.precheckSchedule &&
+            !isScheduleAvailable(time, { id: extensionSequence + 1, minutes })) {
             return false;
         }
 

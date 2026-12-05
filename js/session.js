@@ -57,6 +57,8 @@ function createSession(customer) {
 
         role: "customer",
 
+        consultationScope: crypto.randomUUID(),
+
         loginAt: Date.now(),
 
         expiresAt: Date.now() + 3600000,
@@ -134,6 +136,7 @@ function getCurrentCustomer() {
 function clearSession() {
 
     sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem("legal_platform_demo_consultation_v43");
 
 }
 
