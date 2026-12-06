@@ -603,6 +603,12 @@ jobs:
       - name: Run consultation V4.3 browser journeys
         run: node tests/consultation-v4.3-browser.cjs
 
+      - name: Run V4.3.1 recovery and payment regressions
+        run: node --test tests/consultation-v4.3.1.test.cjs
+
+      - name: Run V4.3.1 browser recovery and calendar regressions
+        run: node tests/consultation-v4.3.1-browser.cjs
+
       - name: Quality check completed
         run: echo "Platform Quality Check V4.11 completed successfully"
 
