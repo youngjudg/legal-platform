@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "files": [
+    "consultation.html",
+    "css/lawyer-dashboard.css",
+    "css/persian-datepicker.css",
+    "css/style.css",
+    "customer-auth.html",
+    "customer.html",
+    "index.html",
+    "js/common.js",
+    "js/config.js",
+    "js/consultation-catalog.js",
+    "js/consultation-controller-v1.1.js",
+    "js/consultation-demo-schedule.js",
+    "js/consultation-demo-session.js",
+    "js/consultation-page.js",
+    "js/consultation-state-v2.2.js",
+    "js/customer-auth.js",
+    "js/data.js",
+    "js/lawyer-auth.js",
+    "js/lawyer-dashboard.js",
+    "js/lawyer-documents.js",
+    "js/lawyer-experience.js",
+    "js/lawyer-inquiry.js",
+    "js/lawyer-license-change.js",
+    "js/lawyer-license.js",
+    "js/lawyer-pdf.js",
+    "js/lawyer-registration-data.js",
+    "js/lawyer-validation.js",
+    "js/lawyer-verification.js",
+    "js/persian-datepicker.js",
+    "js/platform-debug.js",
+    "js/platform-ui.js",
+    "js/session.js",
+    "lawyer-auth.html",
+    "lawyer.html"
+  ],
+  "temporaryExceptions": {
+    "js/platform-debug.js": "Required by lawyer-auth.html in V4.4.1. Remove from the artifact in V4.4.2 after separating development diagnostics."
+  }
+}

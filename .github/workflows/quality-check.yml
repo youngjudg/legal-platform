@@ -11,6 +11,9 @@ permissions:
   contents: read
 
 jobs:
+  release-artifact:
+    uses: ./.github/workflows/release-artifact.yml
+
   quality-check:
     runs-on: ubuntu-24.04
 

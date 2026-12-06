@@ -1,0 +1,8 @@
+{
+  "name": "legal-platform-release-artifact-tests",
+  "private": true,
+  "devDependencies": {
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.65.2"
+  }
+}
