@@ -235,3 +235,47 @@ test("failed payment checkpoint writes cannot restore a payable stale state", ()
         assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
     `);
 });
+
+test("failed first write neither starts a consultation nor initializes a payable record", () => {
+    scenario(`
+        const api = fresh();
+        storageBlocked = true;
+        assert(!api.beginConsultation());
+        assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+        assert.equal(api.getSnapshot().state, "idle");
+        assert.equal(raw, undefined);
+        assert(!api.confirmPayment("TEST-FIRST", "TEST-PAY-FIRST"));
+    `);
+});
+
+test("extension payment failure at either checkpoint preserves the original receipt and deadline", () => {
+    for (const phase of ["before", "after"]) {
+        scenario(`
+            let api = fresh();
+            invoice(api);
+            pay(api, "1");
+            assert(api.startSession());
+            approve(api);
+            const before = api.getSnapshot();
+            const extension = before.extensionRequest.id;
+            const write = storage.setItem;
+            storage.setItem = (key, value) => {
+                const pending = JSON.parse(value).temporal.phase === "pending";
+                if (pending === ${phase === "before"}) throw Error("synthetic quota");
+                write(key, value);
+            };
+            assert(!api.confirmExtensionPayment(extension, "TEST-EXT"));
+            assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+            assert.equal(api.getSnapshot().sessionDeadline, before.sessionDeadline);
+            assert.equal(api.getSnapshot().trackingCode, before.trackingCode);
+            storage.setItem = write;
+            api = fresh();
+            assert.equal(api.getSnapshot().trackingCode, before.trackingCode);
+            assert.equal(api.getSnapshot().sessionDeadline, before.sessionDeadline);
+            ${phase === "after" ? `
+                assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+                assert(!api.confirmExtensionPayment(extension, "TEST-EXT"));
+            ` : ""}
+        `);
+    }
+});

@@ -27,6 +27,7 @@ async function run(b){
  await p.reload();
  assert.deepEqual(JSON.parse(await get()).events,JSON.parse(bytes).events);
  await p.unroute(target);
+ await p.clock.setSystemTime(new Date(active.sessionDeadline+11000));
  await p.evaluate(()=>window.name="inject");
  await p.addInitScript(key=>{
  const original=Storage.prototype.setItem;

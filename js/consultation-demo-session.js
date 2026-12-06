@@ -149,8 +149,7 @@ function createConsultationDemoSession(options) {
         }
     }
 
-    function readOnlySnapshot() {
-        const snapshot = controller.getSnapshot();
+    function readOnlySnapshot(snapshot = controller.getSnapshot()) {
         return {
             ...snapshot,
             state: snapshot.activeSession ? "ended" : snapshot.state,
@@ -225,6 +224,7 @@ function createConsultationDemoSession(options) {
         actionTime = readTime();
         try {
             const before = durableState();
+            const previous = controller.getSnapshot();
             if (!persist(actionTime, "pending")) return false;
             let accepted;
             try {
@@ -241,6 +241,7 @@ function createConsultationDemoSession(options) {
                 events.push(event);
             }
             const saved = persist(actionTime);
+            if (!saved) recoveryFrozen = readOnlySnapshot(previous);
             return saved && accepted;
         } finally {
             actionTime = null;
@@ -251,7 +252,9 @@ function createConsultationDemoSession(options) {
         if (owner() !== boundOwner) {
             clear();
             freezeRecovery();
-            return controller.getSnapshot();
+            controller = setup();
+            recoveryFrozen = readOnlySnapshot();
+            return recoveryFrozen;
         }
         if (recoveryTrust === "UNCERTAIN") return recoveryFrozen ??= readOnlySnapshot();
         actionTime = readTime();
