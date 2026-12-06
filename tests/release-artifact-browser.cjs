@@ -297,6 +297,7 @@ async function main() {
         const browser = await chromium.launch({executablePath});
         try {
             await require("./lawyer-debug-browser.cjs").run(browser);
+            await require("./consultation-resilience-browser.cjs").run(browser);
             await checkedContext(browser, {}, navigation);
             await checkedContext(browser, {}, customerJourney);
             await checkedContext(browser, {}, lawyerJourney);

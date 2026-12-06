@@ -1,27 +1,56 @@
 "use strict";
 
 // Version 1.1
-const consultationSchedule = createConsultationDemoSchedule(getConsultationDemoBlocks);
+const consultationStartup = window.consultationStartup;
+let initialConsultationOwner;
+let consultationPage;
+
+function consultationReady() {
+    return consultationStartup?.ready() === true;
+}
+
 const consultationOwner = () => {
     const session = getSession();
     if (!session || !isLoggedIn()) return "guest";
     return typeof session.consultationScope === "string" ? session.consultationScope : "legacy-" + session.loginAt;
 };
-function readConsultationStorage() {
+// Defer writes made by replay and snapshot reads until startup has succeeded.
+function stageConsultationStorage() {
+    let storage;
     try {
-        return sessionStorage;
+        storage = sessionStorage;
     } catch {
-        return null;
+        return { storage: null, commit() {} };
     }
+    const pending = new Map();
+    let committed = false;
+    return {
+        storage: {
+            getItem(key) {
+                return pending.has(key) ? pending.get(key) : storage.getItem(key);
+            },
+            setItem(key, value) {
+                if (committed) storage.setItem(key, value);
+                else pending.set(key, value);
+            },
+            removeItem(key) {
+                if (committed) storage.removeItem(key);
+                else pending.set(key, null);
+            }
+        },
+        commit() {
+            committed = true;
+            try {
+                for (const [key, value] of pending) {
+                    if (value === null) storage.removeItem(key);
+                    else storage.setItem(key, value);
+                }
+            } finally {
+                pending.clear();
+            }
+        }
+    };
 }
-
-const initialConsultationOwner = consultationOwner();
-const consultationPage = createConsultationDemoSession({
-    storage: readConsultationStorage(),
-    owner: consultationOwner,
-    checkBooking: consultationSchedule.checkBooking,
-    checkSchedule: consultationSchedule.checkExtension
-});
 
 const consultationElement = id => document.getElementById(id);
 let consultationTimer = null;
@@ -53,6 +82,12 @@ function defaultConsultationSection(state) {
 }
 
 function navigateConsultation(section) {
+    if (!consultationReady()) return false;
+    return showConsultationSection(section);
+}
+
+function showConsultationSection(section) {
+    if (!consultationPage) return false;
     let state = consultationPage.getSnapshot();
     if (section === "topics" && ["idle", "cancelled", "closed"].includes(state.state)) {
         if (state.state !== "idle" && !consultationPage.reset()) return false;
@@ -90,16 +125,19 @@ function navigateConsultation(section) {
 }
 
 function selectTopic(value) {
+    if (!consultationReady()) return false;
     if (!topics.includes(value)) return false;
     if (consultationPage.getSnapshot().state === "idle" && !consultationPage.beginConsultation()) return false;
     return consultationPage.selectTopic(value) && navigateConsultation("types");
 }
 
 function selectType(value) {
+    if (!consultationReady()) return false;
     return consultationPage.selectType(value) && navigateConsultation("lawyers");
 }
 
 function chooseLawyer(id) {
+    if (!consultationReady()) return false;
     const lawyer = lawyers.find(item => item.id === id);
     const { topic } = consultationPage.getSnapshot();
     if (!lawyer?.specialties.includes(topic) || !consultationPage.selectLawyer(lawyer)) return false;
@@ -108,6 +146,7 @@ function chooseLawyer(id) {
 }
 
 function makeConsultationInvoice(accepted) {
+    if (!consultationReady()) return false;
     if (!accepted) {
         consultationNotice("زمان درخواستی معتبر نیست یا با تقویم آزمایشی وکیل تداخل دارد.");
         return false;
@@ -118,18 +157,21 @@ function makeConsultationInvoice(accepted) {
 }
 
 function instantBooking() {
+    if (!consultationReady()) return false;
     const selected = consultationPage.getSnapshot().selectedLawyer;
     const lawyer = lawyers.find(item => String(item.id) === selected?.id);
     return makeConsultationInvoice(consultationPage.bookImmediate(lawyer?.status === "online"));
 }
 
 function reserveBooking() {
+    if (!consultationReady()) return false;
     const timestamp = parseConsultationBookingTime(
         consultationElement("bookingDate").value, consultationElement("bookingTime").value);
     return makeConsultationInvoice(timestamp !== null && consultationPage.bookReserved(timestamp));
 }
 
 function updatePayment() {
+    if (!consultationReady()) return false;
     consultationPage.acceptRules(consultationElement("acceptRules").checked);
     renderConsultation(consultationPage.getSnapshot());
 }
@@ -137,6 +179,7 @@ function updatePayment() {
 const newDemoConsultationId = () => "TEST-" + crypto.randomUUID();
 
 function paymentSuccess() {
+    if (!consultationReady()) return false;
     if (consultationPage.confirmPayment(newDemoConsultationId(), newDemoConsultationId())) {
         navigateConsultation("receipt");
     } else {
@@ -145,15 +188,18 @@ function paymentSuccess() {
 }
 
 function paymentFailure() {
+    if (!consultationReady()) return false;
     if (consultationPage.failPayment()) navigateConsultation("failed");
 }
 
 function cancelRequest() {
+    if (!consultationReady()) return false;
     if (!confirm("آیا از لغو درخواست اطمینان دارید؟")) return;
     if (consultationPage.cancelConsultation()) navigateConsultation("home");
 }
 
 function enterRoom() {
+    if (!consultationReady()) return false;
     const state = consultationPage.getSnapshot();
     const ready = state.state === "reserved" ? consultationPage.startReservedSession(true, true) :
         consultationPage.startSession();
@@ -165,6 +211,7 @@ function enterRoom() {
 }
 
 function sendMessage() {
+    if (!consultationReady()) return false;
     const input = consultationElement("messageInput");
     if (consultationPage.sendMessage(input.value)) {
         input.value = "";
@@ -173,6 +220,7 @@ function sendMessage() {
 }
 
 function sendAttachment() {
+    if (!consultationReady()) return false;
     const input = consultationElement("attachment");
     const file = input.files[0];
     input.value = "";
@@ -191,18 +239,21 @@ function sendAttachment() {
 }
 
 function testCall(type) {
+    if (!consultationReady()) return false;
     if (consultationPage.getSnapshot().activeSession) {
         alert("تماس " + type + " آزمایشی است و ارتباط واقعی برقرار نمی‌شود.");
     }
 }
 
 function finishConsultation() {
+    if (!consultationReady()) return false;
     if (confirm("آیا می‌خواهید مشاوره پایان یابد؟") && consultationPage.endSession()) {
         navigateConsultation("review");
     }
 }
 
 function extendTime(minutes) {
+    if (!consultationReady()) return false;
     // The local demonstration simulates the lawyer side through explicit controls.
     if (!consultationPage.requestExtension(minutes, false)) {
         consultationNotice("تمدید در این زمان ممکن نیست یا با تقویم آزمایشی تداخل دارد.");
@@ -210,6 +261,7 @@ function extendTime(minutes) {
 }
 
 function respondToExtension(action) {
+    if (!consultationReady()) return false;
     const id = consultationPage.getSnapshot().extensionRequest?.id;
     const accepted = id !== undefined && consultationPage[action](id);
     if (accepted && action === "approveExtension") navigateConsultation("extension-payment");
@@ -218,17 +270,20 @@ function respondToExtension(action) {
 }
 
 function approveDemoExtension() {
+    if (!consultationReady()) return false;
     const state = consultationPage.getSnapshot();
     if (state.extensionState === "waiting_for_lawyer") respondToExtension("notifyLawyerAvailable");
     respondToExtension("approveExtension");
 }
 
 function failDemoExtensionPayment() {
+    if (!consultationReady()) return false;
     const id = consultationPage.getSnapshot().extensionRequest?.id;
     if (id !== undefined) consultationPage.failExtensionPayment(id);
 }
 
 function payForExtension() {
+    if (!consultationReady()) return false;
     const id = consultationPage.getSnapshot().extensionRequest?.id;
     if (id !== undefined && consultationPage.confirmExtensionPayment(id, newDemoConsultationId())) {
         navigateConsultation("room");
@@ -250,6 +305,7 @@ function setRating(value) {
 }
 
 function submitReview() {
+    if (!consultationReady()) return false;
     const input = consultationElement("reviewText");
     if (consultationPage.submitReview(selectedConsultationRating, input.value)) {
         input.value = "";
@@ -366,6 +422,7 @@ function renderConsultation(state) {
 }
 
 function refreshConsultation() {
+    if (!consultationReady()) return false;
     if (consultationOwner() !== initialConsultationOwner) {
         clearInterval(consultationTimer);
         location.reload();
@@ -375,6 +432,7 @@ function refreshConsultation() {
 }
 
 function startConsultationTimer() {
+    if (!consultationReady()) return false;
     if (consultationTimer !== null) return;
     consultationTimer = setInterval(refreshConsultation, 1000);
     refreshConsultation();
@@ -385,16 +443,63 @@ document.addEventListener("visibilitychange", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-    initializeTopics();
-    const state = consultationPage.getSnapshot();
-    consultationElement("extensionDurations").replaceChildren(
-        ...state.allowedExtensionDurations.map(minutes =>
-            createConsultationButton("تمدید " + minutes + " دقیقه", () => extendTime(minutes)))
-    );
-    consultationPage.subscribe(renderConsultation);
-    renderConsultation(state);
-    navigateConsultation(defaultConsultationSection(state));
-    startConsultationTimer();
+    if (!consultationStartup) {
+        const notice = consultationElement("consultationNotice");
+        if (notice) notice.textContent = "بخش مشاوره آماده نشد. لطفاً صفحه را دوباره بارگذاری کنید.";
+        for (const control of document.querySelectorAll("main .page button, main .page input, main .page select, main .page textarea")) {
+            if (control.getAttribute("onclick") !== "goCustomer()") control.disabled = true;
+        }
+        console.error("[CONSULTATION_INIT_FAILED] Consultation initialization failed.");
+        return;
+    }
+    if (!consultationStartup.loading()) return;
+    try {
+        if (typeof PLATFORM_CONFIG === "undefined" ||
+            typeof topics === "undefined" || !Array.isArray(topics) ||
+            typeof lawyers === "undefined" || !Array.isArray(lawyers) ||
+            typeof CONSULTATION_V22_STATES === "undefined" ||
+            [typeof getConsultationConfig, typeof getSession, typeof isLoggedIn, typeof showPage,
+                typeof money, typeof statusText, typeof createConsultationStateManagerV22,
+                typeof createConsultationControllerV11, typeof createConsultationDemoSchedule,
+                typeof createConsultationDemoSession, typeof getConsultationDemoBlocks,
+                typeof initializeTopics, typeof createConsultationButton, typeof renderLawyers
+            ].some(type => type !== "function")) throw new Error();
+        const schedule = createConsultationDemoSchedule(getConsultationDemoBlocks);
+        const staged = stageConsultationStorage();
+        initialConsultationOwner = consultationOwner();
+        const session = createConsultationDemoSession({
+            storage: staged.storage,
+            owner: consultationOwner,
+            checkBooking: schedule.checkBooking,
+            checkSchedule: schedule.checkExtension
+        });
+        consultationPage = session;
+        initializeTopics();
+        const state = session.getSnapshot();
+        consultationElement("extensionDurations").replaceChildren(
+            ...state.allowedExtensionDurations.map(minutes =>
+                createConsultationButton("تمدید " + minutes + " دقیقه", () => extendTime(minutes)))
+        );
+        renderConsultation(state);
+        const section = defaultConsultationSection(state);
+        if (!session.isPageAllowed(section) || !showPage(section)) throw new Error();
+        session.subscribe(renderConsultation);
+        if (!consultationStartup.finish()) {
+            consultationPage = undefined;
+            return;
+        }
+        try {
+            staged.commit();
+        } catch {
+            // Existing recovery logic reports unavailable storage on the next write.
+        }
+        startConsultationTimer();
+    } catch {
+        clearInterval(consultationTimer);
+        consultationTimer = null;
+        consultationPage = undefined;
+        consultationStartup.fail();
+    }
 });
 window.addEventListener("pageshow", startConsultationTimer);
 window.addEventListener("pagehide", () => {

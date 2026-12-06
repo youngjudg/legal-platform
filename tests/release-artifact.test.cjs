@@ -34,6 +34,13 @@ function verifyArtifact(expected) {
         assert.deepEqual(bytes, git(root, "show", manifest.sourceSha + ":" + file), file);
         if (file === "lawyer-auth.html") {
             assert.doesNotMatch(bytes.toString(), /platform-debug\.js|PlatformDebug|platformDebugPanel/);
+        } else if (file === "consultation.html") {
+            const html = bytes.toString();
+            const script = git(root, "show", manifest.sourceSha + ":js/consultation-page.js");
+            assert(html.includes('integrity="sha256-' + createHash("sha256").update(script).digest("base64") + '"'));
+            assert.match(html, /id="consultationOperations" data-state="LOADING" disabled/);
+        } else if (file === "js/consultation-page.js") {
+            assert.match(bytes.toString(), /if \(!consultationReady\(\)\) return false/);
         } else if (file === "js/common.js") {
             const original = git(root, "show", baseline + ":" + file).toString();
             const expected = original.replace(
