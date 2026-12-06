@@ -43,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 release.validate(self.package, self.sha, {**self.receipt, field: "incorrect"})
         with self.assertRaises(FileNotFoundError):
-            release.validate(self.root / "missing.tar", self.sha, self.receipt)
+            release.validate(self.root / "unavailable.tar", self.sha, self.receipt)
 
     def test_reject_bad_members_before_writing(self):
         names = sorted(self.contents)
