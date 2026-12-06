@@ -6,7 +6,6 @@
 <title>ثبت‌نام و ورود وکلا</title>
 <link rel="stylesheet" href="css/style.css?v=8.2">
 <link rel="stylesheet" href="css/persian-datepicker.css?v=1.1">
-<script src="js/platform-debug.js?v=1.0"></script>
 <style>
 .formField{margin:15px 0;text-align:right}
 .formField label{display:block;margin-bottom:8px;font-weight:bold}
@@ -362,46 +361,37 @@
 <footer>
 <p>پلتفرم خدمات حقوقی</p>
 <p>نسخه آزمایشی V9.0.1</p>
-<p>نسخه عیب‌یابی 9.0.1.12</p>
+<p>نسخه 9.0.1.12</p>
 </footer>
 <script>
-window.failedLawyerModules=[];
-function reportModuleFailure(path){
-window.failedLawyerModules.push(path);
+function reportModuleFailure(){
 const box=document.getElementById("moduleError");
+box.textContent="بخشی از صفحه آماده نشد. لطفاً صفحه را دوباره بارگذاری کنید.";
 box.hidden=false;
-box.textContent="خطا در بارگذاری فایل: "+window.failedLawyerModules.join(" | ");
 }
 function safeStartRegistration(){
 try{
-if(typeof startLawyerRegistration!=="function"){
-throw new Error("ماژول ثبت‌نام بارگذاری نشده است.");
-}
 startLawyerRegistration();
 }catch(error){
-const box=document.getElementById("moduleError");
-box.hidden=false;
-box.textContent="خطای شروع ثبت‌نام: "+error.message;
-if(window.PlatformDebug){
-window.PlatformDebug.run();
-}
+reportModuleFailure();
+console.error("Lawyer registration could not start",error);
 }
 }
 </script>
-<script src="js/config.js?v=9.0.1.3" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/platform-ui.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/common.js?v=8.0" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/persian-datepicker.js?v=1.0" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-license.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-inquiry.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-license-change.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-experience.js?v=9.0.1.3" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-validation.js?v=9.0.1.3" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-documents.js?v=8.1" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-verification.js?v=9.0.1" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-pdf.js?v=8.2" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-registration-data.js?v=1.0" onerror="reportModuleFailure(this.src)"></script>
-<script src="js/lawyer-auth.js?v=9.0.1.12" onerror="reportModuleFailure(this.src)"></script>
+<script src="js/config.js?v=9.0.1.3" onerror="reportModuleFailure()"></script>
+<script src="js/platform-ui.js?v=9.0.1" onerror="reportModuleFailure()"></script>
+<script src="js/common.js?v=8.0" onerror="reportModuleFailure()"></script>
+<script src="js/persian-datepicker.js?v=1.0" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-license.js?v=9.0.1" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-inquiry.js?v=9.0.1" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-license-change.js?v=9.0.1" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-experience.js?v=9.0.1.3" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-validation.js?v=9.0.1.3" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-documents.js?v=8.1" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-verification.js?v=9.0.1" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-pdf.js?v=8.2" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-registration-data.js?v=1.0" onerror="reportModuleFailure()"></script>
+<script src="js/lawyer-auth.js?v=9.0.1.12" onerror="reportModuleFailure()"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
 const start=document.getElementById("internshipLicenseIssueDate");
@@ -433,13 +423,6 @@ field.addEventListener("change",synchronizeDateLimits);
 synchronizeDateLimits();
 if(window.PersianDatepicker&&typeof window.PersianDatepicker.initialize==="function"){
 window.PersianDatepicker.initialize();
-}
-});
-window.addEventListener("load",function(){
-if(!window.PlatformDebug){
-const box=document.getElementById("moduleError");
-box.hidden=false;
-box.textContent="ماژول عیب‌یابی بارگذاری نشده است.";
 }
 });
 </script>
