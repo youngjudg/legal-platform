@@ -41,6 +41,104 @@ async function run(browser) {
             console.log("PASS resource failure and reload", file, failure);
         } finally { await context.close(); }
     }
+    await lateResponse(browser);
+    await preserveRecovery(browser);
+    await mixedVersions(browser);
+}
+
+async function lateResponse(browser) {
+    const context = await browser.newContext();
+    try {
+        const page = await context.newPage();
+        await page.clock.install();
+        let pending;
+        await page.route("**/consultation-state-v2.2.js?*", route => { pending = route; });
+        await page.goto(base + "consultation.html", {waitUntil:"commit"});
+        await page.locator("#consultationOperations").waitFor();
+        assert(await page.locator("#home button.primary").isDisabled());
+        await page.clock.fastForward(16000);
+        assert.equal(await page.locator("#consultationOperations").getAttribute("data-state"), "FAILED");
+        assert(pending, "Expected the state request to be held");
+        await pending.continue();
+        await page.waitForLoadState("load");
+        assert.equal(await page.locator("#consultationOperations").getAttribute("data-state"), "FAILED");
+        assert(await page.locator("#home button.primary").isDisabled());
+        console.log("PASS timeout stays failed after late response");
+    } finally { await context.close(); }
+}
+
+async function preserveRecovery(browser) {
+    for (const reserved of [false, true]) {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            await page.clock.install({time:new Date("2027-01-05T05:30:00Z")});
+            await page.goto(base + "consultation.html");
+            await page.evaluate(reserved => {
+                selectTopic(topics[0]);
+                selectType("متنی");
+                chooseLawyer(lawyers[0].id);
+                if (reserved) {
+                    document.querySelector("#bookingDate").value = "2027-01-05";
+                    document.querySelector("#bookingTime").value = "10:00";
+                    reserveBooking();
+                } else instantBooking();
+            }, reserved);
+            await page.locator("#acceptRules").check();
+            await page.locator("#payButton").click();
+            await page.locator("#payment button[onclick='paymentSuccess()']").click();
+            const receipt = await page.locator("#receiptContent").textContent();
+            const key = "legal_platform_demo_consultation_v43";
+            const saved = await page.evaluate(key => sessionStorage.getItem(key), key);
+            assert(saved);
+            const pattern = "**/consultation-demo-session.js?*";
+            await page.route(pattern, route => route.fulfill({status:503}));
+            await page.reload();
+            await page.evaluate(() => {
+                for (const name of ["instantBooking", "reserveBooking", "paymentSuccess", "enterRoom", "payForExtension"]) {
+                    if (window[name]() !== false) throw new Error("Operation not closed: " + name);
+                }
+            });
+            assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), saved);
+            await page.unroute(pattern);
+            await page.reload();
+            const initial = await page.evaluate(() => consultationPage.getSnapshot());
+            await page.evaluate(() => paymentSuccess());
+            const after = await page.evaluate(() => consultationPage.getSnapshot());
+            assert.equal(after.trackingCode, initial.trackingCode);
+            assert.deepEqual(after.reservation, initial.reservation);
+            assert.equal(await page.locator("#receiptContent").textContent(), receipt);
+            console.log("PASS preserved", reserved ? "scheduled reservation and receipt" : "immediate receipt");
+        } finally { await context.close(); }
+    }
+}
+
+async function mixedVersions(browser) {
+    const {execFileSync} = require("node:child_process");
+    const baseline = "0bb77fdf26ca8e0e6d9ea027f3edad05fdbb7613";
+    const old = file => execFileSync("git", ["show", baseline + ":" + file]);
+    for (const oldHtml of [false, true]) {
+        const context = await browser.newContext();
+        try {
+            const page = await context.newPage();
+            if (oldHtml) {
+                await page.route("**/consultation.html", route => route.fulfill({
+                    contentType:"text/html", body:old("consultation.html")
+                }));
+            } else {
+                await page.route("**/consultation-page.js?*", route => route.fulfill({
+                    contentType:"application/javascript", body:old("js/consultation-page.js")
+                }));
+            }
+            await page.goto(base + "consultation.html");
+            assert(await page.locator("#home button.primary").isDisabled());
+            assert.equal(await page.evaluate(() => window.instantBooking?.() ?? false), false);
+            await page.unrouteAll();
+            await page.reload();
+            assert.equal(await page.locator("#consultationOperations").getAttribute("data-state"), "READY");
+            console.log("PASS mixed versions and reload", oldHtml ? "old HTML" : "old JavaScript");
+        } finally { await context.close(); }
+    }
 }
 
 module.exports = {run};
