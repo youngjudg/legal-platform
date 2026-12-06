@@ -34,6 +34,11 @@ function readAllowlist(root, sha) {
     for (const page of runnablePages) {
         if (!files.includes(page)) throw new Error("Missing required page: " + page);
     }
+    if (!temporaryExceptions || Array.isArray(temporaryExceptions) || typeof temporaryExceptions !== "object" ||
+        Object.entries(temporaryExceptions).some(([file, reason]) =>
+            !files.includes(file) || typeof reason !== "string" || !reason.trim())) {
+        throw new Error("Invalid release exception metadata");
+    }
     return { files: [...files].sort(), temporaryExceptions };
 }
 
