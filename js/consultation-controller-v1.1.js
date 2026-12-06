@@ -22,7 +22,9 @@ function createConsultationControllerV11(
             checkSchedule:
                 options.checkSchedule,
 
-            precheckSchedule: true
+            precheckSchedule: true,
+
+            checkStart: options.checkBooking
 
         });
 
@@ -1254,6 +1256,10 @@ function createConsultationControllerV11(
 
     /* پرداخت آزمایشی تمدید */
 
+    function failExtensionPayment(requestId) {
+        return execute(() => manager.failExtensionPayment(requestId));
+    }
+
     function confirmExtensionPayment(
         requestId,
         paymentId
@@ -1566,6 +1572,7 @@ function createConsultationControllerV11(
         cancelExtension,
 
         confirmExtensionPayment,
+        failExtensionPayment,
 
         sendMessage,
 

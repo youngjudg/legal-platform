@@ -1,25 +1,38 @@
 "use strict";
 
-// Version 1.0
+// Version 1.1
 const CONSULTATION_DEMO_STORAGE_KEY = "legal_platform_demo_consultation_v43";
 
 function createConsultationDemoSession(options) {
     const { storage, owner } = options;
-    const clock = options.now || Date.now;
-    const version = 1;
-    const limit = 128;
+    const wallClock = options.now || Date.now;
+    const monotonic = options.monotonicNow ||
+        (options.now ? () => 0 : () => performance.now());
+    const version = 2;
+    const maxRecordLength = 1024 * 1024;
     const boundOwner = owner();
     const fingerprint = JSON.stringify([consultationTimeZone(), options.config || getConsultationConfig()]);
+    let effectiveTime = wallClock();
+    let lastMonotonic = monotonic();
     let actionTime = null;
     let controller;
     let events = [];
-    let writing = true;
+    let lastSavedTime = null;
+    let recoveryStatus = "available";
 
-    const setup = () => createConsultationControllerV11({ ...options, now: () => actionTime ?? clock() });
+    function readTime() {
+        const current = monotonic();
+        effectiveTime = Math.max(wallClock(), effectiveTime + Math.max(0, current - lastMonotonic));
+        lastMonotonic = current;
+        return Math.floor(effectiveTime);
+    }
+
+    const setup = () => createConsultationControllerV11({ ...options, now: () => actionTime ?? readTime() });
     const demoId = value => typeof value === "string" && /^TEST-[A-Z0-9-]{1,80}$/i.test(value);
     const integer = value => Number.isSafeInteger(value) && value >= 0;
     const flag = value => typeof value === "boolean";
     const none = [];
+    // The index is the versioned opcode. Append only, or bump the format version.
     const rules = {
         beginConsultation: none, selectTopic: [value => topics.includes(value)],
         selectType: [value => ["متنی", "صوتی", "تصویری"].includes(value)],
@@ -31,14 +44,16 @@ function createConsultationDemoSession(options) {
         startSession: none, startReservedSession: [flag, flag], endSession: none,
         requestExtension: [integer, flag], notifyLawyerAvailable: [integer],
         approveExtension: [integer], rejectExtension: [integer], cancelExtension: [integer],
-        confirmExtensionPayment: [integer, demoId], submitReview: [integer], reset: none
+        confirmExtensionPayment: [integer, demoId], submitReview: [integer], reset: none,
+        failExtensionPayment: [integer]
     };
+    const commands = Object.keys(rules);
 
     function clear() {
         try {
             storage.removeItem(CONSULTATION_DEMO_STORAGE_KEY);
         } catch {
-            // The demonstration remains usable with storage blocked.
+            recoveryStatus = "unavailable";
         }
     }
 
@@ -60,28 +75,42 @@ function createConsultationDemoSession(options) {
     }
 
     function restore() {
+        let raw;
         try {
-            const raw = storage.getItem(CONSULTATION_DEMO_STORAGE_KEY);
-            if (!raw) return;
-            if (raw.length > 32768) throw new Error("Oversized demo record");
+            raw = storage.getItem(CONSULTATION_DEMO_STORAGE_KEY);
+        } catch {
+            recoveryStatus = "unavailable";
+            return;
+        }
+        if (!raw) return;
+
+        try {
+            if (raw.length > maxRecordLength) throw new Error("Oversized demo record");
             const saved = JSON.parse(raw);
             if (saved?.version !== version || saved.owner !== boundOwner || saved.fingerprint !== fingerprint ||
-                !Array.isArray(saved.events) || saved.events.length > limit) {
+                !integer(saved.watermark) || !Array.isArray(saved.events)) {
                 throw new Error("Invalid demo record");
             }
 
-            const currentTime = clock();
-            let previousTime = 0;
+            let time = 0;
             for (const event of saved.events) {
-                if (!Array.isArray(event) || event.length !== 4) throw new Error("Invalid demo event");
-                const [name, args, time, accepted] = event;
-                if (!validArgs(name, args) || !integer(time) || time < previousTime ||
-                    time > currentTime || !flag(accepted)) throw new Error("Invalid demo command");
+                if (!Array.isArray(event) || event.length < 3 || event.length > 4) {
+                    throw new Error("Invalid demo event");
+                }
+                const [opcode, payload, delta, rejected] = event;
+                const name = commands[opcode];
+                const args = payload === 0 ? [] : payload;
+                if (!integer(opcode) || !validArgs(name, args) || !integer(delta) ||
+                    !integer(time + delta) || time + delta > saved.watermark ||
+                    (event.length === 4 && rejected !== 0)) throw new Error("Invalid demo command");
+                time += delta;
                 actionTime = time;
-                if (invoke(name, args) !== accepted) throw new Error("Inconsistent demo command");
-                previousTime = time;
+                if (invoke(name, args) !== (event.length === 3)) throw new Error("Inconsistent demo command");
+                events.push({ name, args, time, accepted: event.length === 3 });
             }
-            events = saved.events;
+            lastSavedTime = saved.watermark;
+            effectiveTime = Math.max(effectiveTime, saved.watermark);
+            lastMonotonic = monotonic();
         } catch {
             controller = setup();
             events = [];
@@ -91,9 +120,35 @@ function createConsultationDemoSession(options) {
         }
     }
 
+    function persist(time) {
+        let previousTime = 0;
+        const encoded = events.map(event => {
+            const tuple = [commands.indexOf(event.name), event.args.length ? event.args : 0,
+                event.time - previousTime];
+            previousTime = event.time;
+            if (!event.accepted) tuple.push(0);
+            return tuple;
+        });
+        try {
+            const raw = JSON.stringify({ version, owner: boundOwner, fingerprint, watermark: time, events: encoded });
+            if (raw.length > maxRecordLength) throw new Error("Demo recovery capacity exceeded");
+            storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, raw);
+            lastSavedTime = time;
+            recoveryStatus = "available";
+        } catch {
+            // setItem is atomic. Keep the last valid record and warn that it is stale.
+            recoveryStatus = "unavailable";
+        }
+    }
+
+    function durableState() {
+        const { snapshotAt, remainingSeconds, elapsedSeconds, warning, controllerRevision, revision,
+            ...state } = controller.getSnapshot();
+        return JSON.stringify(state);
+    }
+
     controller = setup();
     restore();
-    controller.tick();
 
     function record(name, args, reviewText) {
         if (owner() !== boundOwner) {
@@ -101,25 +156,17 @@ function createConsultationDemoSession(options) {
             return false;
         }
         if (!validArgs(name, args)) return false;
-        actionTime = clock();
+        actionTime = readTime();
         try {
+            const before = durableState();
             const accepted = invoke(name, args, reviewText);
-            if (name === "reset" && accepted) {
-                events = [];
-                writing = true;
-                clear();
-            } else if (writing && events.length < limit) {
-                events.push([name, args, actionTime, accepted]);
-                try {
-                    storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, JSON.stringify({
-                        version, owner: boundOwner, fingerprint, events
-                    }));
-                } catch {
-                    clear();
-                }
-            } else {
-                writing = false;
-                clear();
+            if (before !== durableState()) {
+                const event = { name, args, time: actionTime, accepted };
+                // Invoicing has no timer-based state transitions. Only the last
+                // contiguous setting of the rules checkbox affects the workflow.
+                if (name === "acceptRules" && events.at(-1)?.name === name) events.pop();
+                events.push(event);
+                persist(actionTime);
             }
             return accepted;
         } finally {
@@ -127,15 +174,31 @@ function createConsultationDemoSession(options) {
         }
     }
 
-    const facade = { ...controller };
-    for (const name of Object.keys(rules)) {
+    function tick() {
+        if (owner() !== boundOwner) {
+            clear();
+            return controller.getSnapshot();
+        }
+        actionTime = readTime();
+        try {
+            if (events.length && lastSavedTime !== actionTime) persist(actionTime);
+            return controller.tick();
+        } finally {
+            actionTime = null;
+        }
+    }
+
+    const facade = { ...controller, tick, getRecoveryStatus: () => recoveryStatus };
+    for (const name of commands) {
         facade[name] = (...args) => {
             if (name === "selectLawyer") args = [args[0]?.id];
             if (name === "submitReview") return record(name, [args[0]], args[1]);
             return record(name, args);
         };
     }
+
+    tick();
     return Object.freeze(facade);
 }
 
-// END consultation-demo-session.js V1.0
+// END consultation-demo-session.js V1.1

@@ -304,6 +304,7 @@ function createConsultationStateManagerV22(
     let reviewState = R.NOT_AVAILABLE;
 
     let trackingCode = "";
+    let receipt = null;
     let lawyerId = "";
     let reservation = null;
 
@@ -1054,6 +1055,7 @@ function createConsultationStateManagerV22(
         }
 
         trackingCode = normalizedCode;
+        receipt = { paidAt: time, status: immediate ? S.PAID : S.RESERVED };
 
         usedPaymentIds.add(
             normalizedPaymentId
@@ -1110,6 +1112,19 @@ function createConsultationStateManagerV22(
         return true;
     }
 
+    function canStartInCalendar(time) {
+        if (typeof options.checkStart !== "function") return true;
+        try {
+            return options.checkStart({
+                lawyerId,
+                start: time,
+                end: addTime(time, config.initialDurationMinutes * 60000)
+            }) === true;
+        } catch {
+            return false;
+        }
+    }
+
     function startSession() {
         const time = readTime();
 
@@ -1119,7 +1134,8 @@ function createConsultationStateManagerV22(
             !isPlatformDemo() ||
             state !== S.PAID ||
             !trackingCode ||
-            !lawyerId
+            !lawyerId ||
+            !canStartInCalendar(time)
         ) {
             return false;
         }
@@ -1144,7 +1160,8 @@ function createConsultationStateManagerV22(
             reservation.startedAt !== null ||
             customerReady !== true ||
             lawyerReady !== true ||
-            time < reservation.scheduledAt
+            time < reservation.scheduledAt ||
+            !canStartInCalendar(time)
         ) {
             return false;
         }
@@ -1387,6 +1404,7 @@ function createConsultationStateManagerV22(
 
         extensionRequest.approvedAt = time;
 
+        extensionRequest.paymentStatus = "pending";
         extensionRequest.paymentDeadline =
             paymentDeadline;
 
@@ -1467,6 +1485,20 @@ function createConsultationStateManagerV22(
     }
 
     /* پرداخت آزمایشی تمدید */
+
+    function failExtensionPayment(requestId) {
+        const time = readTime();
+        tickAt(time);
+        if (!isPlatformDemo() || !matchesExtensionRequest(requestId) ||
+            extensionState !== E.AWAITING_PAYMENT ||
+            extensionRequest.paymentStatus === "failed") {
+            return false;
+        }
+
+        extensionRequest.paymentStatus = "failed";
+        record("extension_demo_payment_failed", { requestId }, time);
+        return true;
+    }
 
     function confirmExtensionPayment(
         requestId,
@@ -1550,6 +1582,7 @@ function createConsultationStateManagerV22(
 
         extensionWindowDeadline = null;
 
+        extensionRequest.paymentStatus = "paid";
         extensionRequest.paidAt = time;
         extensionRequest.finishedAt = time;
         extensionRequest.reason = "paid";
@@ -1906,6 +1939,7 @@ function createConsultationStateManagerV22(
             extensionState,
             reviewState,
             trackingCode,
+            receipt: receipt ? { ...receipt } : null,
             lawyerId,
             revision,
             reservation: reservation
@@ -2002,6 +2036,7 @@ function createConsultationStateManagerV22(
         reviewState = R.NOT_AVAILABLE;
 
         trackingCode = "";
+        receipt = null;
         lawyerId = "";
         reservation = null;
 
@@ -2053,6 +2088,7 @@ function createConsultationStateManagerV22(
         rejectExtension,
         cancelExtension,
         confirmExtensionPayment,
+        failExtensionPayment,
         submitReview,
         canSendMessage,
         hasPaymentBarrier,
