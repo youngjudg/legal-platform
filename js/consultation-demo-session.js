@@ -116,7 +116,10 @@ function createConsultationDemoSession(options) {
                 events.push({ name, args, time, accepted: event.length === 3 });
             }
             lastSavedTime = saved.watermark;
-            lastSavedRecord = raw;
+            lastSavedRecord = JSON.stringify({
+                version, dirty: 0, owner: boundOwner, fingerprint,
+                watermark: saved.watermark, events: saved.events
+            });
             effectiveTime = Math.max(effectiveTime, saved.watermark);
             lastMonotonic = monotonic();
         } catch {

@@ -215,6 +215,8 @@ test("failed payment checkpoint writes cannot restore a payable stale state", ()
         let api = fresh();
         invoice(api);
         assert(api.acceptRules(true) && api.beginPayment());
+        raw = JSON.stringify(JSON.parse(raw), null, 2);
+        api = fresh();
         storageBlocked = true;
         assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
         assert.equal(api.getSnapshot().state, "payment");
