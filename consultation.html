@@ -46,6 +46,15 @@
     ذخیرهٔ وضعیت مشاوره در دسترس نیست. اگر صفحه را دوباره بار کنید، آخرین تغییرات ممکن است از دست بروند.
 </p>
 
+<div>
+<p id="consultationStartupStatus" role="status" aria-live="polite">در حال آماده‌سازی بخش مشاوره…</p>
+<button id="consultationReload" type="button" onclick="location.reload()">بارگذاری مجدد صفحه</button>
+<a href="customer.html">بازگشت به محیط مشتریان</a>
+</div>
+
+<fieldset id="consultationOperations" data-state="LOADING" disabled style="border:0;margin:0;padding:0;min-width:0">
+<legend hidden>کنترل‌های مشاوره</legend>
+
 <!-- صفحه اصلی مشاوره -->
 
 <section id="home" class="page active">
@@ -757,6 +766,7 @@
 
 </section>
 
+</fieldset>
 </main>
 
 
@@ -785,29 +795,69 @@
 </footer>
 
 
+<script>
+window.consultationStartup = (() => {
+    const controls = document.getElementById("consultationOperations");
+    const status = document.getElementById("consultationStartupStatus");
+    const loading = () => controls.dataset.state === "LOADING";
+    const deadline = performance.now() + 15000;
+    const timeout = setTimeout(fail, 15000);
+
+    function fail() {
+        if (!loading()) return;
+        clearTimeout(timeout);
+        controls.dataset.state = "FAILED";
+        status.textContent = "بخش مشاوره آماده نشد. لطفاً صفحه را دوباره بارگذاری کنید.";
+        console.error("[CONSULTATION_INIT_FAILED] Consultation initialization failed.");
+    }
+
+    window.addEventListener("error", event => {
+        if (event.target instanceof HTMLScriptElement && event.target.hasAttribute("data-consultation-required")) fail();
+        if (event.filename && Array.from(document.querySelectorAll("script[data-consultation-required]"))
+            .some(script => script.src === event.filename)) fail();
+    }, true);
+
+    return Object.freeze({
+        loading,
+        ready: () => controls.dataset.state === "READY",
+        fail,
+        finish() {
+            if (performance.now() >= deadline) fail();
+            if (!loading()) return false;
+            clearTimeout(timeout);
+            controls.dataset.state = "READY";
+            controls.disabled = false;
+            status.textContent = "";
+            status.parentElement.hidden = true;
+            return true;
+        }
+    });
+})();
+</script>
+
 <!-- تنظیمات مرکزی پلتفرم -->
 
-<script src="js/config.js?v=9.0.1"></script>
+<script defer data-consultation-required src="js/config.js?v=9.0.1"></script>
 
-<script src="js/platform-ui.js?v=9.0.1"></script>
+<script defer src="js/platform-ui.js?v=9.0.1"></script>
 
 
 <!-- داده‌های آزمایشی -->
 
-<script src="js/data.js?v=6.4"></script>
+<script defer data-consultation-required src="js/data.js?v=6.4"></script>
 
 
 <!-- ماژول‌های ارتقایافته -->
 
-<script src="js/common.js?v=9.0.3"></script>
+<script defer data-consultation-required src="js/common.js?v=9.0.3"></script>
 
-<script src="js/session.js?v=7.3"></script>
-<script src="js/consultation-state-v2.2.js?v=2.2"></script>
-<script src="js/consultation-controller-v1.1.js?v=1.1"></script>
-<script src="js/consultation-demo-schedule.js?v=1.0"></script>
-<script src="js/consultation-demo-session.js?v=1.1"></script>
-<script src="js/consultation-catalog.js?v=1.0"></script>
-<script src="js/consultation-page.js?v=1.1"></script>
+<script defer data-consultation-required src="js/session.js?v=7.3"></script>
+<script defer data-consultation-required src="js/consultation-state-v2.2.js?v=2.2"></script>
+<script defer data-consultation-required src="js/consultation-controller-v1.1.js?v=1.1"></script>
+<script defer data-consultation-required src="js/consultation-demo-schedule.js?v=1.0"></script>
+<script defer data-consultation-required src="js/consultation-demo-session.js?v=1.1"></script>
+<script defer data-consultation-required src="js/consultation-catalog.js?v=1.0"></script>
+<script defer data-consultation-required src="js/consultation-page.js?v=1.2" integrity="sha256-1I27vHnRtF9sjm3EtWpuyVRwLCORpTE1RDr+MWVHEGw="></script>
 
 </body>
 

@@ -93,6 +93,44 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Invalid manifest"):
                     release.validate(package, self.sha, forged)
 
+    def test_strict_manifest_contract(self):
+        manifest = json.loads(self.contents[release.MANIFEST])
+        original = json.dumps(manifest)
+        cases = {
+            "duplicate root": '{"version":0,' + original[1:],
+            "duplicate entry": original.replace('"path":', '"path":"discarded","path":', 1),
+            "duplicate nested": original.replace('"temporaryExceptions": {}',
+                                                   '"temporaryExceptions":{"x":0,"x":1}'),
+            "non-object": "[]",
+            "malformed": "{",
+        }
+        for value in (True, "1", 1.0, -1, None, [], {}, float("nan"), float("inf"), -float("inf"),
+                      release.MAX_BYTES + 1):
+            modified = json.loads(original)
+            modified["files"][0]["size"] = value
+            cases[repr(value)] = json.dumps(modified)
+        modified = json.loads(original)
+        modified["files"][0]["size"] = float(modified["files"][0]["size"])
+        cases["numerically equal float"] = json.dumps(modified)
+        for field in ("version", "sourceSha", "temporaryExceptions", "files"):
+            modified = json.loads(original)
+            del modified[field]
+            cases["missing " + field] = json.dumps(modified)
+        cases["extra root"] = json.dumps({**manifest, "extra": 1})
+        for i, (name, data) in enumerate(cases.items()):
+            with self.subTest(case=name):
+                package = self.root / f"strict-{i}.tar"
+                raw = data.encode()
+                with tarfile.open(package, "w", format=tarfile.USTAR_FORMAT) as archive:
+                    for path, block in sorted(self.contents.items()):
+                        release.add_file(archive, path, raw if path == release.MANIFEST else block)
+                receipt = {**self.receipt, "package": release.digest(package.read_bytes()),
+                           "manifest": release.digest(raw)}
+                target = self.root / f"strict-output-{i}"
+                with self.assertRaises(ValueError):
+                    release.validate(package, self.sha, receipt, target)
+                self.assertFalse(target.exists())
+
     def test_run_metadata(self):
         metadata = {"id": 321, "name": "pages-candidate-123-1", "expired": False,
                     "workflow_run": {"id": 123, "head_sha": self.sha}}
