@@ -181,3 +181,52 @@ test("new controller path offers all three baseline prices and a stable dated re
         }
     `);
 });
+
+test("non-coalescible payment transitions replay past the former limit and blocked reads are visible", () => {
+    scenario(`
+        let api = fresh();
+        invoice(api);
+        assert(api.acceptRules(true) && api.beginPayment());
+        for (let i = 0; i < 300; i++) {
+            now += 1;
+            assert(api.failPayment());
+            assert(api.retryPayment());
+        }
+        assert(JSON.parse(raw).events.length > 600);
+        api = fresh();
+        assert.equal(api.getSnapshot().state, "payment");
+        assert(api.confirmPayment("TEST-1", "TEST-PAY-1"));
+        assert(api.startSession());
+        const inaccessible = createConsultationDemoSession({ ...options, storage: null });
+        assert.equal(inaccessible.getRecoveryStatus(), "unavailable");
+        invoice(inaccessible);
+        assert.equal(inaccessible.getSnapshot().state, "invoice");
+    `);
+});
+
+test("failed payment checkpoint writes cannot restore a payable stale state", () => {
+    scenario(`
+        const write = storage.setItem;
+        let allowOnlyMarker = false;
+        storage.setItem = (key, value) => {
+            if (allowOnlyMarker && JSON.parse(value).dirty !== 1) throw Error("QuotaExceededError");
+            write(key, value);
+        };
+        let api = fresh();
+        invoice(api);
+        assert(api.acceptRules(true) && api.beginPayment());
+        storageBlocked = true;
+        assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
+        assert.equal(api.getSnapshot().state, "payment");
+        assert.equal(api.getRecoveryStatus(), "unavailable");
+        storageBlocked = false;
+        allowOnlyMarker = true;
+        assert(api.confirmPayment("TEST-1", "TEST-PAY-1"));
+        assert.equal(api.getRecoveryStatus(), "unavailable");
+        assert.equal(JSON.parse(raw).dirty, 1);
+        api = fresh();
+        assert.equal(api.getSnapshot().state, "idle");
+        assert.equal(api.getRecoveryStatus(), "unavailable");
+        assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
+    `);
+});

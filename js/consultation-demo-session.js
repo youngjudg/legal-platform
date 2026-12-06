@@ -18,6 +18,7 @@ function createConsultationDemoSession(options) {
     let controller;
     let events = [];
     let lastSavedTime = null;
+    let lastSavedRecord = null;
     let recoveryStatus = "available";
 
     function readTime() {
@@ -92,6 +93,12 @@ function createConsultationDemoSession(options) {
                 throw new Error("Invalid demo record");
             }
 
+            if (saved.dirty === 1) {
+                recoveryStatus = "unavailable";
+                return;
+            }
+            if (saved.dirty !== 0) throw new Error("Invalid demo record marker");
+
             let time = 0;
             for (const event of saved.events) {
                 if (!Array.isArray(event) || event.length < 3 || event.length > 4) {
@@ -109,6 +116,7 @@ function createConsultationDemoSession(options) {
                 events.push({ name, args, time, accepted: event.length === 3 });
             }
             lastSavedTime = saved.watermark;
+            lastSavedRecord = raw;
             effectiveTime = Math.max(effectiveTime, saved.watermark);
             lastMonotonic = monotonic();
         } catch {
@@ -130,14 +138,28 @@ function createConsultationDemoSession(options) {
             return tuple;
         });
         try {
-            const raw = JSON.stringify({ version, owner: boundOwner, fingerprint, watermark: time, events: encoded });
+            const raw = JSON.stringify({ version, dirty: 0, owner: boundOwner, fingerprint, watermark: time, events: encoded });
             if (raw.length > maxRecordLength) throw new Error("Demo recovery capacity exceeded");
             storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, raw);
             lastSavedTime = time;
+            lastSavedRecord = raw;
             recoveryStatus = "available";
         } catch {
             // setItem is atomic. Keep the last valid record and warn that it is stale.
             recoveryStatus = "unavailable";
+        }
+    }
+
+    function markPaymentInProgress() {
+        if (!lastSavedRecord) return true;
+        try {
+            // Reserve no additional bytes. A failed final write must not leave
+            // a payable, stale checkpoint that can be replayed as current.
+            storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, lastSavedRecord.replace('"dirty":0', '"dirty":1'));
+            return true;
+        } catch {
+            recoveryStatus = "unavailable";
+            return false;
         }
     }
 
@@ -159,6 +181,8 @@ function createConsultationDemoSession(options) {
         actionTime = readTime();
         try {
             const before = durableState();
+            const payment = name === "confirmPayment" || name === "confirmExtensionPayment";
+            if (payment && !markPaymentInProgress()) return false;
             const accepted = invoke(name, args, reviewText);
             if (before !== durableState()) {
                 const event = { name, args, time: actionTime, accepted };
@@ -167,6 +191,8 @@ function createConsultationDemoSession(options) {
                 if (name === "acceptRules" && events.at(-1)?.name === name) events.pop();
                 events.push(event);
                 persist(actionTime);
+            } else if (events.length && (payment || lastSavedTime !== actionTime)) {
+                persist(actionTime);
             }
             return accepted;
         } finally {
@@ -174,7 +200,7 @@ function createConsultationDemoSession(options) {
         }
     }
 
-    function tick() {
+    function readStatus(read) {
         if (owner() !== boundOwner) {
             clear();
             return controller.getSnapshot();
@@ -182,13 +208,15 @@ function createConsultationDemoSession(options) {
         actionTime = readTime();
         try {
             if (events.length && lastSavedTime !== actionTime) persist(actionTime);
-            return controller.tick();
+            return read();
         } finally {
             actionTime = null;
         }
     }
 
-    const facade = { ...controller, tick, getRecoveryStatus: () => recoveryStatus };
+    const tick = () => readStatus(controller.tick);
+    const getSnapshot = () => actionTime === null ? readStatus(controller.getSnapshot) : controller.getSnapshot();
+    const facade = { ...controller, tick, getSnapshot, getRecoveryStatus: () => recoveryStatus };
     for (const name of commands) {
         facade[name] = (...args) => {
             if (name === "selectLawyer") args = [args[0]?.id];
