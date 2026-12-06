@@ -69,21 +69,54 @@ def add_file(archive, name, data):
     archive.addfile(member, io.BytesIO(data))
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, "Duplicate manifest key")
+        result[key] = value
+    return result
+
+
+def reject_constant(_value):
+    raise ValueError("Nonstandard JSON constant")
+
+
+def read_manifest(raw, sha):
+    manifest = json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant)
+    require(isinstance(manifest, dict) and
+            set(manifest) == {"version", "sourceSha", "temporaryExceptions", "files"},
+            "Invalid manifest fields")
+    require(type(manifest["version"]) is int and manifest["version"] == 1, "Invalid manifest version")
+    require(isinstance(manifest["sourceSha"], str) and manifest["sourceSha"] == sha,
+            "Invalid manifest source SHA")
+    require(manifest["temporaryExceptions"] == {} and isinstance(manifest["files"], list),
+            "Invalid manifest release files")
+    for entry in manifest["files"]:
+        require(isinstance(entry, dict) and set(entry) == {"path", "size", "sha256"},
+                "Invalid manifest file fields")
+        require(isinstance(entry["path"], str) and PATH.fullmatch(entry["path"]),
+                "Invalid manifest path")
+        require(type(entry["size"]) is int and 0 <= entry["size"] <= MAX_BYTES,
+                "Invalid manifest file size")
+        require(isinstance(entry["sha256"], str) and re.fullmatch(r"[a-f0-9]{64}", entry["sha256"]),
+                "Invalid manifest file hash")
+    return manifest
+
+
 def validate(package, sha, receipt=None, destination=None):
     files = allowlist(sha)
     raw, contents = read_package(package, files)
     evidence = {"sha": sha, "package": digest(raw), "manifest": digest(contents[MANIFEST])}
     if receipt is not None:
         require(evidence == receipt, "Package or manifest does not match trusted evidence")
+    manifest = read_manifest(contents[MANIFEST], sha)
     expected = []
     for name in files:
         data = contents[name]
         require(not SECRET.search(data), "Potential credentials in package")
         require(data == git("show", f"{sha}:{name}"), "Contents differ from reviewed source")
         expected.append({"path": name, "size": len(data), "sha256": digest(data)})
-    manifest = json.loads(contents[MANIFEST])
-    require(type(manifest.get("version")) is int and manifest ==
-            {"version": 1, "sourceSha": sha, "temporaryExceptions": {}, "files": expected},
+    require(manifest["files"] == expected,
             "Invalid manifest")
     if destination:
         destination.mkdir(exist_ok=False)
