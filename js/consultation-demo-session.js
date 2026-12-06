@@ -25,6 +25,7 @@ function createConsultationDemoSession(options) {
     let restoredCheckpoint;
 
     function freezeRecovery() {
+        if (recoveryTrust === "UNCERTAIN") return;
         recoveryStatus = "unavailable";
         recoveryTrust = "UNCERTAIN";
         options.onRecoveryFailure?.();
@@ -217,7 +218,7 @@ function createConsultationDemoSession(options) {
 
     function record(name, args, reviewText) {
         if (owner() !== boundOwner) {
-            clear();
+            readStatus(controller.getSnapshot);
             return false;
         }
         if (recoveryTrust !== "VERIFIED" || !validArgs(name, args)) return false;
