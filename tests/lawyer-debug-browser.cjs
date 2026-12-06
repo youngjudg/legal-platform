@@ -55,14 +55,52 @@ async function requiredModuleFailure(browser) {
         await page.locator('button[onclick="safeStartRegistration()"]').click();
         assert.equal(await page.locator("#moduleError").innerText(), publicMessage);
     });
+}
+
+async function safePublicDiagnostics(browser) {
     await withPage(browser, async page => {
+        const markers = [
+            "IDENTITY", "NATIONAL_ID", "PHONE", "CASE", "DOCUMENT", "PAYMENT",
+            "SESSION", "AUTH_TOKEN", "MESSAGE", "STACK", "CAUSE", "NESTED"
+        ].map(label => "FAKE_DIAGNOSTIC_" + label);
+        const browserMessages = [];
+        const pageErrors = [];
+        page.on("console", event => browserMessages.push(event.text()));
+        page.on("pageerror", error => pageErrors.push(error.message));
+        await page.addInitScript(() => {
+            window.capturedDiagnostics = [];
+            for (const method of ["log", "error", "warn", "info", "debug", "table", "trace", "dir"]) {
+                const original = console[method].bind(console);
+                console[method] = (...args) => {
+                    // Record object type as well: JSON serialization can omit Error fields.
+                    capturedDiagnostics.push([method, ...args.map(arg =>
+                        typeof arg === "string" ? arg : "<" + typeof arg + ">")]);
+                    original(...args);
+                };
+            }
+        });
         assert((await page.goto(base + "lawyer-auth.html")).ok());
-        await page.evaluate(message => {
-            startLawyerRegistration = () => { throw new Error(message); };
-        }, syntheticError);
+        await page.evaluate(markers => {
+            const error = new Error(markers.slice(0, 9).join(" "), {
+                cause: {message: markers[10], nested: {secret: markers[11]}}
+            });
+            error.stack = markers[9];
+            startLawyerRegistration = () => { throw error; };
+            if (!registerPlatformBackGuard("home", () => { throw error; })) throw new Error("Missing guard fixture");
+            if (checkPlatformBackGuard() !== false) throw new Error("Guard should deny navigation");
+            if (showPage(markers[0]) !== false) throw new Error("Unknown page should be rejected");
+        }, markers);
         await page.locator('button[onclick="safeStartRegistration()"]').click();
         assert.equal(await page.locator("#moduleError").innerText(), publicMessage);
-        assert(!(await page.locator("body").innerText()).includes(syntheticError));
+        const diagnostics = await page.evaluate(() => capturedDiagnostics);
+        const observed = JSON.stringify([diagnostics, browserMessages, pageErrors, await page.locator("body").innerText()]);
+        assert(!markers.some(marker => observed.includes(marker)), "Synthetic marker escaped to Console or UI");
+        assert.deepEqual(pageErrors, []);
+        assert.deepEqual(diagnostics, [
+            ["error", "[PLATFORM_BACK_GUARD_FAILED] Platform back guard failed."],
+            ["warn", "[PLATFORM_INVALID_PAGE] Invalid platform page."],
+            ["error", "[LAWYER_REGISTRATION_START_FAILED] Lawyer registration could not start."]
+        ]);
     });
 }
 
@@ -87,7 +125,7 @@ async function developmentOptIn(browser) {
 }
 
 async function run(browser, development = false) {
-    const checks = [defaultIsolation, absentDebug, requiredModuleFailure];
+    const checks = [defaultIsolation, absentDebug, requiredModuleFailure, safePublicDiagnostics];
     if (development) checks.push(developmentOptIn);
     for (const check of checks) {
         await check(browser);
