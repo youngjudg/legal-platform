@@ -20,7 +20,11 @@ function createConsultationControllerV11(
             now: options.now,
 
             checkSchedule:
-                options.checkSchedule
+                options.checkSchedule,
+
+            precheckSchedule: true,
+
+            checkStart: options.checkBooking
 
         });
 
@@ -690,7 +694,8 @@ function createConsultationControllerV11(
 
                 !hasConsistentLawyer(state) ||
 
-                lawyerAvailable !== true
+                lawyerAvailable !== true ||
+                !canUseBookingSlot(state.lawyerId, state.snapshotAt)
 
             ) {
 
@@ -724,6 +729,19 @@ function createConsultationControllerV11(
     }
 
 
+    function canUseBookingSlot(lawyerId, start) {
+        if (!options.checkBooking) return true;
+        try {
+            return options.checkBooking({
+                lawyerId,
+                start,
+                end: start + initialDurationMinutes * 60000
+            }) === true;
+        } catch {
+            return false;
+        }
+    }
+
     /* انتخاب مشاوره رزروشده ـ V1.1 */
 
     function bookReserved(scheduledAt) {
@@ -739,6 +757,7 @@ function createConsultationControllerV11(
 
                 !hasConsistentLawyer(state) ||
 
+                !canUseBookingSlot(state.lawyerId, scheduledAt) ||
                 !manager.setReservation(
                     scheduledAt
                 )
@@ -1237,6 +1256,10 @@ function createConsultationControllerV11(
 
     /* پرداخت آزمایشی تمدید */
 
+    function failExtensionPayment(requestId) {
+        return execute(() => manager.failExtensionPayment(requestId));
+    }
+
     function confirmExtensionPayment(
         requestId,
         paymentId
@@ -1549,6 +1572,7 @@ function createConsultationControllerV11(
         cancelExtension,
 
         confirmExtensionPayment,
+        failExtensionPayment,
 
         sendMessage,
 

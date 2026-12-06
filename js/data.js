@@ -123,3 +123,9 @@ const lawyers = [
         ]
     }
 ];
+function getConsultationDemoPrice(lawyer, consultationType) {
+    if (!lawyer || !Number.isFinite(lawyer.price) || lawyer.price < 0) return NaN;
+    if (consultationType === "صوتی") return lawyer.price + 100000;
+    if (consultationType === "تصویری") return lawyer.price + 200000;
+    return lawyer.price;
+}

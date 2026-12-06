@@ -1,5 +1,5 @@
 // ماژول مدیریت نشست آزمایشی کاربران
-// Version 7.2
+// Version 7.3
 
 const SESSION_KEY = "legal_platform_demo_session";
 const CUSTOMER_KEY = "legal_platform_demo_customer";
@@ -56,6 +56,8 @@ function createSession(customer) {
         customerId: customer.id,
 
         role: "customer",
+
+        consultationScope: crypto.randomUUID(),
 
         loginAt: Date.now(),
 
@@ -133,7 +135,12 @@ function getCurrentCustomer() {
 
 function clearSession() {
 
-    sessionStorage.removeItem(SESSION_KEY);
+    try {
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem("legal_platform_demo_consultation_v43");
+    } catch {
+        // Access to tab storage may be blocked by the browser.
+    }
 
 }
 
