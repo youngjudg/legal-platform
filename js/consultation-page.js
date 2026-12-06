@@ -1,6 +1,6 @@
 "use strict";
 
-// Version 1.1
+// Version 1.2
 const consultationStartup = window.consultationStartup;
 let initialConsultationOwner;
 let consultationPage;
@@ -507,4 +507,4 @@ window.addEventListener("pagehide", () => {
     consultationTimer = null;
 });
 
-// END consultation-page.js V1.1
+// END consultation-page.js V1.2
