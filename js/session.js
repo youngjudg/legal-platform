@@ -135,8 +135,12 @@ function getCurrentCustomer() {
 
 function clearSession() {
 
-    sessionStorage.removeItem(SESSION_KEY);
-    sessionStorage.removeItem("legal_platform_demo_consultation_v43");
+    try {
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem("legal_platform_demo_consultation_v43");
+    } catch {
+        // Access to tab storage may be blocked by the browser.
+    }
 
 }
 

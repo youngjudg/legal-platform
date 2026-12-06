@@ -42,6 +42,9 @@
 
 
 <p id="consultationNotice" class="description" role="status"></p>
+<p id="consultationRecoveryStatus" class="notice" role="status" hidden>
+    ذخیرهٔ وضعیت مشاوره در دسترس نیست. اگر صفحه را دوباره بار کنید، آخرین تغییرات ممکن است از دست بروند.
+</p>
 
 <!-- صفحه اصلی مشاوره -->
 
@@ -650,7 +653,8 @@
 <h2>پرداخت آزمایشی تمدید</h2>
 <p id="extensionPaymentStatus" role="status"></p>
 <button id="extensionPaymentConfirm" onclick="payForExtension()">تأیید پرداخت آزمایشی</button>
-<button id="extensionPaymentFail" onclick="consultationNotice('پرداخت ناموفق بود. تا پایان مهلت می‌توانید دوباره تلاش کنید.')">شبیه‌سازی پرداخت ناموفق</button>
+<p id="extensionPaymentFailureNotice" role="status" hidden>پرداخت ناموفق بود. تا پایان مهلت می‌توانید دوباره تلاش کنید.</p>
+<button id="extensionPaymentFail" onclick="failDemoExtensionPayment()">شبیه‌سازی پرداخت ناموفق</button>
 <button onclick="respondToExtension('cancelExtension')">لغو تمدید</button>
 </section>
 
@@ -801,9 +805,9 @@
 <script src="js/consultation-state-v2.2.js?v=2.2"></script>
 <script src="js/consultation-controller-v1.1.js?v=1.1"></script>
 <script src="js/consultation-demo-schedule.js?v=1.0"></script>
-<script src="js/consultation-demo-session.js?v=1.0"></script>
+<script src="js/consultation-demo-session.js?v=1.1"></script>
 <script src="js/consultation-catalog.js?v=1.0"></script>
-<script src="js/consultation-page.js?v=1.0"></script>
+<script src="js/consultation-page.js?v=1.1"></script>
 
 </body>
 

@@ -1,15 +1,23 @@
 "use strict";
 
-// Version 1.0
+// Version 1.1
 const consultationSchedule = createConsultationDemoSchedule(getConsultationDemoBlocks);
 const consultationOwner = () => {
     const session = getSession();
     if (!session || !isLoggedIn()) return "guest";
     return typeof session.consultationScope === "string" ? session.consultationScope : "legacy-" + session.loginAt;
 };
+function readConsultationStorage() {
+    try {
+        return sessionStorage;
+    } catch {
+        return null;
+    }
+}
+
 const initialConsultationOwner = consultationOwner();
 const consultationPage = createConsultationDemoSession({
-    storage: sessionStorage,
+    storage: readConsultationStorage(),
     owner: consultationOwner,
     checkBooking: consultationSchedule.checkBooking,
     checkSchedule: consultationSchedule.checkExtension
@@ -20,6 +28,7 @@ let consultationTimer = null;
 let renderedMessages = "";
 let selectedConsultationRating = 0;
 let previousConsultationState;
+let renderedConsultationId;
 
 function consultationNotice(message) {
     consultationElement("consultationNotice").textContent = message;
@@ -148,7 +157,11 @@ function enterRoom() {
     const state = consultationPage.getSnapshot();
     const ready = state.state === "reserved" ? consultationPage.startReservedSession(true, true) :
         consultationPage.startSession();
-    if (ready || state.activeSession) navigateConsultation("room");
+    if (ready || state.activeSession) {
+        navigateConsultation("room");
+    } else if (["paid", "reserved"].includes(state.state)) {
+        consultationNotice("شروع جلسه در این زمان ممکن نیست یا با تقویم آزمایشی وکیل تداخل دارد. وضعیت پرداخت حفظ شده است.");
+    }
 }
 
 function sendMessage() {
@@ -210,6 +223,11 @@ function approveDemoExtension() {
     respondToExtension("approveExtension");
 }
 
+function failDemoExtensionPayment() {
+    const id = consultationPage.getSnapshot().extensionRequest?.id;
+    if (id !== undefined) consultationPage.failExtensionPayment(id);
+}
+
 function payForExtension() {
     const id = consultationPage.getSnapshot().extensionRequest?.id;
     if (id !== undefined && consultationPage.confirmExtensionPayment(id, newDemoConsultationId())) {
@@ -220,7 +238,7 @@ function payForExtension() {
 }
 
 function setRating(value) {
-    if (!Number.isInteger(value) || value < 1 || value > 5) return;
+    if (!Number.isInteger(value) || value < 0 || value > 5) return;
     selectedConsultationRating = value;
     document.querySelectorAll(".stars button").forEach((button, index) => {
         button.classList.toggle("selected", index < value);
@@ -228,13 +246,14 @@ function setRating(value) {
     });
     const descriptions = ["بسیار ضعیف", "ضعیف", "متوسط", "خوب", "عالی"];
     consultationElement("ratingText").textContent =
-        "امتیاز انتخاب‌شده: " + value + " از ۵ ـ " + descriptions[value - 1];
+        value ? "امتیاز انتخاب‌شده: " + value + " از ۵ ـ " + descriptions[value - 1] : "";
 }
 
 function submitReview() {
     const input = consultationElement("reviewText");
     if (consultationPage.submitReview(selectedConsultationRating, input.value)) {
         input.value = "";
+        setRating(0);
         navigateConsultation("completed");
     } else {
         consultationNotice("برای ثبت نظر یک امتیاز معتبر انتخاب کنید.");
@@ -257,7 +276,19 @@ function renderConsultationMessages(state) {
     box.scrollTop = box.scrollHeight;
 }
 
+function renderRecoveryStatus() {
+    const status = consultationElement("consultationRecoveryStatus");
+    const unavailable = consultationPage.getRecoveryStatus() === "unavailable";
+    status.hidden = !unavailable;
+}
+
 function renderConsultation(state) {
+    renderRecoveryStatus();
+    if (renderedConsultationId !== state.consultationId) {
+        renderedConsultationId = state.consultationId;
+        setRating(0);
+        consultationElement("reviewText").value = "";
+    }
     const selected = state.selectedLawyer;
     const lawyer = lawyers.find(item => String(item.id) === selected?.id);
     const scheduled = state.reservation?.scheduledAt;
@@ -278,8 +309,16 @@ function renderConsultation(state) {
         text("invoiceContent", summary + " | " + timeLabel + quote);
         text("roomContent", summary + " | تخصص: " + lawyer.specialties.join("، ") +
             " | کد پیگیری: " + (state.trackingCode ?? "") + " | " + state.totalDurationMinutes + " دقیقه");
-        text("receiptContent", "کد پیگیری: " + (state.trackingCode ?? "") +
-            " | " + summary + " | " + timeLabel + quote);
+        if (state.receipt) {
+            const registeredAt = new Intl.DateTimeFormat("fa-IR", {
+                timeZone: consultationTimeZone(), dateStyle: "medium", timeStyle: "short"
+            }).format(state.receipt.paidAt);
+            const status = state.receipt.status === "reserved" ? "رزرو شده" : "پرداخت موفق";
+            text("receiptContent", "کد پیگیری: " + state.trackingCode + " | " + summary + " | " +
+                timeLabel + quote + " | تاریخ ثبت: " + registeredAt + " | وضعیت: " + status);
+        } else {
+            text("receiptContent", "");
+        }
         consultationElement("instantOption").hidden = lawyer.status !== "online";
     }
     text("paymentAmount", state.invoice ? "مبلغ آزمایشی: " + money(state.invoice.amount) : "");
@@ -311,6 +350,8 @@ function renderConsultation(state) {
     text("extensionPaymentStatus", state.extensionState === "awaiting_payment" && extension ?
         "زمان باقی‌مانده برای پرداخت: " +
             Math.max(0, Math.ceil((extension.paymentDeadline - state.snapshotAt) / 1000)) + " ثانیه" : "");
+    consultationElement("extensionPaymentFailureNotice").hidden =
+        extension?.paymentStatus !== "failed" || state.extensionState !== "awaiting_payment";
     renderConsultationMessages(state);
 
     const current = getActivePlatformPageId();
@@ -324,19 +365,24 @@ function renderConsultation(state) {
     }
 }
 
+function refreshConsultation() {
+    if (consultationOwner() !== initialConsultationOwner) {
+        clearInterval(consultationTimer);
+        location.reload();
+        return;
+    }
+    consultationPage.tick();
+}
+
 function startConsultationTimer() {
     if (consultationTimer !== null) return;
-    const refresh = () => {
-        if (consultationOwner() !== initialConsultationOwner) {
-            clearInterval(consultationTimer);
-            location.reload();
-            return;
-        }
-        consultationPage.tick();
-    };
-    consultationTimer = setInterval(refresh, 1000);
-    refresh();
+    consultationTimer = setInterval(refreshConsultation, 1000);
+    refreshConsultation();
 }
+
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && consultationTimer !== null) refreshConsultation();
+});
 
 document.addEventListener("DOMContentLoaded", () => {
     initializeTopics();
@@ -356,4 +402,4 @@ window.addEventListener("pagehide", () => {
     consultationTimer = null;
 });
 
-// END consultation-page.js V1.0
+// END consultation-page.js V1.1
