@@ -38,7 +38,7 @@ function startServer() {
             if (!/^(?:[\w][\w.-]*\/)*[\w][\w.-]*$/.test(file)) return missing(response, url);
             const data = source === "baseline" && baselineFiles.has(file)
                 ? execFileSync("git", ["show", baseline + ":" + file], { cwd: root })
-                : source === "artifact" ? await fs.readFile(path.join(root, "dist", file)) : null;
+                : source === "artifact" ? await fs.readFile(path.join(process.env.RELEASE_TEST_ROOT || path.join(root, "dist"), file)) : null;
             if (!data) return missing(response, url);
             const tag = '"' + createHash("sha256").update(data).digest("hex") + '"';
             // Test-server fixture only. Force revalidation without changing deployed cache policy.
