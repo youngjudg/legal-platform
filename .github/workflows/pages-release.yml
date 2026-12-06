@@ -1,0 +1,88 @@
+name: Pages Release (isolated verification)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    uses: ./.github/workflows/quality-check.yml
+    with:
+      source-only: true
+
+  artifact:
+    uses: ./.github/workflows/release-artifact.yml
+    with:
+      transfer: true
+
+  verify:
+    needs: [source, artifact]
+    if: needs.source.result == 'success' && needs.artifact.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: pages-release-isolated
+      cancel-in-progress: false
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      ARTIFACT_ID: ${{ needs.artifact.outputs.artifact-id }}
+      ARTIFACT_NAME: ${{ needs.artifact.outputs.artifact-name }}
+      RECEIPT: ${{ needs.artifact.outputs.receipt }}
+      RUN_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Exercise rejection paths
+        run: python3 tests/controlled-release.test.py
+
+      - name: Match artifact and workflow identity before downloading
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          test "$ARTIFACT_NAME" = "pages-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/artifact-metadata.json"
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          from importlib import import_module
+          check = import_module("verify-release").check_identity
+          e = os.environ
+          with open(e["RUNNER_TEMP"] + "/artifact-metadata.json") as stream:
+              metadata = json.load(stream)
+          check(metadata, e["GITHUB_RUN_ID"], e["ARTIFACT_ID"], e["ARTIFACT_NAME"], e["RUN_HEAD_SHA"])
+          PY
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ env.ARTIFACT_ID }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/candidate
+
+      - name: Verify the original tested package and simulate the release decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RESULT: ${{ needs.source.result }}
+          ARTIFACT_RESULT: ${{ needs.artifact.result }}
+        run: |
+          python3 scripts/verify-release.py verify "$RUNNER_TEMP/candidate/artifact.tar" "$GITHUB_SHA" --receipt "$RECEIPT"
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          main_sha="$main_sha" python3 - <<'PY'
+          import os, sys
+          from importlib import import_module
+          sys.path.insert(0, "scripts")
+          e = os.environ
+          candidate = import_module("verify-release").release_candidate
+          allowed = candidate(e["SOURCE_RESULT"], e["ARTIFACT_RESULT"], e["GITHUB_EVENT_NAME"],
+                              e["GITHUB_REF"], e["GITHUB_SHA"], e["main_sha"])
+          print(f"Eligible for future publication: {allowed}. This workflow only verifies.")
+          PY

@@ -2,6 +2,17 @@ name: Release Artifact Quality
 
 on:
   workflow_call:
+    inputs:
+      transfer:
+        type: boolean
+        default: false
+    outputs:
+      artifact-id:
+        value: ${{ jobs.artifact-quality.outputs.artifact-id }}
+      artifact-name:
+        value: ${{ jobs.artifact-quality.outputs.artifact-name }}
+      receipt:
+        value: ${{ jobs.artifact-quality.outputs.receipt }}
 
 permissions:
   contents: read
@@ -9,9 +20,14 @@ permissions:
 jobs:
   artifact-quality:
     runs-on: ubuntu-24.04
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-name: ${{ steps.package.outputs.name }}
+      receipt: ${{ steps.package.outputs.receipt }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -32,5 +48,31 @@ jobs:
           "$tools_dir/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$tools_dir/node_modules" >> "$GITHUB_ENV"
 
-      - name: Validate artifact in Chromium
+      - name: Package and verify release payload
+        id: package
+        run: |
+          receipt=$(python3 scripts/verify-release.py pack "$RUNNER_TEMP/artifact.tar" "$GITHUB_SHA" --source dist)
+          python3 scripts/verify-release.py verify "$RUNNER_TEMP/artifact.tar" "$GITHUB_SHA" --receipt "$receipt" --destination "$RUNNER_TEMP/release-under-test"
+          echo "receipt=$receipt" >> "$GITHUB_OUTPUT"
+          echo "name=pages-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Validate packaged artifact in Chromium
+        env:
+          RELEASE_TEST_ROOT: ${{ runner.temp }}/release-under-test
         run: node tests/release-artifact-browser.cjs
+
+      - name: Confirm tested bytes and upload the isolated candidate
+        if: inputs.transfer
+        run: python3 scripts/verify-release.py verify "$RUNNER_TEMP/artifact.tar" "$GITHUB_SHA" --receipt "$RECEIPT"
+        env:
+          RECEIPT: ${{ steps.package.outputs.receipt }}
+
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        if: inputs.transfer
+        id: upload
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
