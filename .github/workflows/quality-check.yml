@@ -567,6 +567,9 @@ jobs:
 
           node "$QUALITY_TOOLS_DIR/auth.cjs"
 
+      - name: Run development diagnostics regressions
+        run: node tests/lawyer-debug-browser.cjs
+
       - name: Validate the central configuration contract
         run: node --test tests/platform-config.test.cjs
 

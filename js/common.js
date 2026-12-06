@@ -136,10 +136,7 @@ function showPage(id) {
 
     if (!target) {
 
-        console.warn(
-            "Invalid platform page:",
-            id
-        );
+        console.warn("[PLATFORM_INVALID_PAGE] Invalid platform page.");
 
         return false;
     }
@@ -247,12 +244,9 @@ function checkPlatformBackGuard() {
 
         return guard() === true;
 
-    } catch (error) {
+    } catch {
 
-        console.error(
-            "Platform back guard failed:",
-            error
-        );
+        console.error("[PLATFORM_BACK_GUARD_FAILED] Platform back guard failed.");
 
         return false;
     }

@@ -30,13 +30,10 @@
     "js/lawyer-validation.js",
     "js/lawyer-verification.js",
     "js/persian-datepicker.js",
-    "js/platform-debug.js",
     "js/platform-ui.js",
     "js/session.js",
     "lawyer-auth.html",
     "lawyer.html"
   ],
-  "temporaryExceptions": {
-    "js/platform-debug.js": "Required by lawyer-auth.html in V4.4.1. Remove from the artifact in V4.4.2 after separating development diagnostics."
-  }
+  "temporaryExceptions": {}
 }

@@ -59,6 +59,7 @@ function startServer() {
         server.once("error", reject);
         server.listen(8080, "127.0.0.1", () => resolve({
             source(value) { source = value; },
+            servingBaseline: () => source === "baseline",
             revalidated: () => revalidated,
             trackFailures() { checkRequests = true; },
             failedRequests,
@@ -67,10 +68,12 @@ function startServer() {
     });
 }
 
-function track(context, errors) {
+function track(context, errors, servingBaseline) {
     context.on("requestfailed", request => errors.push(request.url() + ": " + request.failure()?.errorText));
     context.on("response", response => {
         const url = new URL(response.url());
+        if (servingBaseline() && url.href === base + "js/platform-debug.js?v=1.0" &&
+            response.ok()) return;
         if (url.origin !== new URL(base).origin || !url.pathname.startsWith(prefix)) {
             errors.push("Resource outside artifact: " + url);
         } else if (response.status() >= 400 || !published.has(url.pathname.slice(prefix.length) || "index.html")) {
@@ -261,10 +264,10 @@ async function calendarJourney(page) {
     }
 }
 
-async function checkedContext(browser, options, scenario) {
+async function checkedContext(browser, options, scenario, servingBaseline = () => false) {
     const context = await browser.newContext(options);
     const errors = [];
-    track(context, errors);
+    track(context, errors, servingBaseline);
     try {
         const page = await context.newPage();
         await scenario(page);
@@ -293,6 +296,7 @@ async function main() {
 
         const browser = await chromium.launch({executablePath});
         try {
+            await require("./lawyer-debug-browser.cjs").run(browser);
             await checkedContext(browser, {}, navigation);
             await checkedContext(browser, {}, customerJourney);
             await checkedContext(browser, {}, lawyerJourney);
@@ -302,6 +306,7 @@ async function main() {
                 server.source("baseline");
                 await goto(page, "consultation.html");
                 await goto(page, "lawyer-auth.html");
+                assert(await page.locator("#platformDebugPanel").isVisible());
                 await page.goto("about:blank");
                 server.source("artifact");
                 await goto(page, "consultation.html");
@@ -311,9 +316,11 @@ async function main() {
                 await goto(page, "lawyer-auth.html");
                 assert(await page.evaluate(() => typeof printMembershipPDF === "function" &&
                     typeof window.PersianDatepicker.initialize === "function"));
+                assert.equal(await page.locator("#platformDebugPanel").count(), 0);
+                assert(await page.locator("#moduleError").isHidden());
                 assert(server.revalidated() > 0, "No warm CSS or JavaScript cache revalidation was observed");
                 console.log("PASS baseline-warmed cache revalidated " + server.revalidated() + " resources");
-            });
+            }, server.servingBaseline);
         } finally { await browser.close(); }
 
         for (const script of ["consultation-v4.3-browser.cjs", "consultation-v4.3.1-browser.cjs",

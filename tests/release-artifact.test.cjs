@@ -32,9 +32,25 @@ function verifyArtifact(expected) {
         assert.equal(bytes.length, size, file);
         assert.equal(hash(bytes), sha256, file);
         assert.deepEqual(bytes, git(root, "show", manifest.sourceSha + ":" + file), file);
-        assert.deepEqual(bytes, git(root, "show", baseline + ":" + file), "Changed baseline asset: " + file);
+        if (file === "lawyer-auth.html") {
+            assert.doesNotMatch(bytes.toString(), /platform-debug\.js|PlatformDebug|platformDebugPanel/);
+        } else if (file === "js/common.js") {
+            const original = git(root, "show", baseline + ":" + file).toString();
+            const expected = original.replace(
+                'console.warn(\n            "Invalid platform page:",\n            id\n        );',
+                'console.warn("[PLATFORM_INVALID_PAGE] Invalid platform page.");'
+            ).replace(
+                '} catch (error) {\n\n        console.error(\n            "Platform back guard failed:",\n            error\n        );',
+                '} catch {\n\n        console.error("[PLATFORM_BACK_GUARD_FAILED] Platform back guard failed.");'
+            );
+            assert.equal(bytes.toString(), expected, "Unexpected shared navigation change");
+        } else {
+            assert.deepEqual(bytes, git(root, "show", baseline + ":" + file), "Changed baseline asset: " + file);
+        }
     }
-    assert.deepEqual(Object.keys(manifest.temporaryExceptions), ["js/platform-debug.js"]);
+    assert.deepEqual(manifest.temporaryExceptions, {});
+    assert.equal(manifest.files.length, 33);
+    assert(!expected.includes("js/platform-debug.js"));
     return fs.readFileSync(path.join(output, manifestName));
 }
 

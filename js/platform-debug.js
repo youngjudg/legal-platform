@@ -2,6 +2,7 @@
 // Version 1.0
 (function(){
 "use strict";
+if(window.PlatformDebug)return;
 const errors=[];
 const checks=[];
 function render(){
@@ -40,7 +41,7 @@ errors.push(message);
 }
 render();
 }
-window.addEventListener("error",function(event){
+function onError(event){
 if(event.target&&event.target.tagName==="SCRIPT"){
 addError("خطای بارگذاری فایل: "+event.target.src);
 return;
@@ -53,11 +54,11 @@ addError(
 " | ستون: "+(event.colno||"نامشخص")
 );
 }
-},true);
-window.addEventListener("unhandledrejection",function(event){
+}
+function onRejection(event){
 const reason=event.reason;
 addError("خطای پردازش: "+(reason&&reason.message?reason.message:String(reason)));
-});
+}
 function runChecks(){
 checks.length=0;
 const modules=[
@@ -89,8 +90,19 @@ window.PlatformDebug={
 run:runChecks,
 getErrors:function(){
 return errors.slice();
+},
+disable:function(){
+window.removeEventListener("error",onError,true);
+window.removeEventListener("unhandledrejection",onRejection);
+window.removeEventListener("load",runChecks);
+document.getElementById("platformDebugPanel")?.remove();
+errors.length=0;
+checks.length=0;
+delete window.PlatformDebug;
 }
 };
+window.addEventListener("error",onError,true);
+window.addEventListener("unhandledrejection",onRejection);
 window.addEventListener("load",runChecks);
 if(document.readyState==="complete"){
 runChecks();
