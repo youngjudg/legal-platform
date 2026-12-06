@@ -32,9 +32,15 @@ function verifyArtifact(expected) {
         assert.equal(bytes.length, size, file);
         assert.equal(hash(bytes), sha256, file);
         assert.deepEqual(bytes, git(root, "show", manifest.sourceSha + ":" + file), file);
-        assert.deepEqual(bytes, git(root, "show", baseline + ":" + file), "Changed baseline asset: " + file);
+        if (file === "lawyer-auth.html") {
+            assert.doesNotMatch(bytes.toString(), /platform-debug\.js|PlatformDebug|platformDebugPanel/);
+        } else {
+            assert.deepEqual(bytes, git(root, "show", baseline + ":" + file), "Changed baseline asset: " + file);
+        }
     }
-    assert.deepEqual(Object.keys(manifest.temporaryExceptions), ["js/platform-debug.js"]);
+    assert.deepEqual(manifest.temporaryExceptions, {});
+    assert.equal(manifest.files.length, 33);
+    assert(!expected.includes("js/platform-debug.js"));
     return fs.readFileSync(path.join(output, manifestName));
 }
 

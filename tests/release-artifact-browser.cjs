@@ -293,6 +293,7 @@ async function main() {
 
         const browser = await chromium.launch({executablePath});
         try {
+            await require("./lawyer-debug-browser.cjs").run(browser);
             await checkedContext(browser, {}, navigation);
             await checkedContext(browser, {}, customerJourney);
             await checkedContext(browser, {}, lawyerJourney);
@@ -302,6 +303,7 @@ async function main() {
                 server.source("baseline");
                 await goto(page, "consultation.html");
                 await goto(page, "lawyer-auth.html");
+                assert(await page.locator("#platformDebugPanel").isVisible());
                 await page.goto("about:blank");
                 server.source("artifact");
                 await goto(page, "consultation.html");
@@ -311,6 +313,8 @@ async function main() {
                 await goto(page, "lawyer-auth.html");
                 assert(await page.evaluate(() => typeof printMembershipPDF === "function" &&
                     typeof window.PersianDatepicker.initialize === "function"));
+                assert.equal(await page.locator("#platformDebugPanel").count(), 0);
+                assert(await page.locator("#moduleError").isHidden());
                 assert(server.revalidated() > 0, "No warm CSS or JavaScript cache revalidation was observed");
                 console.log("PASS baseline-warmed cache revalidated " + server.revalidated() + " resources");
             });
