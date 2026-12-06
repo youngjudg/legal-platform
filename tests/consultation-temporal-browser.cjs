@@ -2,9 +2,7 @@ const {chromium}=require("playwright");
 const assert=require("node:assert/strict");
 const base="http://127.0.0.1:8080/legal-platform/";
 const key="legal_platform_demo_consultation_v43";
-(async()=>{
- const b=await chromium.launch({executablePath:"/usr/bin/chromium"});
- try{
+async function run(b){
  for(const mode of ["instant","scheduled"]){
  const p=await b.newPage();
  await p.clock.install({time:new Date("2027-01-05T05:30:00Z")});
@@ -27,7 +25,7 @@ const key="legal_platform_demo_consultation_v43";
  await p.route(target,r=>r.fulfill({status:503}));
  await p.clock.setSystemTime(new Date(active.sessionDeadline+10000));
  await p.reload();
- assert.equal(await get(),bytes);
+ assert.deepEqual(JSON.parse(await get()).events,JSON.parse(bytes).events);
  await p.unroute(target);
  await p.evaluate(()=>window.name="inject");
  await p.addInitScript(key=>{
@@ -45,16 +43,27 @@ const key="legal_platform_demo_consultation_v43";
  assert.equal(await p.evaluate(()=>transferFailures),1);
  const ended=await snap();
  assert.equal(ended.state,"ended");
- assert.equal(await get(),bytes);
+ assert.deepEqual(JSON.parse(await get()).events,JSON.parse(bytes).events);
  const initialNotice=await p.locator("#consultationRecoveryStatus").isVisible();
  await p.evaluate(()=>window.name="");
  await p.clock.setSystemTime(new Date(early+2000));
  await p.reload();
  const recovered=await snap();
  assert.notEqual(recovered.state,"active",mode);
+ assert(initialNotice);
+ assert.equal(await p.evaluate(()=>consultationPage.getRecoveryTrust()),"UNCERTAIN");
+ assert.equal(await p.evaluate(()=>consultationPage.confirmPayment("TEST-DUP","TEST-DUP")),false);
+ assert.equal(recovered.trackingCode,active.trackingCode);
+ assert(await p.locator("#consultationTimeStatus").isVisible());
  console.log(JSON.stringify({mode,expired:ended.state,recovered:recovered.state,initialNotice,
  oldWatermark:JSON.parse(bytes).watermark,previousDeadline:active.sessionDeadline,recoveredDeadline:recovered.sessionDeadline,trackingSame:recovered.trackingCode===active.trackingCode}));
  await p.close();
  }
- }finally{await b.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+}
+module.exports = {run};
+if (require.main === module) {
+    (async () => {
+        const browser = await chromium.launch({executablePath:process.env.QUALITY_CHROMIUM_PATH});
+        try { await run(browser); } finally { await browser.close(); }
+    })().catch(error => { console.error(error); process.exitCode = 1; });
+}

@@ -62,7 +62,8 @@ test("127, 128, 129 and 500 effective operations survive restore; ineffective ac
         api = fresh();
         assert.equal(api.getSnapshot().state, "active");
         storageBlocked = true;
-        assert(api.endSession());
+        assert(!api.endSession());
+        assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
         assert.equal(api.getRecoveryStatus(), "unavailable");
         assert.equal(raw, saved);
     `);
@@ -199,8 +200,8 @@ test("non-coalescible payment transitions replay past the former limit and block
         assert(api.startSession());
         const inaccessible = createConsultationDemoSession({ ...options, storage: null });
         assert.equal(inaccessible.getRecoveryStatus(), "unavailable");
-        invoice(inaccessible);
-        assert.equal(inaccessible.getSnapshot().state, "invoice");
+        assert(!inaccessible.beginConsultation());
+        assert.equal(inaccessible.getSnapshot().state, "idle");
     `);
 });
 
@@ -209,7 +210,7 @@ test("failed payment checkpoint writes cannot restore a payable stale state", ()
         const write = storage.setItem;
         let allowOnlyMarker = false;
         storage.setItem = (key, value) => {
-            if (allowOnlyMarker && JSON.parse(value).dirty !== 1) throw Error("QuotaExceededError");
+            if (allowOnlyMarker && JSON.parse(value).temporal.phase !== "pending") throw Error("QuotaExceededError");
             write(key, value);
         };
         let api = fresh();
@@ -223,11 +224,13 @@ test("failed payment checkpoint writes cannot restore a payable stale state", ()
         assert.equal(api.getRecoveryStatus(), "unavailable");
         storageBlocked = false;
         allowOnlyMarker = true;
-        assert(api.confirmPayment("TEST-1", "TEST-PAY-1"));
+        api = fresh();
+        assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
         assert.equal(api.getRecoveryStatus(), "unavailable");
         assert.equal(JSON.parse(raw).dirty, 1);
         api = fresh();
-        assert.equal(api.getSnapshot().state, "idle");
+        assert.equal(api.getSnapshot().state, "payment");
+        assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
         assert.equal(api.getRecoveryStatus(), "unavailable");
         assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
     `);

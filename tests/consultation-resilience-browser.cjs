@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const { createHash } = require("node:crypto");
 const base = "http://127.0.0.1:8080/legal-platform/";
 
 async function run(browser) {
@@ -19,11 +20,23 @@ async function run(browser) {
             const errors = [];
             page.on("pageerror", e => errors.push(e.message));
             const pattern = "**/" + file + "?*";
+            const throwingModule = 'function createConsultationDemoSession(){ throw new Error("SYNTHETIC_INIT_FAILURE"); }';
+            const fixturePage = "**/consultation.html";
+            if (failure === "throws") {
+                const hash = createHash("sha256").update(throwingModule).digest("base64");
+                await page.route(fixturePage, async route => {
+                    const response = await route.fetch();
+                    const body = (await response.text()).replace(
+                        /(<script[^>]+src="js\/consultation-demo-session\.js[^"]*" integrity=")[^"]+/,
+                        '$1sha256-' + hash);
+                    await route.fulfill({response, body});
+                });
+            }
             await page.route(pattern, route => {
                 if (failure === "abort") return route.abort();
                 if (failure === "empty") return route.fulfill({ contentType:"application/javascript", body:"" });
                 if (failure === "throws") return route.fulfill({ contentType:"application/javascript",
-                    body:'function createConsultationDemoSession(){ throw new Error("SYNTHETIC_INIT_FAILURE"); }' });
+                    body:throwingModule });
                 return route.fulfill({ status:failure });
             });
             await page.goto(base + "consultation.html");
@@ -34,6 +47,7 @@ async function run(browser) {
             const action = await page.evaluate(() => window.instantBooking?.());
             assert(action === undefined || action === false);
             await page.unroute(pattern);
+            if (failure === "throws") await page.unroute(fixturePage);
             await page.reload();
             await page.waitForFunction(() => document.getElementById("consultationOperations")?.dataset.state === "READY");
             await page.locator("#home button.primary").click();
@@ -99,7 +113,12 @@ async function preserveRecovery(browser) {
                     if (window[name]() !== false) throw new Error("Operation not closed: " + name);
                 }
             });
-            assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), saved);
+            const afterFailure = JSON.parse(await page.evaluate(key => sessionStorage.getItem(key), key));
+            const beforeFailure = JSON.parse(saved);
+            assert.deepEqual(afterFailure.events, beforeFailure.events);
+            assert.equal(afterFailure.owner, beforeFailure.owner);
+            assert.equal(afterFailure.temporal.phase, "closed");
+            assert(afterFailure.watermark >= beforeFailure.watermark);
             await page.unroute(pattern);
             await page.reload();
             const initial = await page.evaluate(() => consultationPage.getSnapshot());

@@ -1,6 +1,6 @@
 "use strict";
 
-// Version 1.1
+// Version 1.2
 const CONSULTATION_DEMO_STORAGE_KEY = "legal_platform_demo_consultation_v43";
 
 function createConsultationDemoSession(options) {
@@ -20,6 +20,15 @@ function createConsultationDemoSession(options) {
     let lastSavedTime = null;
     let lastSavedRecord = null;
     let recoveryStatus = "available";
+    let recoveryTrust = options.stageStartup ? "UNVERIFIED" : "VERIFIED";
+    let recoveryFrozen;
+    let restoredCheckpoint;
+
+    function freezeRecovery() {
+        recoveryStatus = "unavailable";
+        recoveryTrust = "UNCERTAIN";
+        options.onRecoveryFailure?.();
+    }
 
     function readTime() {
         const current = monotonic();
@@ -80,7 +89,7 @@ function createConsultationDemoSession(options) {
         try {
             raw = storage.getItem(CONSULTATION_DEMO_STORAGE_KEY);
         } catch {
-            recoveryStatus = "unavailable";
+            freezeRecovery();
             return;
         }
         if (!raw) return;
@@ -93,11 +102,18 @@ function createConsultationDemoSession(options) {
                 throw new Error("Invalid demo record");
             }
 
-            if (saved.dirty === 1) {
-                recoveryStatus = "unavailable";
+            if (saved.dirty === 1 && !saved.temporal) {
+                freezeRecovery();
                 return;
             }
-            if (saved.dirty !== 0) throw new Error("Invalid demo record marker");
+            if (saved.temporal ? saved.dirty !== 1 ||
+                !["open", "closed", "pending"].includes(saved.temporal.phase) ||
+                !integer(saved.temporal.wall) : saved.dirty !== 0) {
+                throw new Error("Invalid demo record marker");
+            }
+            if (saved.temporal && saved.temporal.phase !== "closed") freezeRecovery();
+            if (options.stageStartup && (!saved.temporal || saved.temporal.phase !== "closed" ||
+                wallClock() < saved.temporal.wall)) freezeRecovery();
 
             let time = 0;
             for (const event of saved.events) {
@@ -116,10 +132,12 @@ function createConsultationDemoSession(options) {
                 events.push({ name, args, time, accepted: event.length === 3 });
             }
             lastSavedTime = saved.watermark;
-            lastSavedRecord = JSON.stringify({
-                version, dirty: 0, owner: boundOwner, fingerprint,
-                watermark: saved.watermark, events: saved.events
-            });
+            lastSavedRecord = raw;
+            restoredCheckpoint = saved;
+            if (recoveryTrust === "UNCERTAIN") {
+                actionTime = saved.watermark;
+                recoveryFrozen = readOnlySnapshot();
+            }
             effectiveTime = Math.max(effectiveTime, saved.watermark);
             lastMonotonic = monotonic();
         } catch {
@@ -131,7 +149,18 @@ function createConsultationDemoSession(options) {
         }
     }
 
-    function persist(time) {
+    function readOnlySnapshot() {
+        const snapshot = controller.getSnapshot();
+        return {
+            ...snapshot,
+            state: snapshot.activeSession ? "ended" : snapshot.state,
+            activeSession: false,
+            canRequestExtension: false,
+            pendingExtension: false
+        };
+    }
+
+    function persist(time, phase = options.stageStartup ? "open" : "closed") {
         let previousTime = 0;
         const encoded = events.map(event => {
             const tuple = [commands.indexOf(event.name), event.args.length ? event.args : 0,
@@ -141,29 +170,40 @@ function createConsultationDemoSession(options) {
             return tuple;
         });
         try {
-            const raw = JSON.stringify({ version, dirty: 0, owner: boundOwner, fingerprint, watermark: time, events: encoded });
+            const raw = JSON.stringify({ version, dirty: 1, owner: boundOwner, fingerprint,
+                watermark: time, events: encoded, temporal: { phase, wall: wallClock() } });
             if (raw.length > maxRecordLength) throw new Error("Demo recovery capacity exceeded");
             storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, raw);
             lastSavedTime = time;
             lastSavedRecord = raw;
             recoveryStatus = "available";
+            return true;
         } catch {
-            // setItem is atomic. Keep the last valid record and warn that it is stale.
-            recoveryStatus = "unavailable";
+            freezeRecovery();
+            return false;
         }
     }
 
-    function markPaymentInProgress() {
-        if (!lastSavedRecord) return true;
+    function completeStartup(commit) {
+        if (recoveryTrust === "UNCERTAIN") return false;
         try {
-            // Reserve no additional bytes. A failed final write must not leave
-            // a payable, stale checkpoint that can be replayed as current.
-            storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, lastSavedRecord.replace('"dirty":0', '"dirty":1'));
+            // Fence the last durable state before committing the speculative replay.
+            if (restoredCheckpoint) {
+                commit.fence(JSON.stringify({ ...restoredCheckpoint, dirty: 1,
+                    temporal: { phase: "open", wall: wallClock() } }));
+            }
+            commit.flush();
+            recoveryTrust = "VERIFIED";
             return true;
         } catch {
-            recoveryStatus = "unavailable";
+            freezeRecovery();
             return false;
         }
+    }
+
+    function checkpoint() {
+        if (recoveryTrust !== "VERIFIED" || !events.length || owner() !== boundOwner) return false;
+        return persist(readTime(), "closed");
     }
 
     function durableState() {
@@ -174,30 +214,34 @@ function createConsultationDemoSession(options) {
 
     controller = setup();
     restore();
+    if (typeof window !== "undefined" && !options.stageStartup) freezeRecovery();
 
     function record(name, args, reviewText) {
         if (owner() !== boundOwner) {
             clear();
             return false;
         }
-        if (!validArgs(name, args)) return false;
+        if (recoveryTrust !== "VERIFIED" || !validArgs(name, args)) return false;
         actionTime = readTime();
         try {
             const before = durableState();
-            const payment = name === "confirmPayment" || name === "confirmExtensionPayment";
-            if (payment && !markPaymentInProgress()) return false;
-            const accepted = invoke(name, args, reviewText);
+            if (!persist(actionTime, "pending")) return false;
+            let accepted;
+            try {
+                accepted = invoke(name, args, reviewText);
+            } catch (error) {
+                freezeRecovery();
+                throw error;
+            }
             if (before !== durableState()) {
                 const event = { name, args, time: actionTime, accepted };
                 // Invoicing has no timer-based state transitions. Only the last
                 // contiguous setting of the rules checkbox affects the workflow.
                 if (name === "acceptRules" && events.at(-1)?.name === name) events.pop();
                 events.push(event);
-                persist(actionTime);
-            } else if (events.length && (payment || lastSavedTime !== actionTime)) {
-                persist(actionTime);
             }
-            return accepted;
+            const saved = persist(actionTime);
+            return saved && accepted;
         } finally {
             actionTime = null;
         }
@@ -206,11 +250,15 @@ function createConsultationDemoSession(options) {
     function readStatus(read) {
         if (owner() !== boundOwner) {
             clear();
+            freezeRecovery();
             return controller.getSnapshot();
         }
+        if (recoveryTrust === "UNCERTAIN") return recoveryFrozen ??= readOnlySnapshot();
         actionTime = readTime();
         try {
-            if (events.length && lastSavedTime !== actionTime) persist(actionTime);
+            if (events.length && lastSavedTime !== actionTime && !persist(actionTime)) {
+                return recoveryFrozen ??= readOnlySnapshot();
+            }
             return read();
         } finally {
             actionTime = null;
@@ -219,7 +267,12 @@ function createConsultationDemoSession(options) {
 
     const tick = () => readStatus(controller.tick);
     const getSnapshot = () => actionTime === null ? readStatus(controller.getSnapshot) : controller.getSnapshot();
-    const facade = { ...controller, tick, getSnapshot, getRecoveryStatus: () => recoveryStatus };
+    const facade = { ...controller, tick, getSnapshot, completeStartup, checkpoint,
+        getRecoveryStatus: () => recoveryStatus, getRecoveryTrust: () => recoveryTrust };
+    for (const name of ["sendMessage", "receiveDemoLawyerMessage"]) {
+        facade[name] = (...args) => recoveryTrust === "VERIFIED" && owner() === boundOwner &&
+            controller[name](...args);
+    }
     for (const name of commands) {
         facade[name] = (...args) => {
             if (name === "selectLawyer") args = [args[0]?.id];
@@ -232,4 +285,4 @@ function createConsultationDemoSession(options) {
     return Object.freeze(facade);
 }
 
-// END consultation-demo-session.js V1.1
+// END consultation-demo-session.js V1.2
