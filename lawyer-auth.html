@@ -372,9 +372,9 @@ box.hidden=false;
 function safeStartRegistration(){
 try{
 startLawyerRegistration();
-}catch(error){
+}catch{
 reportModuleFailure();
-console.error("Lawyer registration could not start",error);
+console.error("[LAWYER_REGISTRATION_START_FAILED] Lawyer registration could not start.");
 }
 }
 </script>

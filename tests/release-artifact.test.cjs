@@ -34,6 +34,16 @@ function verifyArtifact(expected) {
         assert.deepEqual(bytes, git(root, "show", manifest.sourceSha + ":" + file), file);
         if (file === "lawyer-auth.html") {
             assert.doesNotMatch(bytes.toString(), /platform-debug\.js|PlatformDebug|platformDebugPanel/);
+        } else if (file === "js/common.js") {
+            const original = git(root, "show", baseline + ":" + file).toString();
+            const expected = original.replace(
+                'console.warn(\n            "Invalid platform page:",\n            id\n        );',
+                'console.warn("[PLATFORM_INVALID_PAGE] Invalid platform page.");'
+            ).replace(
+                '} catch (error) {\n\n        console.error(\n            "Platform back guard failed:",\n            error\n        );',
+                '} catch {\n\n        console.error("[PLATFORM_BACK_GUARD_FAILED] Platform back guard failed.");'
+            );
+            assert.equal(bytes.toString(), expected, "Unexpected shared navigation change");
         } else {
             assert.deepEqual(bytes, git(root, "show", baseline + ":" + file), "Changed baseline asset: " + file);
         }
