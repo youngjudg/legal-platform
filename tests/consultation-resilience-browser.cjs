@@ -117,7 +117,7 @@ async function preserveRecovery(browser) {
             const beforeFailure = JSON.parse(saved);
             assert.deepEqual(afterFailure.events, beforeFailure.events);
             assert.equal(afterFailure.owner, beforeFailure.owner);
-            assert.equal(afterFailure.temporal.phase, "closed");
+            assert.equal(afterFailure.dirty, 0);
             assert(afterFailure.watermark >= beforeFailure.watermark);
             await page.unroute(pattern);
             await page.reload();

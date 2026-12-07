@@ -108,11 +108,11 @@ function createConsultationDemoSession(options) {
 
             if (saved.dirty === 1 && !saved.temporal) {
                 freezeRecovery();
-                return;
+                if (!options.stageStartup && !options.readOnly) return;
             }
             if (saved.temporal ? saved.dirty !== 1 ||
                 !["open", "closed", "pending"].includes(saved.temporal.phase) ||
-                !integer(saved.temporal.wall) : saved.dirty !== 0) {
+                !integer(saved.temporal.wall) : ![0, 1].includes(saved.dirty)) {
                 throw new Error("Invalid demo record marker");
             }
             if (saved.temporal && saved.temporal.phase !== "closed") freezeRecovery();

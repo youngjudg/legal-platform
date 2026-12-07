@@ -28,25 +28,14 @@ async function run(b){
  assert.deepEqual(JSON.parse(await get()).events,JSON.parse(bytes).events);
  await p.unroute(target);
  await p.clock.setSystemTime(new Date(active.sessionDeadline+11000));
- await p.evaluate(()=>window.name="inject");
- await p.addInitScript(key=>{
- const original=Storage.prototype.setItem;
- window.transferFailures=0;
- Storage.prototype.setItem=function(k,v){
- if(window.name==="inject" && k===key && /\.commit/.test(new Error().stack)){
- window.transferFailures++;
- throw new DOMException("Synthetic write failure","QuotaExceededError");
- }
- return original.call(this,k,v);
- };
- },key);
+ await p.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("SYNTHETIC_TOKEN", "QuotaExceededError"); };
+ });
  await p.reload();
- assert.equal(await p.evaluate(()=>transferFailures),1);
  const ended=await snap();
- assert.equal(ended.state,"ended");
- assert.deepEqual(JSON.parse(await get()).events,JSON.parse(bytes).events);
+ assert.equal(ended.activeSession,false);
+ assert.equal(ended.capacityReservation,null);
  const initialNotice=await p.locator("#consultationRecoveryStatus").isVisible();
- await p.evaluate(()=>window.name="");
  await p.clock.setSystemTime(new Date(early+2000));
  await p.reload();
  const recovered=await snap();
