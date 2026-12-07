@@ -111,3 +111,30 @@ for test and release gates. Qualification reviewers inspect the declared
 snapshot in the restricted detail view before recording `verify_experience`.
 Previous rows and awards are retained by the additive migration. Existing
 awards are withheld until current verified evidence and a new badge decision.
+
+## B1.4 capacity prototype
+
+A lawyer manages their own absolute work windows using GET and POST
+/api/v1/work-windows/ and DELETE /api/v1/work-windows/{identifier}/.
+Window overlap is forbidden within the same mode. A customer posts to
+/api/v1/capacity/holds/ with a UUID Idempotency-Key scoped to their account.
+For scheduled mode provide offset-bearing ISO 8601 start and end. For
+immediate mode provide duration_seconds. The server selects the immediate
+start. The isolated duration input establishes no product default.
+
+Hold creation requires B14_HOLD_TTL, a positive timedelta provided by
+isolated settings. It is unset by default and the endpoint returns 503.
+The hold cannot outlive its scheduled start or the end of its immediate
+interval. Tests inject their own synthetic TTL. Confirmation through
+/api/v1/capacity/holds/{identifier}/confirm/ requires the owner and rechecks
+qualification. Repeat requests return the current claim without extending or
+duplicating it. Reusing the key with a different payload conflicts. Expired
+claims are retained for replay and freed under the lawyer lock when a
+capacity operation observes expiry. No background worker is required.
+
+The original direct synthetic reservation API preserves its previous
+behavior for lawyers with no schedule history. After work windows are first
+configured, it enforces scheduled windows, even after the last is withdrawn.
+Both APIs share the PostgreSQL exclusion constraint and transaction lock.
+No payment, cancellation, operational availability feed or external service
+is provided. See openapi.yaml for the endpoint and response contract.
