@@ -1,0 +1,6 @@
+Django==5.2.20
+djangorestframework==3.18.3
+psycopg[binary]==3.3.9
+
+# OpenAPI contract validation in Backend tests
+jsonschema==4.26.0
