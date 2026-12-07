@@ -2,6 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>پلتفرم خدمات حقوقی</title>
 
@@ -79,6 +80,11 @@ textarea{resize:vertical;min-height:100px}
 </head>
 
 <body>
+<main>
+<p role="status">عملیات آزمایشی مشاوره موقتاً غیرفعال است.</p>
+<a href="consultation.html">معرفی بخش مشاوره حقوقی</a>
+</main>
+<template id="legacyConsultationArchive">
 
 <header>
 <h1>⚖ پلتفرم خدمات حقوقی</h1>
@@ -883,5 +889,6 @@ showPage("completed");
 
 </script>
 
+</template>
 </body>
 </html>

@@ -23,55 +23,61 @@ async function run(browser, base) {
             return Object.fromEntries([SESSION_KEY, CUSTOMER_KEY, key].map(name => [name, sessionStorage.getItem(name)]));
         }, key);
         assert(seed?.[key], "Historical demo fixture must create a valid receipt");
+        // Keep a fully loaded historical document while verifying the contained one.
+        const old = page;
+        const contained = await context.newPage();
+        await contained.clock.install({time:new Date("2027-01-05T05:30:00Z")});
         const errors = [];
         const scripts = [];
-        page.on("pageerror", error => errors.push(error.message));
-        page.on("request", request => {
+        contained.on("pageerror", error => errors.push(error.message));
+        contained.on("request", request => {
             if (request.resourceType() === "script") scripts.push(request.url());
         });
-        await page.addInitScript(({seed, origin}) => {
+        await contained.addInitScript(({seed, origin}) => {
             if (location.origin === origin && !sessionStorage.getItem("containment-fixture")) {
                 for (const [name, value] of Object.entries(seed)) sessionStorage.setItem(name, value);
                 sessionStorage.setItem("containment-fixture", "1");
             }
         }, {seed, origin:new URL(base).origin});
-        await page.goto(base + "consultation.html#payment");
-        assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
-        assert.equal(await page.locator("main button, main form").count(), 0);
+        await contained.goto(base + "consultation.html#payment");
+        assert.match(await contained.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
+        assert.equal(await contained.locator("main button, main form").count(), 0);
         assert(!scripts.some(url => /consultation-page\.js|platform-debug\.js/.test(url)));
-        assert(await page.evaluate(() => typeof consultationPage === "undefined" &&
+        assert(await contained.evaluate(() => typeof consultationPage === "undefined" &&
             typeof paymentSuccess === "undefined" && typeof instantBooking === "undefined" &&
             typeof enterRoom === "undefined" && createConsultationDemoSession({}) === null));
-        await page.goto(base + "customer.html");
-        await page.goBack();
-        assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
-        await page.goForward();
-        await page.goBack();
-        assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), seed[key]);
-        await page.evaluate(() => {
+        await contained.goto(base + "customer.html");
+        await contained.goBack();
+        assert.match(await contained.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
+        await contained.goForward();
+        await contained.goBack();
+        assert.equal(await contained.evaluate(key => sessionStorage.getItem(key), key), seed[key]);
+        await contained.evaluate(() => {
             const session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
             session.consultationScope = "synthetic-other-owner";
             sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
             window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted:true}));
         });
-        assert(await page.locator("#containedReceipt").isHidden());
-        assert.equal(await page.locator("#containedReceiptText").textContent(), "");
+        assert(await contained.locator("#containedReceipt").isHidden());
+        assert.equal(await contained.locator("#containedReceiptText").textContent(), "");
         for (const [name, value] of Object.entries(seed)) {
-            await page.evaluate(([k,v]) => sessionStorage.setItem(k,v), [name,value]);
+            await contained.evaluate(([k,v]) => sessionStorage.setItem(k,v), [name,value]);
         }
-        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow")));
-        assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
+        await contained.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow")));
+        assert.match(await contained.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
         const unknown = JSON.stringify({version:100, data:"SYNTHETIC_PRIVATE_MARKER"});
-        await page.evaluate(({key, unknown}) => {
+        await contained.evaluate(({key, unknown}) => {
             sessionStorage.setItem(key, unknown);
             window.dispatchEvent(new PageTransitionEvent("pageshow"));
         }, {key, unknown});
-        assert(await page.locator("#containedReceipt").isHidden());
-        assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), unknown);
-        assert(!(await page.locator("body").innerText()).includes("SYNTHETIC_PRIVATE_MARKER"));
-        await page.evaluate(() => clearSession());
-        assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), null);
+        assert(await contained.locator("#containedReceipt").isHidden());
+        assert.equal(await contained.evaluate(key => sessionStorage.getItem(key), key), unknown);
+        assert(!(await contained.locator("body").innerText()).includes("SYNTHETIC_PRIVATE_MARKER"));
+        await contained.evaluate(() => clearSession());
+        assert.equal(await contained.evaluate(key => sessionStorage.getItem(key), key), null);
         assert.deepEqual(errors, []);
+        assert(await old.evaluate(() => typeof consultationPage.startSession === "function"));
+        assert(await old.evaluate(() => consultationPage.getSnapshot().trackingCode === "TEST-CONTAINMENT"));
         console.log("PASS direct entry, ownership, receipt, Back/Forward, pageshow, containment and logout");
     } finally {
         await context.close();
