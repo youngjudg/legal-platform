@@ -10,7 +10,7 @@ const baseline = "0ecabb4ae38844d06d5ab323f5de1279fa02abd5";
 
 async function fixture() {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "legacy-demo-"));
-    const archive = execFileSync("git", ["archive", baseline]);
+    const archive = execFileSync("git", ["archive", baseline], {maxBuffer:16 * 1024 * 1024});
     execFileSync("tar", ["-xf", "-", "-C", directory], {input:archive});
     const server = http.createServer((request, response) => {
         const url = new URL(request.url, "http://localhost");
