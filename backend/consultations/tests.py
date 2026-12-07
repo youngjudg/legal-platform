@@ -1,0 +1,174 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.db import connection, connections
+from django.test import Client, TransactionTestCase
+from django.utils import timezone
+from jsonschema import Draft202012Validator
+from psycopg.types.range import Range
+
+from identity.models import User
+from qualification.fixtures import qualified_lawyer
+from scheduling.models import Reservation, WorkWindow
+
+from .models import Extension, Session
+from .policy import SESSION_DURATION
+
+
+class ConsultationTests(TransactionTestCase):
+    def setUp(self):
+        self.now = timezone.now()
+        self.lawyer = User.objects.create_user(username="synthetic_lawyer", role=User.Role.LAWYER)
+        self.customer = User.objects.create_user(username="synthetic_customer")
+        self.other = User.objects.create_user(username="synthetic_other")
+        self.qualification = qualified_lawyer(self.lawyer)
+        self.prefix = "/api/v1/consultations/"
+
+    def client_as(self, actor):
+        client = Client()
+        client.force_login(actor)
+        return client
+
+    def reservation(self, mode, start=None):
+        start = start or self.now
+        item = Reservation.objects.create(
+            lawyer=self.lawyer, customer=self.customer, mode=mode,
+            slot=Range(start, start+SESSION_DURATION, "[)"),
+        )
+        if mode != "unknown":
+            WorkWindow.objects.create(
+                lawyer=self.lawyer, mode=mode, slot=Range(start, start+timedelta(hours=2), "[)"),
+            )
+        return item
+
+    def url(self, item, command=""):
+        return f"{self.prefix}{item.pk}/{command}"
+
+    def post(self, client, item, action, data=None, **headers):
+        return client.post(self.url(item, action), data={} if data is None else data,
+                           content_type="application/json", **headers)
+
+    def test_api_cannot_treat_confirmation_or_client_input_as_payment(self):
+        item = self.reservation("immediate")
+        owner = self.client_as(self.customer)
+        other = self.client_as(self.other)
+        viewer = self.client_as(self.lawyer)
+        self.assertEqual(self.post(owner, item, "start/", {"paid":True}).status_code, 400)
+        self.assertEqual(self.post(owner, item, "start/").json()["code"], "payment_required")
+        self.assertFalse(Session.objects.exists())
+        self.assertEqual(other.get(self.url(item)).status_code, 404)
+        self.assertEqual(self.post(viewer, item, "start/").status_code, 403)
+        self.assertEqual(viewer.get(self.url(item)).json()["state"], "scheduled")
+        self.assertEqual(self.post(owner, item, "extensions/apply/").status_code, 404)
+
+    def test_scheduled_start_requires_time_readiness_and_current_qualification(self):
+        start = self.now + timedelta(hours=1)
+        item = self.reservation("scheduled", start)
+        owner = self.client_as(self.customer)
+        lawyer = self.client_as(self.lawyer)
+        with patch("consultations.service.verified_initial_payment", return_value=True):
+            self.assertEqual(self.post(owner, item, "start/").json()["code"], "session_too_early")
+            with patch("consultations.service.timezone.now", return_value=start):
+                self.assertEqual(self.post(owner, item, "start/").json()["code"], "lawyer_not_ready")
+                self.assertEqual(self.post(owner, item, "ready/").status_code, 403)
+                self.assertEqual(self.post(lawyer, item, "ready/").status_code, 200)
+                self.qualification.license_status = "suspended"
+                self.qualification.save()
+                self.assertEqual(self.post(owner, item, "start/").json()["code"], "lawyer_unavailable")
+                self.qualification.license_status = "active"
+                self.qualification.save()
+                self.assertEqual(self.post(owner, item, "start/").json()["state"], "active")
+
+    def test_unknown_and_spent_reservations_fail_closed(self):
+        owner = self.client_as(self.customer)
+        item = self.reservation("unknown")
+        self.assertEqual(self.post(owner, item, "start/").json()["code"], "booking_mode_unknown")
+        prior = self.reservation("scheduled", self.now-timedelta(hours=1))
+        self.assertEqual(self.post(owner, prior, "start/").json()["code"], "reservation_expired")
+
+    def test_start_rechecks_real_interval_and_never_steals_another_reservation(self):
+        item = self.reservation("immediate")
+        Reservation.objects.create(
+            lawyer=self.lawyer, customer=self.other, mode="scheduled",
+            slot=Range(self.now+SESSION_DURATION, self.now+2*SESSION_DURATION, "[)"),
+        )
+        client = self.client_as(self.customer)
+        with patch("consultations.service.verified_initial_payment", return_value=True), \
+                patch("consultations.service.timezone.now", return_value=self.now+timedelta(seconds=1)):
+            self.assertEqual(self.post(client, item, "start/").json()["code"], "capacity_conflict")
+            self.assertFalse(Session.objects.exists())
+
+    def test_duplicate_start_and_end_and_recovery_under_postgres_contention(self):
+        item = self.reservation("immediate")
+
+        def race(command):
+            barrier = Barrier(2)
+
+            def run():
+                try:
+                    client = self.client_as(self.customer)
+                    connection.ensure_connection()
+                    pid = connection.connection.info.backend_pid
+                    barrier.wait(timeout=10)
+                    response = self.post(client, item, command)
+                    return pid, response.status_code, response.json()
+                finally:
+                    connections.close_all()
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                first, second = [future.result(timeout=20) for future in [executor.submit(run), executor.submit(run)]]
+            self.assertNotEqual(first[0], second[0])
+            self.assertEqual((first[1], second[1]), (200, 200))
+            return first[2], second[2]
+
+        with patch("consultations.service.verified_initial_payment", return_value=True):
+            one, two = race("start/")
+        self.assertEqual(one["startedAt"], two["startedAt"])
+        first, second = race("end/")
+        self.assertEqual(first["endedAt"], second["endedAt"])
+        recovered = self.client_as(self.lawyer).get(self.url(item)).json()
+        self.assertEqual(recovered["state"], "ended")
+        self.assertEqual([entry["code"] for entry in recovered["history"]], ["session_started","session_ended"])
+
+    def test_expiry_and_extension_approval_never_apply_extension(self):
+        item = self.reservation("immediate")
+        owner = self.client_as(self.customer)
+        lawyer = self.client_as(self.lawyer)
+        with patch("consultations.service.verified_initial_payment", return_value=True):
+            self.assertEqual(self.post(owner, item, "start/").status_code, 200)
+        deadline = Session.objects.get(pk=item.pk).deadline
+        key = uuid4()
+        with patch("consultations.service.timezone.now", return_value=deadline):
+            recovered = owner.get(self.url(item)).json()
+            self.assertEqual(recovered["state"], "ended")
+            self.assertEqual(recovered["endedAt"], recovered["deadline"])
+            request = self.post(owner, item, "extensions/", {"minutes":15}, HTTP_IDEMPOTENCY_KEY=str(key))
+            self.assertEqual(request.status_code, 201)
+            same = self.post(owner, item, "extensions/", {"minutes":15}, HTTP_IDEMPOTENCY_KEY=str(key))
+            self.assertEqual(same.json()["id"], request.json()["id"])
+            action = f"extensions/{request.json()['id']}/review/"
+            self.assertEqual(self.post(owner, item, action, {"action":"approve"}).status_code, 403)
+            self.assertEqual(self.post(lawyer, item, action, {"action":"available"}).status_code, 200)
+            result = self.post(lawyer, item, action, {"action":"approve"})
+            self.assertEqual(result.json()["state"], "awaiting_payment")
+            self.assertEqual(Session.objects.get(pk=item.pk).deadline, deadline)
+            hold = Extension.objects.get(pk=request.json()["id"]).capacity_hold
+            self.assertEqual(hold.state, Reservation.State.HELD)
+            self.assertIsNone(hold.request_key)
+            self.assertEqual(self.post(owner, item, "extensions/apply/").status_code, 404)
+            spec = json.loads((Path(__file__).resolve().parents[1] / "openapi.yaml").read_text())
+            for name, result in (("ConsultationSession", recovered), ("ConsultationExtension", result.json())):
+                schema = {"$ref":f"#/components/schemas/{name}", "components":spec["components"]}
+                Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(result)
+        with patch("consultations.service.timezone.now", return_value=deadline+timedelta(minutes=5)):
+            self.assertEqual(owner.get(self.url(item)).json()["extensions"][0]["state"], "expired")
+            renewed = self.post(owner, item, "extensions/", {"minutes":15},
+                                HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+            self.assertEqual(renewed.status_code, 201)
+            hold.refresh_from_db()
+            self.assertEqual(hold.state, Reservation.State.EXPIRED)

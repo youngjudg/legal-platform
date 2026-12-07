@@ -1,0 +1,222 @@
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
+from psycopg.types.range import Range
+
+from identity.models import User
+from scheduling.capacity import CapacityError, LIVE, check_qualification, constraint, expire, lock_lawyer
+from scheduling.models import Reservation, WorkWindow
+
+from .models import Extension, Session, SessionEvent
+from .policy import EXTENSION_PAYMENT_WINDOW, EXTENSION_WINDOW, LAWYER_RESPONSE, SESSION_DURATION
+
+
+def verified_initial_payment(reservation):
+    """No authoritative payment provider exists in B1.5."""
+    return False
+
+
+def owned_reservation(actor, identifier):
+    scope = {
+        User.Role.CUSTOMER: Q(customer=actor),
+        User.Role.LAWYER: Q(lawyer=actor),
+    }.get(actor.role)
+    if scope is None:
+        raise CapacityError("forbidden", 403)
+    reservation = Reservation.objects.filter(
+        scope, pk=identifier, state=Reservation.State.CONFIRMED,
+    ).first()
+    if reservation is None:
+        raise CapacityError("not_found", 404)
+    return reservation
+
+
+def lock_context(actor, identifier):
+    reservation = owned_reservation(actor, identifier)
+    lawyer = lock_lawyer(reservation.lawyer_id)
+    reservation.refresh_from_db()
+    if reservation.mode == Reservation.Mode.UNKNOWN:
+        raise CapacityError("booking_mode_unknown")
+    session, _ = Session.objects.get_or_create(
+        reservation=reservation, defaults={"scheduled_at": reservation.slot.lower},
+    )
+    return reservation, session, lawyer
+
+
+def event(session, actor, code, now):
+    SessionEvent.objects.create(session=session, actor=actor, code=code, at=now)
+
+
+def require_available(reservation, slot, now):
+    expire(reservation.lawyer_id, now)
+    if not WorkWindow.objects.filter(
+        lawyer_id=reservation.lawyer_id, mode=reservation.mode, active=True, slot__contains=slot,
+    ).exists():
+        raise CapacityError("capacity_unavailable")
+    if Reservation.objects.filter(
+        lawyer_id=reservation.lawyer_id, state__in=LIVE, slot__overlap=slot,
+    ).exclude(pk=reservation.pk).exists():
+        raise CapacityError("capacity_conflict")
+
+
+def ended_at(session, now):
+    if session.ended_at is not None:
+        return session.ended_at
+    if session.deadline is not None and session.deadline <= now:
+        return session.deadline
+    return None
+
+
+def record_expiry(session, now):
+    expiry = ended_at(session, now)
+    if expiry and session.ended_at is None:
+        session.ended_at = expiry
+        session.save(update_fields=["ended_at"])
+        event(session, None, "session_expired", expiry)
+
+
+@transaction.atomic
+def ready(actor, identifier):
+    reservation, session, lawyer = lock_context(actor, identifier)
+    if reservation.mode != Reservation.Mode.SCHEDULED:
+        raise CapacityError("scheduled_required")
+    if session.lawyer_ready_at is None:
+        check_qualification(lawyer)
+        now = timezone.now()
+        session.lawyer_ready_at = now
+        session.save(update_fields=["lawyer_ready_at"])
+        event(session, actor, "lawyer_ready", now)
+    return session
+
+
+@transaction.atomic
+def start(actor, identifier):
+    reservation, session, lawyer = lock_context(actor, identifier)
+    if session.started_at is not None:
+        return session
+    check_qualification(lawyer)
+    now = timezone.now()
+    if now >= reservation.slot.upper:
+        raise CapacityError("reservation_expired")
+    if now < session.scheduled_at:
+        raise CapacityError("session_too_early")
+    if reservation.mode == Reservation.Mode.SCHEDULED and session.lawyer_ready_at is None:
+        raise CapacityError("lawyer_not_ready")
+    if not verified_initial_payment(reservation):
+        raise CapacityError("payment_required")
+    deadline = now + SESSION_DURATION
+    slot = Range(now, deadline, "[)")
+    require_available(reservation, slot, now)
+    try:
+        with transaction.atomic():
+            reservation.slot = slot
+            reservation.save(update_fields=["slot"])
+    except IntegrityError as error:
+        if constraint(error) == "no_overlapping_lawyer_capacity":
+            raise CapacityError("capacity_conflict") from error
+        raise
+    session.started_at, session.deadline = now, deadline
+    session.save(update_fields=["started_at", "deadline"])
+    event(session, actor, "session_started", now)
+    return session
+
+
+@transaction.atomic
+def end(actor, identifier):
+    _, session, _ = lock_context(actor, identifier)
+    if session.started_at is None:
+        raise CapacityError("session_not_started")
+    now = timezone.now()
+    record_expiry(session, now)
+    if session.ended_at is None:
+        session.ended_at = now
+        session.save(update_fields=["ended_at"])
+        event(session, actor, "session_ended", now)
+    return session
+
+
+def effective_extension_state(extension, session, now):
+    stop = {
+        Extension.State.WAITING: (ended_at(session, now) + EXTENSION_WINDOW
+                                  if ended_at(session, now) else None),
+        Extension.State.REVIEW: extension.response_deadline,
+        Extension.State.APPROVED: extension.payment_deadline,
+    }.get(extension.state)
+    return Extension.State.EXPIRED if stop and now >= stop else extension.state
+
+
+def check_extension_capacity(reservation, session, minutes, now):
+    start = max(ended_at(session, now) or session.deadline, now)
+    slot = Range(start, start + timedelta(minutes=minutes), "[)")
+    require_available(reservation, slot, now)
+    return slot
+
+
+@transaction.atomic
+def request_extension(actor, identifier, key, minutes):
+    reservation, session, lawyer = lock_context(actor, identifier)
+    existing = session.extensions.filter(request_key=key).first()
+    if existing is not None:
+        if existing.minutes != minutes:
+            raise CapacityError("idempotency_conflict")
+        return session, existing, False
+    check_qualification(lawyer)
+    now = timezone.now()
+    record_expiry(session, now)
+    if not session.started_at or (session.ended_at and now >= session.ended_at + EXTENSION_WINDOW):
+        raise CapacityError("extension_closed")
+    for pending in session.extensions.filter(state__in=[
+        Extension.State.WAITING, Extension.State.REVIEW, Extension.State.APPROVED,
+    ]):
+        if effective_extension_state(pending, session, now) != Extension.State.EXPIRED:
+            raise CapacityError("extension_pending")
+        pending.state = Extension.State.EXPIRED
+        pending.save(update_fields=["state"])
+        event(session, None, "extension_expired", now)
+    check_extension_capacity(reservation, session, minutes, now)
+    extension = session.extensions.create(
+        request_key=key, minutes=minutes, state=Extension.State.WAITING,
+    )
+    event(session, actor, "extension_requested", now)
+    return session, extension, True
+
+
+@transaction.atomic
+def review_extension(actor, identifier, extension_id, action):
+    reservation, session, lawyer = lock_context(actor, identifier)
+    extension = session.extensions.filter(pk=extension_id).first()
+    if extension is None:
+        raise CapacityError("not_found", 404)
+    check_qualification(lawyer)
+    now = timezone.now()
+    record_expiry(session, now)
+    current = effective_extension_state(extension, session, now)
+    if current == Extension.State.EXPIRED:
+        raise CapacityError("extension_expired")
+
+    if action == "available" and current == Extension.State.WAITING:
+        extension.state = Extension.State.REVIEW
+        extension.response_deadline = now + LAWYER_RESPONSE
+    elif action == "approve" and current == Extension.State.REVIEW:
+        slot = check_extension_capacity(reservation, session, extension.minutes, now)
+        extension.payment_deadline = now + EXTENSION_PAYMENT_WINDOW
+        try:
+            with transaction.atomic():
+                extension.capacity_hold = Reservation.objects.create(
+                    customer=reservation.customer, lawyer=lawyer, mode=reservation.mode,
+                    slot=slot, state=Reservation.State.HELD, expires_at=extension.payment_deadline,
+                )
+        except IntegrityError as error:
+            if constraint(error) == "no_overlapping_lawyer_capacity":
+                raise CapacityError("capacity_conflict") from error
+            raise
+        extension.state = Extension.State.APPROVED
+    elif action == "reject" and current == Extension.State.REVIEW:
+        extension.state = Extension.State.REJECTED
+    else:
+        raise CapacityError("extension_state_conflict")
+    extension.save(update_fields=["state", "response_deadline", "payment_deadline", "capacity_hold"])
+    event(session, actor, "extension_" + action, now)
+    return session, extension

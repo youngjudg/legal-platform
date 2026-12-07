@@ -1,0 +1,48 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+
+from scheduling.models import Reservation
+
+
+class Session(models.Model):
+    reservation = models.OneToOneField(Reservation, on_delete=models.PROTECT, primary_key=True)
+    scheduled_at = models.DateTimeField()
+    lawyer_ready_at = models.DateTimeField(null=True)
+    started_at = models.DateTimeField(null=True)
+    deadline = models.DateTimeField(null=True)
+    ended_at = models.DateTimeField(null=True)
+
+
+class Extension(models.Model):
+    class State(models.TextChoices):
+        WAITING = "waiting"
+        REVIEW = "review"
+        APPROVED = "awaiting_payment"
+        REJECTED = "rejected"
+        EXPIRED = "expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(Session, on_delete=models.PROTECT, related_name="extensions")
+    request_key = models.UUIDField()
+    minutes = models.PositiveSmallIntegerField()
+    state = models.CharField(max_length=16, choices=State.choices)
+    response_deadline = models.DateTimeField(null=True)
+    payment_deadline = models.DateTimeField(null=True)
+    capacity_hold = models.OneToOneField(Reservation, on_delete=models.PROTECT, null=True,
+                                         related_name="consultation_extension")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["session", "request_key"], name="unique_session_extension_request"),
+        ]
+
+
+class SessionEvent(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(Session, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
+    code = models.CharField(max_length=32)
+    at = models.DateTimeField()
