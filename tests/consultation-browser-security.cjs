@@ -19,7 +19,7 @@ let failed = 0;
 async function run() {
 
     const browser = await chromium.launch({
-        headless: true
+        headless: true, executablePath: process.env.QUALITY_CHROMIUM_PATH
     });
 
 

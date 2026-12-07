@@ -9,6 +9,7 @@ async function run(browser, base) {
     const key = "legal_platform_demo_consultation_v43";
     try {
         const page = await context.newPage();
+        await page.clock.install({time:new Date("2027-01-05T05:30:00Z")});
         await page.goto(historical.base + "consultation.html");
         const seed = await page.evaluate(key => {
             createSession({id:"synthetic-customer", phone:"09000000000"});
