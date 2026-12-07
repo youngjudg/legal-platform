@@ -62,6 +62,8 @@ async function run(browser, base) {
         await healthy.evaluate(() => new Promise(resolve => setTimeout(resolve, 15500)));
         assert.deepEqual(lateErrors, [], "Late errors on a healthy contained page");
         await healthy.close();
+        await contained.bringToFront();
+        await contained.waitForFunction(() => document.visibilityState === "visible");
         const work = await contained.evaluate(() => {
             const original = createConsultationDemoSchedule;
             let replays = 0;
@@ -91,8 +93,9 @@ async function run(browser, base) {
             sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
         });
         await contained.clock.fastForward(1500);
-        assert(await contained.locator("#containedReceipt").isHidden());
-        assert.equal(await contained.locator("#containedReceiptText").textContent(), "");
+        await contained.locator("#containedReceipt").waitFor({state:"hidden", timeout:5000});
+        assert.equal(await contained.locator("#containedReceiptText").textContent(), "",
+            "An expired receipt must be removed from the DOM");
         await contained.evaluate(value => {
             sessionStorage.setItem(SESSION_KEY, value);
             window.dispatchEvent(new PageTransitionEvent("pageshow"));
@@ -114,6 +117,7 @@ async function run(browser, base) {
         assert.deepEqual(outageErrors, []);
         assert.equal(await outage.evaluate(key => sessionStorage.getItem(key), key), seed[key]);
         await outage.close();
+        await contained.bringToFront();
         await contained.goto(base + "customer.html");
         await contained.goBack();
         assert.match(await contained.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
