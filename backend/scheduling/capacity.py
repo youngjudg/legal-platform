@@ -12,6 +12,7 @@ from qualification.models import Application
 from qualification.policy import service_eligible
 
 from .models import Reservation, WorkWindow, occupied_range
+from .start_policy import start_grace
 
 LIVE = (Reservation.State.HELD, Reservation.State.CONFIRMED)
 
@@ -93,9 +94,17 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
                 if expires_at <= now:
                     raise CapacityError("invalid_interval", 400)
 
+            booking_mode = mode or Reservation.Mode.SCHEDULED
+            grace = start_grace(booking_mode)
+            if grace is None:
+                raise CapacityError("start_policy_unconfigured", 503)
+            try:
+                start_before = start + grace
+            except OverflowError as error:
+                raise CapacityError("invalid_interval", 400) from error
             item = Reservation.objects.create(
                 customer=customer, lawyer=lawyer, slot=slot, expires_at=expires_at,
-                mode=mode or Reservation.Mode.SCHEDULED,
+                mode=booking_mode, start_before=start_before,
                 state=Reservation.State.HELD if mode else Reservation.State.CONFIRMED,
                 request_key=key, request_fingerprint=fingerprint,
             )

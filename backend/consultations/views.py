@@ -28,7 +28,7 @@ def session_data(reservation, session):
     elif started:
         state = "active"
     else:
-        state = "expired" if now >= reservation.slot.upper else "scheduled"
+        state = "scheduled" if reservation.start_before and now < reservation.start_before else "expired"
     return {
         "reservationId": str(reservation.pk), "mode": reservation.mode, "state": state,
         "scheduledAt": session.scheduled_at if session else reservation.slot.lower,

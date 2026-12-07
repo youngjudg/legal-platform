@@ -29,6 +29,7 @@ class Reservation(models.Model):
     lawyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                related_name="lawyer_reservations")
     slot = DateTimeRangeField()
+    start_before = models.DateTimeField(null=True)
     operational_slot = DateTimeRangeField(null=True)
     mode = models.CharField(max_length=9, choices=Mode.choices, default=Mode.UNKNOWN)
     state = models.CharField(max_length=9, choices=State.choices, default=State.CONFIRMED)

@@ -39,6 +39,7 @@ class ConsultationTests(TransactionTestCase):
         item = Reservation.objects.create(
             lawyer=self.lawyer, customer=self.customer, mode=mode,
             slot=Range(start, start+SESSION_DURATION, "[)"),
+            start_before=start+timedelta(minutes=10 if mode=="immediate" else 15) if mode != "unknown" else None,
         )
         if mode != "unknown":
             WorkWindow.objects.create(
@@ -269,3 +270,44 @@ class ConsultationTests(TransactionTestCase):
         item.refresh_from_db()
         self.assertEqual(item.slot, Range(start, start+SESSION_DURATION, "[)"))
         self.assertEqual(item.operational_slot.upper, moment)
+
+    def test_exact_late_start_boundary_and_full_duration(self):
+        for index, (mode, minutes) in enumerate((("immediate", 10), ("scheduled", 15)), 1):
+            with self.subTest(mode=mode):
+                booked = self.now + timedelta(hours=index * 3)
+                item = self.reservation(mode, booked)
+                owner = self.client_as(self.customer)
+                if mode == "scheduled":
+                    self.assertEqual(self.post(self.client_as(self.lawyer), item, "ready/").status_code, 200)
+                limit = booked + timedelta(minutes=minutes)
+                with patch("consultations.service.server_now", return_value=limit):
+                    self.assertEqual(self.post(owner, item, "start/").json()["code"], "reservation_expired")
+                    self.assertEqual(owner.get(self.url(item)).json()["state"], "expired")
+                actual = limit - timedelta(microseconds=1)
+                with patch("consultations.service.server_now", return_value=actual):
+                    self.assertEqual(self.post(owner, item, "start/").json()["code"], "payment_required")
+                    with patch("consultations.service.verified_initial_payment", return_value=True):
+                        self.assertEqual(self.post(owner, item, "start/").status_code, 200)
+                item.refresh_from_db()
+                self.assertEqual(item.slot, Range(booked, booked + SESSION_DURATION, "[)"))
+                self.assertEqual(item.operational_slot, Range(actual, actual + SESSION_DURATION, "[)"))
+
+    def test_settings_change_applies_only_to_new_bookings_and_invalid_config_stops_start(self):
+        from django.test import override_settings
+
+        future = self.now + timedelta(hours=1)
+        owner = self.client_as(self.customer)
+        item = self.reservation("scheduled", future)
+        with override_settings(CONSULTATION_START_GRACE_MINUTES={"immediate":10, "scheduled":True}):
+            self.assertEqual(self.post(owner, item, "start/").json()["code"], "start_policy_unconfigured")
+        with override_settings(CONSULTATION_START_GRACE_MINUTES={"immediate":11, "scheduled":21}):
+            next_start = future + timedelta(hours=1)
+            booking = owner.post("/api/v1/reservations/", {
+                "lawyer":str(self.lawyer.pk), "start":next_start.isoformat(),
+                "end":(next_start+SESSION_DURATION).isoformat(),
+            }, content_type="application/json")
+            self.assertEqual(booking.status_code, 201)
+            self.assertEqual(Reservation.objects.get(pk=booking.json()["id"]).start_before,
+                             next_start+timedelta(minutes=21))
+            with patch("consultations.service.server_now", return_value=item.start_before):
+                self.assertEqual(self.post(owner, item, "start/").json()["code"], "reservation_expired")

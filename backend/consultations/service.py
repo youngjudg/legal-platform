@@ -8,6 +8,7 @@ from psycopg.types.range import Range
 from identity.models import User
 from scheduling.capacity import CapacityError, LIVE, check_qualification, constraint, expire, lock_lawyer
 from scheduling.models import Reservation, WorkWindow, occupied_range
+from scheduling.start_policy import start_grace
 
 from .models import Extension, Session, SessionEvent
 from .policy import EXTENSION_PAYMENT_WINDOW, EXTENSION_WINDOW, LAWYER_RESPONSE, SESSION_DURATION
@@ -88,10 +89,18 @@ def ready(actor, identifier):
     if session.lawyer_ready_at is None:
         check_qualification(lawyer)
         now = server_now()
+        enforce_start_window(reservation, now)
         session.lawyer_ready_at = now
         session.save(update_fields=["lawyer_ready_at"])
         event(session, actor, "lawyer_ready", now)
     return session
+
+
+def enforce_start_window(reservation, now):
+    if start_grace(reservation.mode) is None:
+        raise CapacityError("start_policy_unconfigured", 503)
+    if reservation.start_before is None or now >= reservation.start_before:
+        raise CapacityError("reservation_expired")
 
 
 @transaction.atomic
@@ -101,8 +110,7 @@ def start(actor, identifier):
         return session
     check_qualification(lawyer)
     now = server_now()
-    if now >= reservation.slot.upper:
-        raise CapacityError("reservation_expired")
+    enforce_start_window(reservation, now)
     if now < session.scheduled_at:
         raise CapacityError("session_too_early")
     if reservation.mode == Reservation.Mode.SCHEDULED and session.lawyer_ready_at is None:

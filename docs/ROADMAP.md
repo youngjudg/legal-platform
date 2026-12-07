@@ -13,7 +13,8 @@ Track development, acceptance, merge and publication separately. Follow
 | B1.4.1 | Draft PR #12, accepted isolated base 587375334faac54715294337d96bb15fe326c19d | Stored reservation mode and concurrent confirmation verified. Old rows remain unknown. No merge or release authorization. |
 | B1.5 | [Draft PR #13](https://github.com/youngjudg/legal-platform/pull/13), stacked on B1.4.1 | Draft review. Initial start fails closed pending a trusted payment source. Extension approval can hold capacity, with application disabled. |
 | B1.5.1 | Draft PR #13 based on 5183a5e41782ece234bd26ac8a865b92e8f76e1f | Separate booking and operational capacity. Use same-head CI evidence. Latest permissible start remains a policy decision. |
-| B1.6 | Requires B1.5.1 acceptance and latest-start policy resolution | Not started. |
+| B1.5.2 | Draft PR #13 based on 52a009db6b03d0e5830c33ac1cfdf74a7a8abe9d | Approved start deadlines implemented. Consult the current PR head for evidence. |
+| B1.6 | Requires B1.5.2 acceptance | Not started on this branch. Existing reservations do not include a verified tariff basis. |
 | B1.7 | Out of scope | Not started. |
 
 Open decisions include production authentication, external services and gated
