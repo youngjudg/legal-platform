@@ -1,0 +1,92 @@
+openapi: 3.1.0
+info:
+  title: B1.2 Isolated Prototype
+  version: 1.0.0
+paths:
+  /api/v1/session/:
+    get:
+      summary: Read session status and obtain a CSRF token
+      responses:
+        '200': {description: Session status and CSRF token}
+    post:
+      summary: Sign in with a synthetic account
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password}
+      responses:
+        '200': {description: Role and rotated CSRF token}
+        '400': {description: Invalid input}
+        '401': {description: Invalid credentials}
+        '403': {description: CSRF rejected}
+    delete:
+      summary: Revoke the current session
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      responses:
+        '200': {description: Signed out}
+        '403': {description: CSRF rejected}
+  /api/v1/reservations/:
+    post:
+      summary: Reserve a half-open interval as a customer
+      security: [{SessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lawyer, start, end]
+              properties:
+                lawyer: {type: string, format: uuid}
+                start: {type: string, format: date-time}
+                end: {type: string, format: date-time}
+      responses:
+        '201': {description: Reservation projected in Asia/Tehran}
+        '400': {description: Invalid input or interval}
+        '403': {description: Access rejected}
+        '404': {description: Lawyer not found}
+        '409': {description: Capacity conflict}
+  /api/v1/reservations/{id}/:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Read an owned or assigned reservation
+      security: [{SessionCookie: []}]
+      responses:
+        '200': {description: Reservation projected in Asia/Tehran}
+        '403': {description: Role forbidden}
+        '404': {description: No visible reservation}
+    patch:
+      summary: Update the synthetic note as the owner
+      security: [{SessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/Csrf'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note: {type: string, maxLength: 120}
+      responses:
+        '200': {description: Updated reservation}
+        '400': {description: Invalid input}
+        '403': {description: Access rejected}
+        '404': {description: No visible reservation}
+components:
+  securitySchemes:
+    SessionCookie: {type: apiKey, in: cookie, name: sessionid}
+  parameters:
+    Csrf: {name: X-CSRFToken, in: header, required: true, schema: {type: string}}
