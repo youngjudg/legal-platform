@@ -16,6 +16,9 @@ async function run(browser, base) {
         await page.evaluate(() => createSession({id:"synthetic-customer", phone:"09000000000"}));
         await page.reload();
         const seed = await page.evaluate(key => {
+            for (let count = 0; count < 320; count++) {
+                selectTopic(topics[count % 2]);
+            }
             selectTopic(topics[0]);
             selectType("متنی");
             chooseLawyer(lawyers[0].id);
@@ -25,6 +28,7 @@ async function run(browser, base) {
             return Object.fromEntries([SESSION_KEY, CUSTOMER_KEY, key].map(name => [name, sessionStorage.getItem(name)]));
         }, key);
         assert(seed?.[key], "Historical demo fixture must create a valid receipt");
+        assert(JSON.parse(seed[key]).events.length >= 320, "Expected long valid history");
         // Keep a fully loaded historical document while verifying the contained one.
         const old = page;
         const contained = await context.newPage();
@@ -95,10 +99,17 @@ async function run(browser, base) {
         outage.on("pageerror", error => outageErrors.push(error.message));
         await outage.route("**/js/consultation-state-v2.2.js?*", route =>
             route.fulfill({status:503, body:"fixture unavailable"}));
+        await outage.addInitScript(({seed, origin}) => {
+            if (location.origin === origin) {
+                for (const [name, value] of Object.entries(seed)) sessionStorage.setItem(name, value);
+            }
+        }, {seed, origin:new URL(base).origin});
+        await outage.clock.install({time:new Date("2027-01-05T05:30:00Z")});
         await outage.goto(base + "consultation.html#payment");
         assert(await outage.locator("#containedReceipt").isHidden());
         assert.equal(await outage.locator("main button, main form").count(), 0);
         assert.deepEqual(outageErrors, []);
+        assert.equal(await outage.evaluate(key => sessionStorage.getItem(key), key), seed[key]);
         await outage.close();
         await contained.goto(base + "customer.html");
         await contained.goBack();
@@ -139,6 +150,18 @@ async function run(browser, base) {
         await contained.evaluate(() => clearSession());
         assert.equal(await contained.evaluate(key => sessionStorage.getItem(key), key), null);
         assert.deepEqual(errors, []);
+        const navigation = await context.newPage();
+        await navigation.addInitScript(() => {
+            window.addEventListener("pageshow", event => {
+                if (event.isTrusted && event.persisted) window.observedRealBFCache = true;
+            });
+        });
+        await navigation.goto(base + "consultation.html");
+        await navigation.goto(base + "customer.html");
+        await navigation.goBack({waitUntil:"commit"});
+        console.log("Trusted BFCache pageshow:",
+            await navigation.evaluate(() => window.observedRealBFCache === true));
+        await navigation.close();
         assert(await old.evaluate(() => typeof consultationPage.startSession === "function"));
         assert(await old.evaluate(() => consultationPage.getSnapshot().trackingCode === "TEST-CONTAINMENT"));
         console.log("PASS direct entry, ownership, receipt, Back/Forward, pageshow, containment and logout");

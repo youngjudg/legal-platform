@@ -32,3 +32,18 @@ and new readers, ownership and logout, preservation of bytes and transaction
 denial. Keep independent Quality and Security Gates. The existing functional,
 regression, configuration, release, resource, session, temporal, persistence,
 idempotency, data/state/transaction and rollback controls remain applicable.
+
+## Containment corrections
+
+The contained document has no former operational startup timeout. Receipt
+projection is cached in memory by raw record, customer, owner scope and
+configuration fingerprint. Ownership and expiry are checked on every read
+cycle before the cached projection can be used. The DOM changes only when the
+rendered receipt or visibility changes. The test checks a 320-event history,
+delayed JavaScript errors, expiry, an unavailable receipt dependency and
+the absence of operational controls and storage writes.
+
+The emergency document in `tests/consultation-emergency-fixture.html` is an
+excluded, script-free fallback rehearsed only inside the Artifact test server's
+browser context. It temporarily withholds receipt viewing and leaves records
+untouched. It requires separate approval before use in a public release.

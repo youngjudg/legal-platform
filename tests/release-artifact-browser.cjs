@@ -294,7 +294,7 @@ async function main() {
         console.log("PASS " + excluded.length + " excluded files return HTTP 404");
         server.trackFailures();
 
-        const browser = await chromium.launch({executablePath});
+        const browser = await chromium.launch({executablePath, ignoreDefaultArgs:["--disable-back-forward-cache"]});
         try {
             await require("./lawyer-debug-browser.cjs").run(browser);
             await require("./consultation-contained-browser.cjs").run(browser, base);
