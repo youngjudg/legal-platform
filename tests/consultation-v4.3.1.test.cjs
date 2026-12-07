@@ -279,3 +279,67 @@ test("extension payment failure at either checkpoint preserves the original rece
         `);
     }
 });
+
+test("browser-style recovery closes stale receipts and capacity after total write failure", () => {
+    for (const reserved of [false, true]) {
+        scenario(`
+            const open = () => {
+                const session = createConsultationDemoSession({...options, stageStartup:true});
+                session.completeStartup({
+                    fence: value => storage.setItem("", value),
+                    flush() {}
+                });
+                return session;
+            };
+            let api = open();
+            invoice(api, ${reserved} ? now + 60000 : null);
+            pay(api, "RECOVERY");
+            if (${reserved}) now += 60000;
+            assert(${reserved} ? api.startReservedSession(true,true) : api.startSession());
+            approve(api);
+            const before = api.getSnapshot();
+            assert(before.capacityReservation);
+            assert(api.checkpoint());
+            const stored = raw;
+            const wall = now;
+            now = before.extensionRequest.paymentDeadline + 1;
+            storageBlocked = true;
+            api = open();
+            assert.equal(raw, stored);
+            storageBlocked = false;
+            now = wall + 1;
+            api = open();
+            assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+            const after = api.getSnapshot();
+            assert.equal(after.trackingCode, before.trackingCode);
+            assert.equal(JSON.stringify(after.reservation), JSON.stringify(before.reservation));
+            assert.equal(after.activeSession, false);
+            assert.equal(after.capacityReservation, null);
+            assert(!api.beginConsultation());
+            assert(!api.confirmExtensionPayment(before.extensionRequest.id, "TEST-RETRY"));
+            assert.equal(raw, stored);
+        `);
+    }
+});
+
+test("rollback reader preserves an unfamiliar checkpoint without opening another transaction", () => {
+    scenario(`
+        const api = fresh();
+        invoice(api);
+        pay(api, "ORIGINAL");
+        const saved = raw;
+        const rollback = createConsultationDemoSession({...options, readOnly:true});
+        assert.equal(rollback.getSnapshot().trackingCode, "TEST-ORIGINAL");
+        assert(!rollback.startSession());
+        assert(!rollback.reset());
+        assert(!rollback.confirmPayment("TEST-SECOND", "TEST-PAY-SECOND"));
+        assert.equal(raw, saved);
+        const unknown = JSON.parse(raw);
+        unknown.version = 100;
+        raw = JSON.stringify(unknown);
+        const opaque = raw;
+        const incompatible = createConsultationDemoSession({...options, readOnly:true});
+        assert(!incompatible.beginConsultation());
+        assert.equal(raw, opaque);
+    `);
+});
