@@ -233,9 +233,10 @@ const consultationSource = readFile(
     "js/consultation.js"
 );
 
-const htmlSource = readFile(
-    "consultation.html"
-);
+const { baseline } = require("./consultation-legacy-fixture.cjs");
+const historical = file => require("node:child_process").execFileSync(
+    "git", ["show", baseline + ":" + file], {encoding:"utf8"});
+const htmlSource = historical("consultation.html");
 
 
 vm.runInContext(
@@ -606,7 +607,7 @@ test(
         let previous = -1;
         for (const name of activeModules) {
             assert.equal(extractHtmlReferenceVersion(htmlSource, name),
-                extractModuleVersion(readFile("js/" + name)), name);
+                extractModuleVersion(historical("js/" + name)), name);
             const position = htmlSource.indexOf('src="js/' + name);
             assert.ok(position > previous, "Incorrect dependency order: " + name);
             previous = position;

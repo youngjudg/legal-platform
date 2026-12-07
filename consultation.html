@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-consultation-contained>
 
 <head>
 
@@ -26,751 +26,26 @@
 </header>
 
 <main>
-
-<div class="notice">
-
-<span data-platform-version-title>
-نسخه آزمایشی V9.0.1
-</span>
-
-<br>
-
-تمام خدمات این محیط آزمایشی هستند.
-از وارد کردن اطلاعات واقعی و محرمانه خودداری کنید.
-
+<div class="notice" role="status">
+بخش مشاوره آنلاین در حال آماده‌سازی زیرساخت اصلی است و عملیات آزمایشی آن موقتاً غیرفعال شده است.
 </div>
-
-
-<p id="consultationNotice" class="description" role="status"></p>
-<p id="consultationRecoveryStatus" class="notice" role="status" hidden>
-    ذخیرهٔ وضعیت مشاوره در دسترس نیست. اگر صفحه را دوباره بار کنید، آخرین تغییرات ممکن است از دست بروند.
-</p>
-
-<div>
-<p id="consultationStartupStatus" role="status" aria-live="polite">در حال آماده‌سازی بخش مشاوره…</p>
-<button id="consultationReload" type="button" onclick="location.reload()">بارگذاری مجدد صفحه</button>
-<a href="customer.html">بازگشت به محیط مشتریان</a>
-</div>
-
-<fieldset id="consultationOperations" data-state="LOADING" disabled style="border:0;margin:0;padding:0;min-width:0">
-<legend hidden>کنترل‌های مشاوره</legend>
-
-<!-- صفحه اصلی مشاوره -->
-
-<section id="home" class="page active">
-
+<section class="page active" id="home">
 <h2>خدمات مشاوره حقوقی</h2>
-
-<button class="primary"
-        onclick="navigateConsultation('topics')">
-
-💬 شروع مشاوره حقوقی
-
-</button>
-
-<button onclick="navigateConsultation('topics')">
-
-🔍 جست‌وجو و انتخاب وکیل
-
-</button>
-
-<button onclick="goCustomer()">
-
-بازگشت به محیط مشتریان
-
-</button>
-
+<p>آشنایی با مشاوره حقوقی متنی، صوتی و تصویری و وکلای متخصص.</p>
+<h3>نمونه تعرفه‌های نمایشی</h3>
+<ul>
+<li>متنی، ۴۵۰٬۰۰۰ تومان</li>
+<li>صوتی، ۵۵۰٬۰۰۰ تومان</li>
+<li>تصویری، ۶۵۰٬۰۰۰ تومان</li>
+</ul>
+<a href="customer.html">بازگشت به محیط مشتریان</a>
 </section>
-
-
-<!-- انتخاب موضوع -->
-
-<section id="topics" class="page">
-
-<h2>انتخاب موضوع مشاوره</h2>
-
-<div id="topicList"></div>
-
-<button class="back"
-        onclick="goCustomer()">
-
-بازگشت به محیط مشتریان
-
-</button>
-
+<section class="notice" id="containedReceipt" hidden aria-labelledby="containedReceiptTitle">
+<h2 id="containedReceiptTitle">رسید آزمایشی پیشین</h2>
+<p>این رسید فقط برای مشاهده است.</p>
+<p id="containedReceiptText"></p>
 </section>
-
-
-<!-- انتخاب نوع مشاوره -->
-
-<section id="types" class="page">
-
-<h2>انتخاب نوع مشاوره</h2>
-
-<p id="topicText"
-   class="description"></p>
-
-<button onclick="selectType('متنی')">
-
-💬 مشاوره متنی
-
-</button>
-
-<button onclick="selectType('صوتی')">
-
-📞 مشاوره صوتی
-
-</button>
-
-<button onclick="selectType('تصویری')">
-
-📹 مشاوره تصویری
-
-</button>
-
-<button class="back"
-        onclick="navigateConsultation('topics')">
-
-بازگشت
-
-</button>
-
-</section>
-
-
-<!-- فهرست وکلا -->
-
-<section id="lawyers" class="page">
-
-<h2>انتخاب وکیل</h2>
-
-<div id="consultationSummary"
-     class="summary"></div>
-
-<div class="notice">
-
-تمام پروفایل‌ها، سوابق، امتیازات و تعرفه‌ها
-فرضی و آزمایشی هستند.
-
-<br>
-
-نشان ممتاز آزمایشی صرفاً بیانگر احراز
-معیارهای اولیه در محیط آزمایشی است
-و به معنای تأیید اعتبار پروانه وکالت،
-تأیید مدیریت یا اعطای تیک آبی معتبر نیست.
-
-</div>
-
-<div class="filters">
-
-<strong>فیلتر و مرتب‌سازی وکلا</strong>
-
-<select id="sort"
-        aria-label="مرتب‌سازی وکلا"
-        onchange="renderLawyers()">
-
-<option value="rating">
-بالاترین امتیاز
-</option>
-
-<option value="cheap">
-کمترین هزینه
-</option>
-
-<option value="expensive">
-بیشترین هزینه
-</option>
-
-<option value="experience">
-بیشترین سابقه
-</option>
-
-</select>
-
-
-<select id="status"
-        aria-label="وضعیت فعالیت وکیل"
-        onchange="renderLawyers()">
-
-<option value="all">
-تمام وضعیت‌ها
-</option>
-
-<option value="online">
-آماده مشاوره
-</option>
-
-<option value="busy">
-در حال مشاوره
-</option>
-
-<option value="offline">
-آفلاین
-</option>
-
-</select>
-
-
-<select id="verified"
-        aria-label="فیلتر معیارهای ممتاز آزمایشی"
-        onchange="renderLawyers()">
-
-<option value="all">
-تمام وکلا
-</option>
-
-<option value="yes">
-فقط وکلای ممتاز آزمایشی
-</option>
-
-</select>
-
-
-<select id="city"
-        aria-label="شهر محل فعالیت"
-        onchange="renderLawyers()">
-
-<option value="all">
-تمام شهرها
-</option>
-
-<option>تهران</option>
-
-<option>کرج</option>
-
-<option>شیراز</option>
-
-<option>مشهد</option>
-
-<option>اصفهان</option>
-
-</select>
-
-</div>
-
-<div id="lawyerList"></div>
-
-<button class="back"
-        onclick="navigateConsultation('types')">
-
-بازگشت
-
-</button>
-
-</section>
-
-
-<!-- رزومه وکیل -->
-
-<section id="profile" class="page">
-
-<h2>رزومه کامل وکیل</h2>
-
-<div id="profileContent"></div>
-
-<button class="back"
-        onclick="navigateConsultation('lawyers')">
-
-بازگشت
-
-</button>
-
-</section>
-
-
-<!-- رزرو نوبت -->
-
-<section id="booking" class="page">
-
-<h2>انتخاب زمان مشاوره</h2>
-
-<div id="bookingSummary"
-     class="summary"></div>
-
-<div id="instantOption">
-
-<button class="primary"
-        onclick="instantBooking()">
-
-شروع مشاوره فوری
-
-</button>
-
-</div>
-
-<div class="card">
-
-<strong>رزرو نوبت مشاوره</strong>
-
-<label for="bookingDate">
-تاریخ:
-</label>
-
-<input type="date"
-       id="bookingDate">
-
-<label for="bookingTime">
-ساعت:
-</label>
-
-<select id="bookingTime">
-
-<option>09:00</option>
-
-<option>10:00</option>
-
-<option>11:00</option>
-
-<option>12:00</option>
-
-<option>14:00</option>
-
-<option>15:00</option>
-
-<option>16:00</option>
-
-<option>17:00</option>
-
-<option>18:00</option>
-
-<option>19:00</option>
-
-<option>20:00</option>
-
-</select>
-
-<button onclick="reserveBooking()">
-
-تأیید زمان مشاوره
-
-</button>
-
-</div>
-
-<div class="notice">
-
-تمام نوبت‌ها آزمایشی هستند.
-
-</div>
-
-<button class="back"
-        onclick="navigateConsultation('lawyers')">
-
-تغییر وکیل
-
-</button>
-
-</section>
-
-
-<!-- صورتحساب -->
-
-<section id="invoice" class="page">
-
-<h2>صورتحساب مشاوره</h2>
-
-<div id="invoiceContent"
-     class="summary"></div>
-
-<div class="card">
-
-<strong>شرایط مشاوره آزمایشی</strong>
-
-<p>
-
-هیچ خدمت حقوقی یا پرداخت واقعی انجام نمی‌شود.
-
-</p>
-
-<label>
-
-<input type="checkbox"
-       id="acceptRules"
-       onchange="updatePayment()">
-
-شرایط را مطالعه کرده و می‌پذیرم.
-
-</label>
-
-</div>
-
-<button id="payButton"
-        class="primary"
-        disabled
-        onclick="navigateConsultation('payment')">
-
-ادامه و پرداخت آزمایشی
-
-</button>
-
-<button onclick="navigateConsultation('booking')">
-
-تغییر زمان
-
-</button>
-
-<button class="danger"
-        onclick="cancelRequest()">
-
-لغو درخواست
-
-</button>
-
-</section>
-
-
-<!-- پرداخت آزمایشی -->
-
-<section id="payment" class="page">
-
-<h2>درگاه پرداخت آزمایشی</h2>
-
-<div id="paymentAmount"
-     class="summary"></div>
-
-<div class="notice">
-
-هیچ اطلاعات بانکی واقعی وارد نکنید.
-
-</div>
-
-<button class="primary"
-        onclick="paymentSuccess()">
-
-شبیه‌سازی پرداخت موفق
-
-</button>
-
-<button class="danger"
-        onclick="paymentFailure()">
-
-شبیه‌سازی پرداخت ناموفق
-
-</button>
-
-<button onclick="navigateConsultation('invoice')">
-
-بازگشت
-
-</button>
-
-</section>
-
-
-<!-- پرداخت ناموفق -->
-
-<section id="failed" class="page">
-
-<h2>پرداخت ناموفق</h2>
-
-<div class="notice">
-
-هیچ مبلغی کسر نشده است.
-
-</div>
-
-<button class="primary"
-        onclick="navigateConsultation('payment')">
-
-تلاش مجدد
-
-</button>
-
-<button class="danger"
-        onclick="cancelRequest()">
-
-لغو درخواست
-
-</button>
-
-</section>
-
-
-<!-- رسید -->
-
-<section id="receipt" class="page">
-
-<h2>رسید ثبت درخواست</h2>
-
-<div class="success">
-
-✓ پرداخت آزمایشی موفق
-
-</div>
-
-<div id="receiptContent"
-     class="summary"></div>
-
-<button class="primary"
-        id="roomButton"
-        onclick="enterRoom()">
-
-ورود به اتاق مشاوره
-
-</button>
-
-<button onclick="goCustomer()">
-
-بازگشت به محیط مشتریان
-
-</button>
-
-</section>
-
-
-<!-- اتاق مشاوره -->
-
-<section id="room" class="page">
-
-<h2>اتاق اختصاصی مشاوره</h2>
-
-<div id="roomContent"
-     class="summary"></div>
-
-<div class="timer">
-
-<small style="font-size:13px">
-
-زمان باقی‌مانده
-
-</small>
-
-<br>
-
-<span id="timer">
-
-00:00
-
-</span>
-
-</div>
-
-<div id="timeWarning"
-     class="notice"
-     hidden>
-
-کمتر از پنج دقیقه تا پایان مشاوره باقی مانده است.
-
-</div>
-
-<div class="notice">
-
-🔒 محیط آزمایشی است.
-مدارک واقعی، اطلاعات شخصی و مستندات
-محرمانه ارسال نکنید.
-
-</div>
-
-<div id="chatBox"
-     class="chat"
-     aria-live="polite">
-
-</div>
-
-<textarea id="messageInput"
-          maxlength="5000"
-          aria-label="متن پیام آزمایشی"
-          placeholder="پیام آزمایشی خود را بنویسید...">
-</textarea>
-
-<button class="primary"
-        id="sendButton"
-        onclick="sendMessage()">
-
-ارسال پیام
-
-</button>
-
-<input type="file"
-       id="attachment"
-       accept="image/*,.pdf"
-       hidden
-       style="display:none"
-       onchange="sendAttachment()">
-
-<button id="attachButton"
-        onclick="document.getElementById('attachment').click()">
-
-📎 پیوست تصویر یا PDF آزمایشی
-
-</button>
-
-<div class="actions">
-
-<button onclick="testCall('صوتی')">
-
-📞 تماس صوتی
-
-</button>
-
-<button onclick="testCall('تصویری')">
-
-📹 تماس تصویری
-
-</button>
-
-</div>
-
-<button onclick="navigateConsultation('extension')">
-
-⏳ تمدید مشاوره
-
-</button>
-
-<button class="danger"
-        onclick="finishConsultation()">
-
-پایان مشاوره
-
-</button>
-
-</section>
-
-
-<!-- تمدید مشاوره -->
-
-<section id="extension" class="page">
-
-<h2>تمدید زمان مشاوره</h2>
-
-<div class="notice">
-
-تمدید و پرداخت آن شبیه‌سازی می‌شوند و هیچ مبلغی کسر نمی‌شود.
-</div>
-
-<p id="extensionStatus" role="status"></p>
-<div id="extensionDurations"></div>
-<div id="extensionSimulation" hidden>
-    <p>کنترل‌های نمایشی پاسخ وکیل</p>
-    <button id="extensionApprove" onclick="approveDemoExtension()">تأیید آزمایشی وکیل</button>
-    <button onclick="respondToExtension('notifyLawyerAvailable')">اعلام آمادگی آزمایشی وکیل</button>
-    <button onclick="respondToExtension('rejectExtension')">رد آزمایشی وکیل</button>
-    <button onclick="respondToExtension('cancelExtension')">لغو درخواست تمدید</button>
-</div>
-
-<button class="back"
-        onclick="navigateConsultation('room')">
-
-بازگشت به مشاوره
-
-</button>
-
-</section>
-
-
-<section id="extension-payment" class="page">
-<h2>پرداخت آزمایشی تمدید</h2>
-<p id="extensionPaymentStatus" role="status"></p>
-<button id="extensionPaymentConfirm" onclick="payForExtension()">تأیید پرداخت آزمایشی</button>
-<p id="extensionPaymentFailureNotice" role="status" hidden>پرداخت ناموفق بود. تا پایان مهلت می‌توانید دوباره تلاش کنید.</p>
-<button id="extensionPaymentFail" onclick="failDemoExtensionPayment()">شبیه‌سازی پرداخت ناموفق</button>
-<button onclick="respondToExtension('cancelExtension')">لغو تمدید</button>
-</section>
-
-<!-- ارزیابی مشاوره -->
-
-<section id="review" class="page">
-
-<h2>ارزیابی مشاوره</h2>
-
-<div class="success">
-
-جلسه مشاوره پایان یافت.
-
-</div>
-
-<div class="card">
-
-<p>
-
-از کیفیت مشاوره چقدر رضایت داشتید؟
-
-</p>
-
-<div class="stars">
-
-<button aria-label="یک ستاره"
-        onclick="setRating(1)">★</button>
-
-<button aria-label="دو ستاره"
-        onclick="setRating(2)">★</button>
-
-<button aria-label="سه ستاره"
-        onclick="setRating(3)">★</button>
-
-<button aria-label="چهار ستاره"
-        onclick="setRating(4)">★</button>
-
-<button aria-label="پنج ستاره"
-        onclick="setRating(5)">★</button>
-
-</div>
-
-<p id="ratingText"
-   class="description"></p>
-
-<textarea id="reviewText"
-          maxlength="1000"
-          aria-label="نظر آزمایشی درباره مشاوره"
-          placeholder="نظر آزمایشی شما درباره مشاوره...">
-</textarea>
-
-<button class="primary"
-        onclick="submitReview()">
-
-ثبت امتیاز و نظر
-
-</button>
-
-<button onclick="navigateConsultation('room')">مشاهدهٔ گفت‌وگوی آزمایشی</button>
-<button onclick="navigateConsultation('extension')">درخواست تمدید</button>
-<button data-new-consultation hidden onclick="navigateConsultation('topics')">مشاورهٔ جدید</button>
-
-<button onclick="goCustomer()">
-
-بازگشت بدون ثبت نظر
-
-</button>
-
-</div>
-
-</section>
-
-
-<!-- پایان مشاوره -->
-
-<section id="completed" class="page">
-
-<h2>پایان مشاوره</h2>
-
-<div class="success">
-
-✓ ارزیابی آزمایشی ثبت شد.
-
-<br>
-
-از همراهی شما سپاسگزاریم.
-
-</div>
-
-<button onclick="navigateConsultation('room')">مشاهدهٔ گفت‌وگوی آزمایشی</button>
-<button onclick="navigateConsultation('extension')">درخواست تمدید</button>
-<button data-new-consultation hidden onclick="navigateConsultation('topics')">مشاورهٔ جدید</button>
-
-<button class="primary"
-        onclick="goCustomer()">
-
-بازگشت به محیط مشتریان
-
-</button>
-
-</section>
-
-</fieldset>
 </main>
-
-
-<!-- پابرگ -->
 
 <footer>
 
@@ -795,72 +70,59 @@
 </footer>
 
 
+
+
+
+<script src="js/config.js?v=9.0.1" integrity="sha256-J39eFgTTXH5GAgVMBdLe+ocsEPfWJxUucy2bVTZt15Q="></script>
+<script src="js/platform-ui.js?v=9.0.1" integrity="sha256-3A4B7nEz4tb+ldfX8kkPK8Lu9Yz8bgc9wRvTCkMVehM="></script>
+<script src="js/data.js?v=6.4" integrity="sha256-pBI5RjkxL0Wmh1YqEyshiFGRCuqbHf74MyzmxuIda2A="></script>
+<script src="js/session.js?v=7.3" integrity="sha256-OW6642ThwDVu0tgd81UMbZ+/wwzIHkTG1A3WLpfQmds="></script>
+<script src="js/consultation-state-v2.2.js?v=2.2" integrity="sha256-Afi7QMNqFjVXTdvqLhxogMvNzSpzoX89H2sFZ3Y2OGY="></script>
+<script src="js/consultation-controller-v1.1.js?v=1.1" integrity="sha256-FyrqwFsC+mo2CoM7L0OdGS+iAm6G7Hw4ZkuLJvBl3k8="></script>
+<script src="js/consultation-demo-schedule.js?v=1.0" integrity="sha256-FBElvG1CkupKxq44XGZsCfiQOYKEItTVVQKjkz2hZRQ="></script>
+<script src="js/consultation-demo-session.js?v=1.2" integrity="sha256-6Ai51KzTcY/cPXTdr7XucIUPzbFtl+p36rlM0SZi+gA="></script>
 <script>
-window.consultationStartup = (() => {
-    const controls = document.getElementById("consultationOperations");
-    const status = document.getElementById("consultationStartupStatus");
-    const loading = () => controls.dataset.state === "LOADING";
-    const deadline = performance.now() + 15000;
-    const timeout = setTimeout(fail, 15000);
-
-    function fail() {
-        if (!loading()) return;
-        clearTimeout(timeout);
-        controls.dataset.state = "FAILED";
-        status.textContent = "بخش مشاوره آماده نشد. لطفاً صفحه را دوباره بارگذاری کنید.";
-        console.error("[CONSULTATION_INIT_FAILED] Consultation initialization failed.");
+(() => {
+    const panel = document.getElementById("containedReceipt");
+    const text = document.getElementById("containedReceiptText");
+    function clearReceipt() {
+        if (!panel.hidden) panel.hidden = true;
+        if (text.textContent) text.textContent = "";
     }
-
-    window.addEventListener("error", event => {
-        if (event.target instanceof HTMLScriptElement && event.target.hasAttribute("data-consultation-required")) fail();
-        if (event.filename && Array.from(document.querySelectorAll("script[data-consultation-required]"))
-            .some(script => script.src === event.filename)) fail();
-    }, true);
-
-    return Object.freeze({
-        loading,
-        ready: () => controls.dataset.state === "READY",
-        fail,
-        finish() {
-            if (performance.now() >= deadline) fail();
-            if (!loading()) return false;
-            clearTimeout(timeout);
-            controls.dataset.state = "READY";
-            controls.disabled = false;
-            status.textContent = "";
-            status.parentElement.hidden = true;
-            return true;
+    function refreshReceipt() {
+        const result = typeof readContainedConsultationReceipt === "function"
+            ? readContainedConsultationReceipt() : null;
+        if (!result) {
+            clearReceipt();
+            return;
         }
+        const id = result.consultationId;
+        const receiptText = "کد پیگیری: " + result.trackingCode +
+            (id == null ? "" : " | شناسه مشاوره: " + id) +
+            (Number.isFinite(result.amount) ? " | مبلغ آزمایشی: " +
+                result.amount.toLocaleString("fa-IR") + " تومان" : "") +
+            " | تاریخ ثبت: " + new Intl.DateTimeFormat("fa-IR", {
+                timeZone: consultationTimeZone(), dateStyle: "medium", timeStyle: "short"
+            }).format(result.receipt.paidAt) +
+            (result.reservation ? " | زمان رزرو: " + new Intl.DateTimeFormat("fa-IR", {
+                timeZone: consultationTimeZone(), dateStyle: "medium", timeStyle: "short"
+            }).format(result.reservation.scheduledAt) : "");
+        if (text.textContent !== receiptText) text.textContent = receiptText;
+        if (panel.hidden) panel.hidden = false;
+    }
+    window.addEventListener("pageshow", refreshReceipt);
+    window.addEventListener("pagehide", clearReceipt);
+    window.addEventListener("focus", refreshReceipt);
+    window.addEventListener("storage", refreshReceipt);
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) clearReceipt();
+        else refreshReceipt();
     });
+    // Refresh ownership/expiry for a receipt already visible in this document.
+    setInterval(() => { if (!document.hidden) refreshReceipt(); }, 1000);
+    refreshReceipt();
 })();
 </script>
-
-<!-- تنظیمات مرکزی پلتفرم -->
-
-<script defer data-consultation-required src="js/config.js?v=9.0.1"></script>
-
-<script defer src="js/platform-ui.js?v=9.0.1"></script>
-
-
-<!-- داده‌های آزمایشی -->
-
-<script defer data-consultation-required src="js/data.js?v=6.4"></script>
-
-
-<!-- ماژول‌های ارتقایافته -->
-
-<script defer data-consultation-required src="js/common.js?v=9.0.3"></script>
-
-<script defer data-consultation-required src="js/session.js?v=7.3"></script>
-<script defer data-consultation-required src="js/consultation-state-v2.2.js?v=2.2"></script>
-<script defer data-consultation-required src="js/consultation-controller-v1.1.js?v=1.1"></script>
-<script defer data-consultation-required src="js/consultation-demo-schedule.js?v=1.0"></script>
-<script defer data-consultation-required src="js/consultation-demo-session.js?v=1.1"></script>
-<script defer data-consultation-required src="js/consultation-catalog.js?v=1.0"></script>
-<script defer data-consultation-required src="js/consultation-page.js?v=1.2" integrity="sha256-1I27vHnRtF9sjm3EtWpuyVRwLCORpTE1RDr+MWVHEGw="></script>
-
 </body>
-
 </html>
-
-<!-- END consultation.html V9.0.4 -->
+<!-- END consultation.html V9.0.5 -->

@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
-const base = "http://127.0.0.1:8080/legal-platform/";
+const base = process.env.CONSULTATION_TEST_BASE || "http://127.0.0.1:8080/legal-platform/";
 
 async function main() {
     const browser = await chromium.launch({ executablePath: process.env.QUALITY_CHROMIUM_PATH });
