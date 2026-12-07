@@ -11,8 +11,9 @@ async function run(browser, base) {
         const page = await context.newPage();
         await page.clock.install({time:new Date("2027-01-05T05:30:00Z")});
         await page.goto(historical.base + "consultation.html");
+        await page.evaluate(() => createSession({id:"synthetic-customer", phone:"09000000000"}));
+        await page.reload();
         const seed = await page.evaluate(key => {
-            createSession({id:"synthetic-customer", phone:"09000000000"});
             selectTopic(topics[0]);
             selectType("متنی");
             chooseLawyer(lawyers[0].id);
