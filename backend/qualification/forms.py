@@ -66,7 +66,7 @@ class Renewal(serializers.Serializer):
 
 class Decision(serializers.Serializer):
     action = serializers.ChoiceField(["approve", "reject", "suspend", "revoke", "restore",
-                                      "approve_renewal", "reject_renewal", "approve_badge", "remove_badge"])
+                                      "approve_renewal", "reject_renewal", "approve_badge", "remove_badge", "verify_experience"])
     reason = serializers.ChoiceField(["verified", "insufficient_evidence", "status_change", "policy_ineligible"])
 
 

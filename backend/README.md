@@ -102,3 +102,12 @@ Management approval is explicit and eligibility is rechecked when displayed.
 A policy mismatch fails closed. Documents are synthetic type flags only.
 Development settings remain loopback-only. Public deployment and independent
 Quality and Security Gates require separate approval.
+
+## B1.3.1 policy reference
+
+See [platform policies](../docs/PLATFORM-POLICIES.md) for identity and
+qualification rules, and [quality and security](../docs/QUALITY-SECURITY.md)
+for test and release gates. Qualification reviewers inspect the declared
+snapshot in the restricted detail view before recording `verify_experience`.
+Previous rows and awards are retained by the additive migration. Existing
+awards are withheld until current verified evidence and a new badge decision.

@@ -1,0 +1,25 @@
+# Quality and security
+
+This document owns gate and evidence requirements.
+
+- Record the head SHA, comparison base, tested environment and CI run links.
+  Preserve valid regression tests. Distinguish isolated tests, automated checks
+  and independent review. Capture red and green evidence for regression fixes
+  where feasible. Disclose untested cases and limitations.
+- Quality Gate covers relevant Frontend and Artifact workflows and independent
+  Backend runs on real PostgreSQL, including clean migrations, API contracts,
+  concurrent transactions and applicable upgrade checks. Verify hash-locked
+  dependencies and release contents. Existing feature-specific notes under
+  `tests/QUALITY-*.md` retain their historical scope.
+- Security Gate is independent of Quality Gate. Keep the Platform Security
+  Check aligned with OWASP ASVS Level 2 as the initial target. Assess identity,
+  authorization, confidentiality and integrity across application and
+  infrastructure. Management access and judicial records require additional
+  controls. Keep findings open until supported by verification.
+- Log stable codes, severity and correlation IDs. Keep raw exceptions,
+  credentials, request data and court records out of application logs and
+  public responses. Review database, proxy and runner output separately.
+- Allowlist and validate the public Artifact. Exclude governance, development
+  and Backend files. Current branch-root Pages can serve repository files
+  directly and needs separate release authorization and isolation checks.
+  A green isolated workflow does not authorize publication.

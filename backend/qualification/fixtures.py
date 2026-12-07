@@ -11,4 +11,6 @@ def qualified_lawyer(user, **overrides):
               "branch":"TEST-Branch", "first_issue":today - timedelta(days=2200),
               "expires":today + timedelta(days=60), "degree":"master",
               "cases":150, "disciplinary_clear":True, "status":"approved", "license_status":"active"}
+    if "form" not in overrides:
+        values["form"] = {"has_internship": bool(overrides.get("internship_start"))}
     return Application.objects.create(**(values | overrides))

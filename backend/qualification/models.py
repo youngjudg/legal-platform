@@ -39,6 +39,7 @@ class ReviewEvent(models.Model):
     reason = models.CharField(max_length=32)
     policy_version = models.CharField(max_length=20)
     at = models.DateTimeField(auto_now_add=True)
+    experience_snapshot = models.JSONField(null=True, editable=False)
 
 
 class InactivePeriod(models.Model):

@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import render
@@ -9,7 +11,8 @@ from identity.models import User
 
 from .forms import Decision, Declaration, Enrollment, LawyerEnrollment, Renewal
 from .models import Application, InactivePeriod, ReviewEvent
-from .policy import POLICY_VERSION, badge_eligible, service_eligible, tehran_today
+from .policy import (POLICY_VERSION, badge_eligible, complete_experience, declared_experience,
+                     service_eligible, tehran_today, verified_experience)
 
 
 def denied(request):
@@ -23,9 +26,10 @@ def can_review(user):
             and user.has_perm("qualification.review_qualification"))
 
 
-def audit(item, actor, action, reason):
+def audit(item, actor, action, reason, experience_snapshot=None):
     ReviewEvent.objects.create(application=item, actor=actor, action=action,
-                               reason=reason, policy_version=POLICY_VERSION)
+                               reason=reason, policy_version=POLICY_VERSION,
+                               experience_snapshot=experience_snapshot)
 
 
 def projection(item):
@@ -124,7 +128,11 @@ def apply_decision(item, action):
         if action == "approve_renewal":
             if item.license_status != "active" or item.proposed_expiry < tehran_today():
                 return False
-            if item.expires < tehran_today():
+            today = tehran_today()
+            if item.expires < today:
+                start = item.expires + timedelta(days=1)
+                if start < today:
+                    InactivePeriod.objects.create(application=item, start=start, end=today)
                 item.badge_approved = False
             item.expires, item.renewed = item.proposed_expiry, item.proposed_renewal
         item.proposed_expiry = item.proposed_renewal = None
@@ -145,7 +153,10 @@ def review_item(request, application_id):
         item = Application.objects.filter(pk=application_id).first()
         if item is None:
             return Response({"code": "not_found"}, status=404)
-        return Response({**projection(item), "licenseNumber": item.number, "authority": item.authority,
+        verification = verified_experience(item)
+        return Response({**projection(item), "declaredExperience": declared_experience(item),
+                         "verifiedExperience": verification.experience_snapshot if verification else None,
+                         "licenseNumber": item.number, "authority": item.authority,
                          "branch": item.branch, "firstIssue": item.first_issue, "degree": item.degree,
                          "cases": item.cases, "disciplinaryClear": item.disciplinary_clear,
                          "pendingExpiry": item.proposed_expiry,
@@ -158,10 +169,19 @@ def review_item(request, application_id):
         if item is None:
             return Response({"code": "not_found"}, status=404)
         action = form.validated_data["action"]
-        if not apply_decision(item, action):
-            return Response({"code": "decision_conflict"}, status=409)
-        item.save()
-        audit(item, request.user, action, form.validated_data["reason"])
+        reason = form.validated_data["reason"]
+        if action == "verify_experience":
+            if reason != "verified" or item.status != "approved" or not complete_experience(item):
+                return Response({"code": "decision_conflict"}, status=409)
+            if verified_experience(item) is None:
+                item.badge_approved = False
+                item.save(update_fields=["badge_approved"])
+            audit(item, request.user, action, reason, declared_experience(item))
+        else:
+            if not apply_decision(item, action):
+                return Response({"code": "decision_conflict"}, status=409)
+            item.save()
+            audit(item, request.user, action, reason)
     return Response(projection(item))
 
 

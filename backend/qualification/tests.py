@@ -74,7 +74,7 @@ class QualificationTests(TestCase):
         event = ReviewEvent.objects.get(action="approve")
         self.assertEqual(event.actor, self.manager)
         self.assertEqual(event.reason, "verified")
-        self.assertEqual(event.policy_version, "B1.3-v1")
+        self.assertEqual(event.policy_version, "B1.3.1-v1")
         self.assertIsNotNone(event.at)
         self.assertEqual(self.decide(item, "approve").status_code, 409)
         self.acting(item.user)
@@ -121,6 +121,7 @@ class QualificationTests(TestCase):
 
     def test_badge_policy_threshold_and_explicit_approval(self):
         item = qualified_lawyer(self.lawyer)
+        self.assertEqual(self.decide(item, "verify_experience").status_code, 200)
         for count, expected in ((149, False), (150, True), (151, True)):
             item.cases = count
             self.assertEqual(badge_eligible(item), expected)
@@ -141,9 +142,11 @@ class QualificationTests(TestCase):
         item = qualified_lawyer(self.lawyer, first_issue=date(2023, 3, 21),
                                expires=date(2030, 3, 21), internship_start=date(2019, 3, 21),
                                internship_end=date(2023, 3, 21))
+        self.assertEqual(self.decide(item, "verify_experience").status_code, 200)
         self.assertFalse(badge_eligible(item, date(2026, 9, 22)))
         self.assertTrue(badge_eligible(item, date(2026, 9, 23)))
         item.inactive_periods.create(start=date(2024, 3, 20), end=date(2024, 4, 20))
+        self.assertEqual(self.decide(item, "verify_experience").status_code, 200)
         self.assertFalse(badge_eligible(item, date(2026, 9, 23)))
 
     def test_otp_simulation_expiry_limit_replay_and_csrf(self):
@@ -176,3 +179,37 @@ class QualificationTests(TestCase):
         fresh = client.get("/api/v1/session/").json()
         self.assertTrue(fresh["authenticated"])
         self.assertEqual(post(verify, right, token=fresh["csrfToken"]).status_code, 400)
+
+    def test_badge_requires_separate_review_of_current_experience(self):
+        item = qualified_lawyer(self.lawyer, status="pending", license_status="pending")
+        self.assertEqual(self.decide(item, "approve").status_code, 200)
+        self.assertEqual(self.decide(item, "approve_badge").status_code, 409)
+        item.form = {}
+        item.save(update_fields=["form"])
+        self.assertEqual(self.decide(item, "verify_experience").status_code, 409)
+        item.form = {"has_internship": False}
+        item.save(update_fields=["form"])
+        self.assertEqual(self.decide(item, "verify_experience").status_code, 200)
+        event = item.events.get(action="verify_experience")
+        self.assertEqual(event.actor, self.manager)
+        self.assertEqual(event.experience_snapshot["inactivePeriods"], [])
+        self.assertEqual(event.experience_snapshot["firstIssue"], item.first_issue.isoformat())
+        self.assertEqual(self.decide(item, "approve_badge").status_code, 200)
+        item.inactive_periods.create(start=self.today-timedelta(days=10), end=self.today)
+        self.assertEqual(self.decide(item, "approve_badge").status_code, 409)
+
+    def test_renewals_preserve_multiple_expiry_gaps(self):
+        from unittest.mock import patch
+
+        item = qualified_lawyer(self.lawyer, expires=self.today-timedelta(days=8))
+        for approval in (self.today, self.today+timedelta(days=40)):
+            item.refresh_from_db()
+            item.proposed_expiry = approval+timedelta(days=30)
+            item.proposed_renewal = approval-timedelta(days=2)
+            item.save()
+            with patch("qualification.views.tehran_today", return_value=approval):
+                self.assertEqual(self.decide(item, "approve_renewal").status_code, 200)
+        self.assertEqual(list(item.inactive_periods.order_by("start").values_list("start", "end")), [
+            (self.today-timedelta(days=7), self.today),
+            (self.today+timedelta(days=31), self.today+timedelta(days=40)),
+        ])

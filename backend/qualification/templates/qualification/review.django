@@ -17,6 +17,7 @@
 <option value="approve">تأیید</option><option value="reject">رد</option>
 <option value="approve_renewal">تأیید تمدید</option><option value="reject_renewal">رد تمدید</option>
 <option value="suspend">تعلیق</option><option value="revoke">ابطال</option><option value="restore">رفع تعلیق</option>
+<option value="verify_experience">احراز اجزای سابقه پس از بررسی جزئیات</option>
 <option value="approve_badge">تأیید تیک آبی</option><option value="remove_badge">حذف تیک آبی</option>
 </select></label>
 <label>دلیل <select name="reason"><option value="verified">احراز شد</option><option value="insufficient_evidence">شواهد ناکافی</option><option value="status_change">تغییر وضعیت</option><option value="policy_ineligible">فاقد شرایط</option></select></label>

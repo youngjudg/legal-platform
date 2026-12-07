@@ -8,7 +8,7 @@ from django.conf import settings
 from django.utils import timezone
 
 POLICY_PATH = Path(__file__).with_name("policy.json")
-POLICY_VERSION = "B1.3-v1"
+POLICY_VERSION = "B1.3.1-v1"
 
 
 def tehran_today():
@@ -56,18 +56,48 @@ def active_months(item, start, end):
     return persian_months(start, end - inactive)
 
 
+def declared_experience(item):
+    return {
+        "firstIssue": item.first_issue.isoformat() if item.first_issue else None,
+        "hasInternship": item.form.get("has_internship"),
+        "internshipStart": item.internship_start.isoformat() if item.internship_start else None,
+        "internshipEnd": item.internship_end.isoformat() if item.internship_end else None,
+        "inactivePeriods": [
+            {"start": start.isoformat(), "end": end.isoformat() if end else None}
+            for start, end in item.inactive_periods.order_by("start", "end", "pk").values_list("start", "end")
+        ],
+    }
+
+
+def complete_experience(item):
+    has_internship = item.form.get("has_internship")
+    if type(has_internship) is not bool or not item.first_issue:
+        return False
+    if has_internship:
+        if not (item.internship_start and item.internship_end
+                and item.internship_start < item.internship_end <= item.first_issue):
+            return False
+    elif item.internship_start or item.internship_end:
+        return False
+    return not any(period.end and period.end < period.start for period in item.inactive_periods.all())
+
+
+def verified_experience(item):
+    event = item.events.filter(action="verify_experience", policy_version=POLICY_VERSION).order_by("-pk").first()
+    if event and complete_experience(item) and event.experience_snapshot == declared_experience(item):
+        return event
+    return None
+
+
 def badge_eligible(item, today=None):
     today = today or tehran_today()
     policy = settings_for_badge()
     if (policy is None or not service_eligible(item, today) or item.cases < policy["minimumCaseCount"]
-            or not item.disciplinary_clear or item.degree not in policy["acceptedDegrees"]):
-        return False
-    if bool(item.internship_start) != bool(item.internship_end):
+            or not item.disciplinary_clear or item.degree not in policy["acceptedDegrees"]
+            or verified_experience(item) is None):
         return False
     internship = 0
     if item.internship_start:
-        if not item.internship_start < item.internship_end <= item.first_issue:
-            return False
         internship = min(active_months(item, item.internship_start, item.internship_end),
                          policy["maximumInternshipMonths"])
     return active_months(item, item.first_issue, today) + internship >= policy["minimumExperienceYears"] * 12

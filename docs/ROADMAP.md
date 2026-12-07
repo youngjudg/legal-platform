@@ -1,0 +1,15 @@
+# Roadmap
+
+Track development, acceptance, merge and publication separately. Follow
+[platform policies](PLATFORM-POLICIES.md) and [quality and security](QUALITY-SECURITY.md).
+
+| Work | Evidence | Status and dependency |
+|---|---|---|
+| Containment | PR #9, `bcca343c9db47afde082d9be8bff2f5470458b21` | Draft. Conditional acceptance. Preserve the pinned emergency fixture and obtain authorization for any release. |
+| Backend foundation B1.2.1 | PR #10, `ec6887ab49ba70bc9b9b6420e23fe61222c35722` | Accepted for isolated development, Draft, unmerged. |
+| B1.3.1 | PR #11, implementation commit builds on `75f3fef26cb62a7a4308ec434f2e00018f80a759` | Stacked Draft on PR #10. Use the PR head and same-SHA checks for the current review. No merge or release authorization. |
+| V4.4.3.2 | Live Pages source `main:/` at baseline `0ecabb4ae38844d06d5ab323f5de1279fa02abd5` | NOT READY. Keep artifact-only publication and Backend isolation under separate authorization. PR #8 remains open with unresolved findings. |
+| B1.4 | Pending authorization | Not started. |
+
+Open decisions include production authentication, external services and gated
+publication. An approved policy change must be recorded before implementation.
