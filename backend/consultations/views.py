@@ -1,4 +1,3 @@
-from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -21,7 +20,7 @@ def extension_data(extension, session, now):
 
 
 def session_data(reservation, session):
-    now = timezone.now()
+    now = service.server_now()
     stopped = service.ended_at(session, now) if session else None
     started = session.started_at if session else None
     if stopped:
@@ -82,7 +81,7 @@ def request_extension(request, identifier):
     session, extension, created = service.request_extension(
         request.user, identifier, key, form.validated_data["minutes"],
     )
-    return Response(extension_data(extension, session, timezone.now()), status=201 if created else 200)
+    return Response(extension_data(extension, session, service.server_now()), status=201 if created else 200)
 
 
 @api_view(["POST"])
@@ -96,4 +95,4 @@ def review_extension(request, identifier, extension_id):
     if set(request.data) != {"action"}:
         return Response({"code": "invalid_input"}, status=400)
     session, extension = service.review_extension(request.user, identifier, extension_id, action)
-    return Response(extension_data(extension, session, timezone.now()))
+    return Response(extension_data(extension, session, service.server_now()))

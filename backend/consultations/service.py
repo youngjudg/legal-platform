@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.utils import timezone
+from django.utils.timezone import now as server_now
 from psycopg.types.range import Range
 
 from identity.models import User
@@ -84,7 +84,7 @@ def ready(actor, identifier):
         raise CapacityError("scheduled_required")
     if session.lawyer_ready_at is None:
         check_qualification(lawyer)
-        now = timezone.now()
+        now = server_now()
         session.lawyer_ready_at = now
         session.save(update_fields=["lawyer_ready_at"])
         event(session, actor, "lawyer_ready", now)
@@ -97,7 +97,7 @@ def start(actor, identifier):
     if session.started_at is not None:
         return session
     check_qualification(lawyer)
-    now = timezone.now()
+    now = server_now()
     if now >= reservation.slot.upper:
         raise CapacityError("reservation_expired")
     if now < session.scheduled_at:
@@ -128,7 +128,7 @@ def end(actor, identifier):
     _, session, _ = lock_context(actor, identifier)
     if session.started_at is None:
         raise CapacityError("session_not_started")
-    now = timezone.now()
+    now = server_now()
     record_expiry(session, now)
     if session.ended_at is None:
         session.ended_at = now
@@ -163,7 +163,7 @@ def request_extension(actor, identifier, key, minutes):
             raise CapacityError("idempotency_conflict")
         return session, existing, False
     check_qualification(lawyer)
-    now = timezone.now()
+    now = server_now()
     record_expiry(session, now)
     if not session.started_at or (session.ended_at and now >= session.ended_at + EXTENSION_WINDOW):
         raise CapacityError("extension_closed")
@@ -190,7 +190,7 @@ def review_extension(actor, identifier, extension_id, action):
     if extension is None:
         raise CapacityError("not_found", 404)
     check_qualification(lawyer)
-    now = timezone.now()
+    now = server_now()
     record_expiry(session, now)
     current = effective_extension_state(extension, session, now)
     if current == Extension.State.EXPIRED:

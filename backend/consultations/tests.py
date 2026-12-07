@@ -73,7 +73,7 @@ class ConsultationTests(TransactionTestCase):
         lawyer = self.client_as(self.lawyer)
         with patch("consultations.service.verified_initial_payment", return_value=True):
             self.assertEqual(self.post(owner, item, "start/").json()["code"], "session_too_early")
-            with patch("consultations.service.timezone.now", return_value=start):
+            with patch("consultations.service.server_now", return_value=start):
                 self.assertEqual(self.post(owner, item, "start/").json()["code"], "lawyer_not_ready")
                 self.assertEqual(self.post(owner, item, "ready/").status_code, 403)
                 self.assertEqual(self.post(lawyer, item, "ready/").status_code, 200)
@@ -99,7 +99,7 @@ class ConsultationTests(TransactionTestCase):
         )
         client = self.client_as(self.customer)
         with patch("consultations.service.verified_initial_payment", return_value=True), \
-                patch("consultations.service.timezone.now", return_value=self.now+timedelta(seconds=1)):
+                patch("consultations.service.server_now", return_value=self.now+timedelta(seconds=1)):
             self.assertEqual(self.post(client, item, "start/").json()["code"], "capacity_conflict")
             self.assertFalse(Session.objects.exists())
 
@@ -143,7 +143,7 @@ class ConsultationTests(TransactionTestCase):
             self.assertEqual(self.post(owner, item, "start/").status_code, 200)
         deadline = Session.objects.get(pk=item.pk).deadline
         key = uuid4()
-        with patch("consultations.service.timezone.now", return_value=deadline):
+        with patch("consultations.service.server_now", return_value=deadline):
             recovered = owner.get(self.url(item)).json()
             self.assertEqual(recovered["state"], "ended")
             self.assertEqual(recovered["endedAt"], recovered["deadline"])
@@ -165,7 +165,7 @@ class ConsultationTests(TransactionTestCase):
             for name, result in (("ConsultationSession", recovered), ("ConsultationExtension", result.json())):
                 schema = {"$ref":f"#/components/schemas/{name}", "components":spec["components"]}
                 Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(result)
-        with patch("consultations.service.timezone.now", return_value=deadline+timedelta(minutes=5)):
+        with patch("consultations.service.server_now", return_value=deadline+timedelta(minutes=5)):
             self.assertEqual(owner.get(self.url(item)).json()["extensions"][0]["state"], "expired")
             renewed = self.post(owner, item, "extensions/", {"minutes":15},
                                 HTTP_IDEMPOTENCY_KEY=str(uuid4()))
