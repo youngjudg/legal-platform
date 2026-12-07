@@ -1,0 +1,80 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const {fixture} = require("./consultation-legacy-fixture.cjs");
+
+async function run(browser, base) {
+    const historical = await fixture();
+    const context = await browser.newContext();
+    const key = "legal_platform_demo_consultation_v43";
+    try {
+        const page = await context.newPage();
+        await page.goto(historical.base + "consultation.html");
+        const seed = await page.evaluate(key => {
+            createSession({id:"synthetic-customer", phone:"09000000000"});
+            selectTopic(topics[0]);
+            selectType("متنی");
+            chooseLawyer(lawyers[0].id);
+            if (!instantBooking() || !consultationPage.acceptRules(true) ||
+                !consultationPage.beginPayment() ||
+                !consultationPage.confirmPayment("TEST-CONTAINMENT", "TEST-PAYMENT")) return null;
+            return Object.fromEntries([SESSION_KEY, CUSTOMER_KEY, key].map(name => [name, sessionStorage.getItem(name)]));
+        }, key);
+        assert(seed?.[key], "Historical demo fixture must create a valid receipt");
+        const errors = [];
+        const scripts = [];
+        page.on("pageerror", error => errors.push(error.message));
+        page.on("request", request => {
+            if (request.resourceType() === "script") scripts.push(request.url());
+        });
+        await page.addInitScript(({seed, origin}) => {
+            if (location.origin === origin && !sessionStorage.getItem("containment-fixture")) {
+                for (const [name, value] of Object.entries(seed)) sessionStorage.setItem(name, value);
+                sessionStorage.setItem("containment-fixture", "1");
+            }
+        }, {seed, origin:new URL(base).origin});
+        await page.goto(base + "consultation.html#payment");
+        assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
+        assert.equal(await page.locator("main button, main form").count(), 0);
+        assert(!scripts.some(url => /consultation-page\.js|platform-debug\.js/.test(url)));
+        assert(await page.evaluate(() => typeof consultationPage === "undefined" &&
+            typeof paymentSuccess === "undefined" && typeof instantBooking === "undefined" &&
+            typeof enterRoom === "undefined" && createConsultationDemoSession({}) === null));
+        await page.goto(base + "customer.html");
+        await page.goBack();
+        assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
+        await page.goForward();
+        await page.goBack();
+        assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), seed[key]);
+        await page.evaluate(() => {
+            const session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+            session.consultationScope = "synthetic-other-owner";
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+            window.dispatchEvent(new PageTransitionEvent("pageshow", {persisted:true}));
+        });
+        assert(await page.locator("#containedReceipt").isHidden());
+        assert.equal(await page.locator("#containedReceiptText").textContent(), "");
+        for (const [name, value] of Object.entries(seed)) {
+            await page.evaluate(([k,v]) => sessionStorage.setItem(k,v), [name,value]);
+        }
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow")));
+        assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
+        const unknown = JSON.stringify({version:100, data:"SYNTHETIC_PRIVATE_MARKER"});
+        await page.evaluate(({key, unknown}) => {
+            sessionStorage.setItem(key, unknown);
+            window.dispatchEvent(new PageTransitionEvent("pageshow"));
+        }, {key, unknown});
+        assert(await page.locator("#containedReceipt").isHidden());
+        assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), unknown);
+        assert(!(await page.locator("body").innerText()).includes("SYNTHETIC_PRIVATE_MARKER"));
+        await page.evaluate(() => clearSession());
+        assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), null);
+        assert.deepEqual(errors, []);
+        console.log("PASS direct entry, ownership, receipt, Back/Forward, pageshow, containment and logout");
+    } finally {
+        await context.close();
+        await historical.close();
+    }
+}
+
+module.exports = {run};

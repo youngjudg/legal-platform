@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -594,8 +595,8 @@ jobs:
       - name: Run dedicated consultation quality tests
         run: node tests/consultation-quality-check.js
 
-      - name: Run consultation browser security tests
-        run: node tests/consultation-browser-security.cjs
+      - name: Run historical consultation journeys and security tests in a loopback fixture
+        run: node tests/consultation-isolated-suite.cjs
 
       - name: Run consultation state management tests
         run: node tests/consultation-state.test.cjs
@@ -615,14 +616,8 @@ jobs:
       - name: Run consultation V4.3 integrated controller tests
         run: node --test tests/consultation-v4.3.test.cjs
 
-      - name: Run consultation V4.3 browser journeys
-        run: node tests/consultation-v4.3-browser.cjs
-
       - name: Run V4.3.1 recovery and payment regressions
         run: node --test tests/consultation-v4.3.1.test.cjs
-
-      - name: Run V4.3.1 browser recovery and calendar regressions
-        run: node tests/consultation-v4.3.1-browser.cjs
 
       - name: Quality check completed
         run: echo "Platform Quality Check V4.11 completed successfully"

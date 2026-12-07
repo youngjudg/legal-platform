@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
 const base =
-    "http://127.0.0.1:8080/legal-platform/";
+    process.env.CONSULTATION_TEST_BASE || "http://127.0.0.1:8080/legal-platform/";
 
 let passed = 0;
 let failed = 0;

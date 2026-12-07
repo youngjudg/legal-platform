@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
-const url = "http://127.0.0.1:8080/legal-platform/consultation.html";
+const url = (process.env.CONSULTATION_TEST_BASE || "http://127.0.0.1:8080/legal-platform/") + "consultation.html";
 
 async function prepare(page, { reserved = false, type = "متنی" } = {}) {
     assert(await page.evaluate(({ reserved, type }) => {

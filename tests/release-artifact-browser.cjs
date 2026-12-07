@@ -141,9 +141,9 @@ async function customerJourney(page) {
     assert.match(await page.locator("#customerWelcome").textContent(), /کاربر آزمایشی/);
     await page.locator("button[onclick*=consultation]").click();
     await page.waitForURL(base + "consultation.html*");
-    await page.locator("#home button.primary").click();
-    await page.locator("#topicList button:first-child").click();
-    assert(await page.evaluate(() => !!sessionStorage.getItem(CONSULTATION_DEMO_STORAGE_KEY)));
+    assert(await page.locator("[data-consultation-contained]").count());
+    assert(await page.evaluate(() => typeof consultationPage === "undefined" &&
+        sessionStorage.getItem("legal_platform_demo_consultation_v43") === null));
     await goto(page, "customer.html");
     await page.locator("button[onclick='logoutFromCustomer()']").click();
     assert(await page.evaluate(() => !isLoggedIn() &&
@@ -297,7 +297,7 @@ async function main() {
         const browser = await chromium.launch({executablePath});
         try {
             await require("./lawyer-debug-browser.cjs").run(browser);
-            await require("./consultation-resilience-browser.cjs").run(browser);
+            await require("./consultation-contained-browser.cjs").run(browser, base);
             await checkedContext(browser, {}, navigation);
             await checkedContext(browser, {}, customerJourney);
             await checkedContext(browser, {}, lawyerJourney);
@@ -311,7 +311,7 @@ async function main() {
                 await page.goto("about:blank");
                 server.source("artifact");
                 await goto(page, "consultation.html");
-                assert(await page.evaluate(() => consultationPage.getSnapshot().demoMode &&
+                assert(await page.evaluate(() => typeof consultationPage === "undefined" &&
                     !PLATFORM_CONFIG.features.realPayments && !PLATFORM_CONFIG.features.realDocumentUpload &&
                     !PLATFORM_CONFIG.features.realLegalServices));
                 await goto(page, "lawyer-auth.html");
@@ -324,8 +324,7 @@ async function main() {
             }, server.servingBaseline);
         } finally { await browser.close(); }
 
-        for (const script of ["consultation-v4.3-browser.cjs", "consultation-v4.3.1-browser.cjs",
-            "lawyer-dashboard-config-browser.cjs"]) await runExisting(script);
+        await runExisting("lawyer-dashboard-config-browser.cjs");
         assert.deepEqual(server.failedRequests, []);
         console.log("PASS all six pages and checked dynamic dependencies on /legal-platform/");
     } finally { await server.close(); }

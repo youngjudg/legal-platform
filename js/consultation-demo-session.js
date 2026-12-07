@@ -1,10 +1,12 @@
 "use strict";
 
-// Version 1.1
+// Version 1.2
 const CONSULTATION_DEMO_STORAGE_KEY = "legal_platform_demo_consultation_v43";
 
 function createConsultationDemoSession(options) {
-    const { storage, owner } = options;
+    const { storage, owner, receiptOnly = false } = options;
+    if (!receiptOnly && typeof document !== "undefined" &&
+        document.documentElement.hasAttribute("data-consultation-contained")) return null;
     const wallClock = options.now || Date.now;
     const monotonic = options.monotonicNow ||
         (options.now ? () => 0 : () => performance.now());
@@ -125,7 +127,7 @@ function createConsultationDemoSession(options) {
         } catch {
             controller = setup();
             events = [];
-            clear();
+            if (!receiptOnly) clear();
         } finally {
             actionTime = null;
         }
@@ -174,6 +176,12 @@ function createConsultationDemoSession(options) {
 
     controller = setup();
     restore();
+    if (receiptOnly) {
+        if (!lastSavedRecord) return null;
+        actionTime = lastSavedTime;
+        const { receipt, reservation, trackingCode, consultationId, invoice } = controller.getSnapshot();
+        return receipt && trackingCode ? { receipt, reservation, trackingCode, consultationId, amount: invoice?.amount } : null;
+    }
 
     function record(name, args, reviewText) {
         if (owner() !== boundOwner) {
@@ -232,4 +240,28 @@ function createConsultationDemoSession(options) {
     return Object.freeze(facade);
 }
 
-// END consultation-demo-session.js V1.1
+// END consultation-demo-session.js V1.2
+
+// The contained page uses a disposable, unexposed replay engine with read-only storage.
+function readContainedConsultationReceipt() {
+    try {
+        const session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+        const customer = JSON.parse(sessionStorage.getItem(CUSTOMER_KEY));
+        if (session?.demo !== true || session.role !== "customer" || !customer ||
+            typeof session.customerId !== "string" || session.customerId !== customer.id ||
+            customer.phone !== "09000000000" ||
+            !Number.isFinite(session.expiresAt) || Date.now() >= session.expiresAt) return null;
+        const owner = typeof session.consultationScope === "string" ? session.consultationScope
+            : "legacy-" + session.loginAt;
+        const schedule = createConsultationDemoSchedule(getConsultationDemoBlocks);
+        return createConsultationDemoSession({
+            storage: { getItem: key => sessionStorage.getItem(key) },
+            owner: () => owner,
+            receiptOnly: true,
+            checkBooking: schedule.checkBooking,
+            checkSchedule: schedule.checkExtension
+        });
+    } catch {
+        return null;
+    }
+}
