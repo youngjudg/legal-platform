@@ -2,7 +2,7 @@ name: Backend Quality Check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/b1.2-backend-foundation]
     paths: ['backend/**', '.github/workflows/backend-quality.yml']
   push:
     branches: ['feature/b1.2-backend-foundation', 'feature/b1.3-*', main]

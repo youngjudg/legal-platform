@@ -10,6 +10,7 @@ from django.utils import timezone
 from jsonschema import Draft202012Validator
 
 from identity.models import User
+from qualification.fixtures import qualified_lawyer
 
 from .models import Reservation
 
@@ -31,6 +32,7 @@ class OpenApiBehaviorTests(TestCase):
         detail = reservations + "{id}/"
         user = User.objects.create_user(username="synthetic_owner", password="synthetic-only-b12")
         lawyer = User.objects.create_user(username="synthetic_lawyer", role=User.Role.LAWYER)
+        qualified_lawyer(lawyer)
         other = User.objects.create_user(username="synthetic_other")
         client = Client(enforce_csrf_checks=True)
         status = client.get(session)
