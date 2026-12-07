@@ -1,92 +1,290 @@
-openapi: 3.1.0
-info:
-  title: B1.2 Isolated Prototype
-  version: 1.0.0
-paths:
-  /api/v1/session/:
-    get:
-      summary: Read session status and obtain a CSRF token
-      responses:
-        '200': {description: Session status and CSRF token}
-    post:
-      summary: Sign in with a synthetic account
-      parameters: [{$ref: '#/components/parameters/Csrf'}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [username, password]
-              properties:
-                username: {type: string}
-                password: {type: string, format: password}
-      responses:
-        '200': {description: Role and rotated CSRF token}
-        '400': {description: Invalid input}
-        '401': {description: Invalid credentials}
-        '403': {description: CSRF rejected}
-    delete:
-      summary: Revoke the current session
-      parameters: [{$ref: '#/components/parameters/Csrf'}]
-      responses:
-        '200': {description: Signed out}
-        '403': {description: CSRF rejected}
-  /api/v1/reservations/:
-    post:
-      summary: Reserve a half-open interval as a customer
-      security: [{SessionCookie: []}]
-      parameters: [{$ref: '#/components/parameters/Csrf'}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [lawyer, start, end]
-              properties:
-                lawyer: {type: string, format: uuid}
-                start: {type: string, format: date-time}
-                end: {type: string, format: date-time}
-      responses:
-        '201': {description: Reservation projected in Asia/Tehran}
-        '400': {description: Invalid input or interval}
-        '403': {description: Access rejected}
-        '404': {description: Lawyer not found}
-        '409': {description: Capacity conflict}
-  /api/v1/reservations/{id}/:
-    parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-    get:
-      summary: Read an owned or assigned reservation
-      security: [{SessionCookie: []}]
-      responses:
-        '200': {description: Reservation projected in Asia/Tehran}
-        '403': {description: Role forbidden}
-        '404': {description: No visible reservation}
-    patch:
-      summary: Update the synthetic note as the owner
-      security: [{SessionCookie: []}]
-      parameters: [{$ref: '#/components/parameters/Csrf'}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [note]
-              properties:
-                note: {type: string, maxLength: 120}
-      responses:
-        '200': {description: Updated reservation}
-        '400': {description: Invalid input}
-        '403': {description: Access rejected}
-        '404': {description: No visible reservation}
-components:
-  securitySchemes:
-    SessionCookie: {type: apiKey, in: cookie, name: sessionid}
-  parameters:
-    Csrf: {name: X-CSRFToken, in: header, required: true, schema: {type: string}}
+{
+  "openapi": "3.1.0",
+  "info": {"title": "B1.2 Isolated Prototype", "version": "1.0.0"},
+  "paths": {
+    "/api/v1/session/": {
+      "get": {
+        "summary": "Read session status and obtain a CSRF token",
+        "responses": {
+          "200": {
+            "description": "Session status and CSRF token",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SessionStatus"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database failure with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "post": {
+        "summary": "Sign in with a synthetic account",
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["username", "password"],
+                "properties": {"username": {"type": "string"}, "password": {"type": "string", "format": "password"}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Role and rotated CSRF token",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SessionLogin"}}}
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database failure with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "delete": {
+        "summary": "Revoke the current session",
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}],
+        "responses": {
+          "200": {
+            "description": "Signed out",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignedOut"}}}
+          },
+          "403": {
+            "description": "CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database failure with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/": {
+      "post": {
+        "summary": "Reserve a half-open interval as a customer",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["lawyer", "start", "end"],
+                "properties": {
+                  "lawyer": {"type": "string", "format": "uuid"},
+                  "start": {"type": "string", "format": "date-time"},
+                  "end": {"type": "string", "format": "date-time"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reservation projected in Asia/Tehran",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reservation"}}}
+          },
+          "400": {
+            "description": "Invalid input or interval",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Access rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "Lawyer not found",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Capacity conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database failure with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unacceptable response media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/{id}/": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "get": {
+        "summary": "Read an owned or assigned reservation",
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Reservation projected in Asia/Tehran",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reservation"}}}
+          },
+          "403": {
+            "description": "Role forbidden",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible reservation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database failure with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unacceptable response media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update the synthetic note as the owner",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["note"],
+                "properties": {"note": {"type": "string", "maxLength": 120}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated reservation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Reservation"}}}
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Access rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible reservation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database failure with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unacceptable response media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"SessionCookie": {"type": "apiKey", "in": "cookie", "name": "sessionid"}},
+    "parameters": {"Csrf": {"name": "X-CSRFToken", "in": "header", "required": true, "schema": {"type": "string"}}},
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["code"],
+        "additionalProperties": false,
+        "properties": {"code": {"type": "string"}, "correlationId": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}
+      },
+      "SessionStatus": {
+        "type": "object",
+        "required": ["csrfToken", "authenticated"],
+        "additionalProperties": false,
+        "properties": {"csrfToken": {"type": "string"}, "authenticated": {"type": "boolean"}}
+      },
+      "SessionLogin": {
+        "type": "object",
+        "required": ["csrfToken", "role"],
+        "additionalProperties": false,
+        "properties": {"csrfToken": {"type": "string"}, "role": {"enum": ["customer", "lawyer", "management"]}}
+      },
+      "SignedOut": {
+        "type": "object",
+        "required": ["status"],
+        "additionalProperties": false,
+        "properties": {"status": {"const": "signed_out"}}
+      },
+      "Reservation": {
+        "type": "object",
+        "required": ["id", "start", "end", "note"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "start": {"type": "string", "format": "date-time"},
+          "end": {"type": "string", "format": "date-time"},
+          "note": {"type": "string", "maxLength": 120}
+        }
+      }
+    }
+  }
+}

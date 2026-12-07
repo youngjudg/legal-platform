@@ -30,7 +30,9 @@ def projection(item):
 
 @api_view(["POST"])
 def create(request):
-    if getattr(request.user, "role", None) != User.Role.CUSTOMER:
+    if not request.user.is_authenticated:
+        return Response({"code": "authentication_required"}, status=401)
+    if request.user.role != User.Role.CUSTOMER:
         return Response({"code": "forbidden"}, status=403)
     serializer = BookingInput(data=request.data)
     if not serializer.is_valid() or set(request.data) != {"lawyer", "start", "end"}:
@@ -57,7 +59,9 @@ def create(request):
 
 @api_view(["GET", "PATCH"])
 def detail(request, reservation_id):
-    role = getattr(request.user, "role", None)
+    if not request.user.is_authenticated:
+        return Response({"code": "authentication_required"}, status=401)
+    role = request.user.role
     if role == User.Role.CUSTOMER:
         scope = {"customer": request.user}
     elif role == User.Role.LAWYER and request.method == "GET":

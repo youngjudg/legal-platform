@@ -8,3 +8,5 @@ urlpatterns = [
     path("api/v1/reservations/", create),
     path("api/v1/reservations/<uuid:reservation_id>/", detail),
 ]
+
+handler500 = "foundation.errors.server_error"

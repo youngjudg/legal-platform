@@ -1,9 +1,14 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from unittest.mock import patch
+
+import psycopg
+from django.db import OperationalError
+from .models import Reservation
 from threading import Barrier
 
 from django.contrib.sessions.models import Session
-from django.db import connections
+from django.db import connection, connections
 from django.test import Client, TransactionTestCase
 from django.utils import timezone
 
@@ -83,3 +88,78 @@ class PrototypeTests(TransactionTestCase):
         self.assertEqual(client.delete(session_url, HTTP_X_CSRFTOKEN=login.json()["csrfToken"]).status_code, 200)
         self.assertFalse(Session.objects.filter(session_key=key).exists())
         self.assertFalse(client.get(session_url).json()["authenticated"])
+
+    def submit(self, client, start, end):
+        return client.post(self.path, {"lawyer":str(self.lawyer.pk), "start":start.isoformat(),
+                                      "end":end.isoformat()}, content_type="application/json")
+
+    def test_six_parallel_connections(self):
+        accounts = [self.account(f"synthetic-race-{index}", User.Role.CUSTOMER) for index in range(6)]
+        gate = Barrier(len(accounts))
+        def reserve(user):
+            try:
+                client = self.client_for(user)
+                with connection.cursor() as cursor:
+                    cursor.execute("select pg_backend_pid()")
+                    pid = cursor.fetchone()[0]
+                gate.wait(timeout=15)
+                return pid, self.booking(client, self.start).status_code
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            outcomes = list(pool.map(reserve, accounts))
+        statuses = sorted(status for pid,status in outcomes)
+        self.assertEqual(len({pid for pid,status in outcomes}), 6)
+        self.assertEqual(statuses, [201,409,409,409,409,409])
+        self.assertEqual(Reservation.objects.count(), 1)
+        print("six distinct PostgreSQL connections:", statuses)
+
+    def test_interval_matrix_and_utc(self):
+        client = self.client_for(self.customer)
+        start = self.start
+        hour = timedelta(hours=1)
+        half = hour/2
+        codes = [self.submit(client, start+a, start+b).status_code for a,b in
+                 [(hour*0,hour),(half,hour+half),(hour*0,hour),(hour,hour*2),(hour*3,hour*3),
+                  (hour*4,hour*3),(-timedelta(days=2),-timedelta(days=1, hours=12))]]
+        self.assertEqual(codes,[201,409,409,201,400,400,400])
+        self.assertEqual(Reservation.objects.count(),2)
+        self.assertEqual(Reservation.objects.order_by("slot").first().slot.lower.utcoffset(), timedelta())
+        print("interval matrix:",codes)
+
+    def test_session_rotation_and_unsafe_request_csrf(self):
+        client=Client(enforce_csrf_checks=True)
+        session=client.session
+        session["fixture"]="synthetic"
+        session.save()
+        old=session.session_key
+        url="/api/v1/session/"
+        token=client.get(url).json()["csrfToken"]
+        login=client.post(url,{"username":self.customer.username,"password":"synthetic-only-b12"},
+                          content_type="application/json",HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(login.status_code,200)
+        self.assertNotEqual(old,client.cookies["sessionid"].value)
+        self.assertFalse(Session.objects.filter(session_key=old).exists())
+        self.assertEqual(self.booking(client,self.start).status_code,403)
+        self.assertEqual(client.delete(url).status_code,403)
+        self.assertTrue(client.get(url).json()["authenticated"])
+        self.assertEqual(client.get(self.path).status_code,405)
+        print("rotation, reservation and logout CSRF, absent list: passed")
+
+    def test_transient_database_failures_roll_back_without_retry(self):
+        client = self.client_for(self.customer)
+        insert = Reservation.objects.create
+        for kind in (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure,
+                     psycopg.errors.LockNotAvailable, psycopg.errors.ConnectionFailure):
+            with self.subTest(kind=kind):
+                def fail(**args):
+                    insert(**args)
+                    raise OperationalError("synthetic transaction interruption") from kind("synthetic")
+                with patch.object(Reservation.objects, "create", side_effect=fail) as attempt:
+                    response = self.booking(client, self.start)
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json()["code"], "temporarily_unavailable")
+                self.assertEqual(response.json()["correlationId"], response["X-Correlation-ID"])
+                self.assertEqual(attempt.call_count, 1)
+                self.assertFalse(Reservation.objects.exists())
+        self.assertEqual(self.booking(client, self.start).status_code, 201)

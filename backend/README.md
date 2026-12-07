@@ -45,3 +45,36 @@ is an initial design target and additional controls are needed for administrativ
 The release allowlist excludes this directory. Branch-root GitHub Pages publishing may serve
 these files directly if this branch is merged. Confirm publication isolation before any future
 merge. No Pages setting was changed for this prototype.
+
+## B1.2.1 quality and confidentiality
+
+The Backend Quality Check runs separately on PR and branch push events. It uses
+real PostgreSQL, exact Python, hash-verified Python packages and an immutable
+PostgreSQL image. It checks migrations and tests against a freshly created DB.
+It has contents-read permission and no publishing job. Frontend and Artifact
+workflows remain independent.
+
+Database contention and infrastructure failures are separate. The named
+exclusion constraint returns 409. Known transient SQLSTATEs for deadlock,
+serialization, lock and connection failures return 503 with a correlation ID
+after the failed transaction is unwound. The server never retries the mutation.
+Unexpected failures return a generic 500. A client must reconcile an ambiguous
+result before repeating a mutation. Real driver contention is exercised using
+two and six sessions; additional failure codes are covered by fault injection.
+
+The application has one sanitizing log handler. It emits an allowlisted event
+code, severity and server-generated correlation ID. It omits free-form messages,
+request fields, database diagnostics, exception chains and tracebacks. Framework
+diagnostics collapse to a generic event. API error bodies expose stable codes
+and correlation IDs for infrastructure failures. Tests capture the configured
+application sink and public response using synthetic markers. Reverse proxies,
+database server logs, runner output, process managers and any future telemetry
+pipeline are outside this handler and must be configured and verified separately
+before exposure. No external logging service is configured.
+
+The OpenAPI description is JSON in a YAML-compatible file. Contract tests check
+real responses against its JSON Schemas. Dependency advisory scans cover known
+advisories for installed Python packages only. They do not certify the image,
+server, OS or application. The checked-in synthetic CI password is for the
+disposable loopback database only. Branch-root Pages publication remains a
+merge blocker for this Backend tree.

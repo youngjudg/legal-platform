@@ -35,3 +35,16 @@ REST_FRAMEWORK = {"DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRen
 
 CSRF_FAILURE_VIEW = "foundation.errors.csrf_failure"
 REST_FRAMEWORK["EXCEPTION_HANDLER"] = "foundation.errors.api_error"
+
+MIDDLEWARE.insert(0, "foundation.errors.CorrelationMiddleware")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"safe": {"()": "foundation.logging.SafeFormatter"}},
+    "handlers": {"safe": {"class": "logging.StreamHandler", "formatter": "safe"}},
+    "root": {"handlers": ["safe"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": [], "level": "WARNING", "propagate": True},
+        "django.server": {"handlers": [], "level": "INFO", "propagate": True},
+    },
+}
