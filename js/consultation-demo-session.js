@@ -20,9 +20,8 @@ function createConsultationDemoSession(options) {
     let lastSavedTime = null;
     let lastSavedRecord = null;
     let recoveryStatus = "available";
-    let recoveryTrust = options.stageStartup ? "UNVERIFIED" : "VERIFIED";
+    let recoveryTrust = options.stageStartup || options.readOnly ? "UNVERIFIED" : "VERIFIED";
     let recoveryFrozen;
-    let restoredCheckpoint;
 
     function freezeRecovery() {
         if (recoveryTrust === "UNCERTAIN") return;
@@ -98,6 +97,10 @@ function createConsultationDemoSession(options) {
         try {
             if (raw.length > maxRecordLength) throw new Error("Oversized demo record");
             const saved = JSON.parse(raw);
+            if (saved && Number.isSafeInteger(saved.version) && saved.version !== version) {
+                freezeRecovery();
+                return;
+            }
             if (saved?.version !== version || saved.owner !== boundOwner || saved.fingerprint !== fingerprint ||
                 !integer(saved.watermark) || !Array.isArray(saved.events)) {
                 throw new Error("Invalid demo record");
@@ -113,8 +116,7 @@ function createConsultationDemoSession(options) {
                 throw new Error("Invalid demo record marker");
             }
             if (saved.temporal && saved.temporal.phase !== "closed") freezeRecovery();
-            if (options.stageStartup && (!saved.temporal || saved.temporal.phase !== "closed" ||
-                wallClock() < saved.temporal.wall)) freezeRecovery();
+            if (options.stageStartup || options.readOnly) freezeRecovery();
 
             let time = 0;
             for (const event of saved.events) {
@@ -134,7 +136,6 @@ function createConsultationDemoSession(options) {
             }
             lastSavedTime = saved.watermark;
             lastSavedRecord = raw;
-            restoredCheckpoint = saved;
             if (recoveryTrust === "UNCERTAIN") {
                 actionTime = saved.watermark;
                 recoveryFrozen = readOnlySnapshot();
@@ -144,7 +145,8 @@ function createConsultationDemoSession(options) {
         } catch {
             controller = setup();
             events = [];
-            clear();
+            if (options.readOnly) freezeRecovery();
+            else clear();
         } finally {
             actionTime = null;
         }
@@ -154,6 +156,8 @@ function createConsultationDemoSession(options) {
         return {
             ...snapshot,
             state: snapshot.activeSession ? "ended" : snapshot.state,
+            recordedState: snapshot.state,
+            capacityReservation: null,
             activeSession: false,
             canRequestExtension: false,
             pendingExtension: false
@@ -170,8 +174,11 @@ function createConsultationDemoSession(options) {
             return tuple;
         });
         try {
-            const raw = JSON.stringify({ version, dirty: 1, owner: boundOwner, fingerprint,
-                watermark: time, events: encoded, temporal: { phase, wall: wallClock() } });
+            // The browser keeps the deployed v2 wire format until old writers can be excluded.
+            const legacy = options.stageStartup;
+            const raw = JSON.stringify({ version, dirty: legacy && phase !== "pending" ? 0 : 1,
+                owner: boundOwner, fingerprint, watermark: time, events: encoded,
+                ...(legacy ? {} : { temporal: { phase, wall: wallClock() } }) });
             if (raw.length > maxRecordLength) throw new Error("Demo recovery capacity exceeded");
             storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, raw);
             lastSavedTime = time;
@@ -187,11 +194,6 @@ function createConsultationDemoSession(options) {
     function completeStartup(commit) {
         if (recoveryTrust === "UNCERTAIN") return false;
         try {
-            // Fence the last durable state before committing the speculative replay.
-            if (restoredCheckpoint) {
-                commit.fence(JSON.stringify({ ...restoredCheckpoint, dirty: 1,
-                    temporal: { phase: "open", wall: wallClock() } }));
-            }
             commit.flush();
             recoveryTrust = "VERIFIED";
             return true;
@@ -214,6 +216,7 @@ function createConsultationDemoSession(options) {
 
     controller = setup();
     restore();
+    if (options.readOnly) freezeRecovery();
     if (typeof window !== "undefined" && !options.stageStartup) freezeRecovery();
 
     function record(name, args, reviewText) {

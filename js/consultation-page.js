@@ -38,9 +38,6 @@ function stageConsultationStorage() {
                 else pending.set(key, null);
             }
         },
-        fence(value) {
-            storage.setItem(CONSULTATION_DEMO_STORAGE_KEY, value);
-        },
         flush: function commit() {
             committed = true;
             try {
@@ -483,6 +480,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const session = createConsultationDemoSession({
             storage: staged.storage,
             stageStartup: true,
+            readOnly: document.documentElement.hasAttribute("data-consultation-rollback"),
             onRecoveryFailure: () => queueMicrotask(() => {
                 if (consultationStartup.ready() && consultationPage) renderRecoveryStatus();
             }),
