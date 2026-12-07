@@ -71,6 +71,26 @@ async function main() {
             await click("#review button.primary");
             assert.equal(await active(), "completed");
             const tracking = await page.evaluate(() => consultationPage.getSnapshot().trackingCode);
+            const key = "legal_platform_demo_consultation_v43";
+            await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+            await page.evaluate(() => consultationPage.checkpoint());
+            const saved = await page.evaluate(key => sessionStorage.getItem(key), key);
+            const bridge = "72ecbd011e3c152b8fecbf36d6ac0447a0ca4b9a";
+            const route = /\/(consultation\.html|js\/consultation-(?:page|demo-session)\.js)(?:\?|$)/;
+            const {execFileSync} = require("node:child_process");
+            await page.route(route, request => {
+                const file = new URL(request.request().url()).pathname.slice("/legal-platform/".length);
+                return request.fulfill({
+                    contentType: file.endsWith(".html") ? "text/html" : "application/javascript",
+                    body: execFileSync("git", ["show", bridge + ":" + file])
+                });
+            });
+            await page.reload();
+            assert.equal(await active(), "receipt");
+            assert(await page.locator("#roomButton").isDisabled());
+            assert.equal(await page.evaluate(() => consultationPage.confirmPayment("TEST-RETRY", "TEST-RETRY")), false);
+            assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), saved);
+            await page.unroute(route);
             await page.reload();
             assert.equal(await active(), "receipt");
             assert(await page.locator("#roomButton").isDisabled());
