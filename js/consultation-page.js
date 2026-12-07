@@ -1,12 +1,12 @@
 "use strict";
 
-// Version 1.2
+// Version 1.3
 const consultationStartup = window.consultationStartup;
 let initialConsultationOwner;
 let consultationPage;
 
 function consultationReady() {
-    return consultationStartup?.ready() === true;
+    return consultationStartup?.ready() === true && consultationPage?.getRecoveryTrust() === "VERIFIED";
 }
 
 const consultationOwner = () => {
@@ -20,7 +20,7 @@ function stageConsultationStorage() {
     try {
         storage = sessionStorage;
     } catch {
-        return { storage: null, commit() {} };
+        return { storage: null, flush() {} };
     }
     const pending = new Map();
     let committed = false;
@@ -38,7 +38,7 @@ function stageConsultationStorage() {
                 else pending.set(key, null);
             }
         },
-        commit() {
+        flush: function commit() {
             committed = true;
             try {
                 for (const [key, value] of pending) {
@@ -335,7 +335,17 @@ function renderConsultationMessages(state) {
 function renderRecoveryStatus() {
     const status = consultationElement("consultationRecoveryStatus");
     const unavailable = consultationPage.getRecoveryStatus() === "unavailable";
-    status.hidden = !unavailable;
+    const uncertain = consultationPage.getRecoveryTrust() === "UNCERTAIN";
+    status.hidden = !unavailable && !uncertain;
+    const timeStatus = consultationElement("consultationTimeStatus");
+    timeStatus.hidden = !uncertain;
+    if (uncertain) {
+        consultationElement("consultationOperations").disabled = true;
+        consultationElement("consultationStartupStatus").parentElement.hidden = false;
+        consultationElement("consultationStartupStatus").textContent = "";
+        const snapshot = consultationPage.getSnapshot();
+        if (snapshot.receipt) showPage("receipt");
+    }
 }
 
 function renderConsultation(state) {
@@ -469,6 +479,11 @@ document.addEventListener("DOMContentLoaded", () => {
         initialConsultationOwner = consultationOwner();
         const session = createConsultationDemoSession({
             storage: staged.storage,
+            stageStartup: true,
+            readOnly: document.documentElement.hasAttribute("data-consultation-rollback"),
+            onRecoveryFailure: () => queueMicrotask(() => {
+                if (consultationStartup.ready() && consultationPage) renderRecoveryStatus();
+            }),
             owner: consultationOwner,
             checkBooking: schedule.checkBooking,
             checkSchedule: schedule.checkExtension
@@ -482,17 +497,16 @@ document.addEventListener("DOMContentLoaded", () => {
         );
         renderConsultation(state);
         const section = defaultConsultationSection(state);
-        if (!session.isPageAllowed(section) || !showPage(section)) throw new Error();
+        const initial = session.getRecoveryTrust() === "UNCERTAIN"
+            ? (state.receipt ? "receipt" : "home") : section;
+        if (!showPage(initial)) throw new Error();
         session.subscribe(renderConsultation);
         if (!consultationStartup.finish()) {
             consultationPage = undefined;
             return;
         }
-        try {
-            staged.commit();
-        } catch {
-            // Existing recovery logic reports unavailable storage on the next write.
-        }
+        session.completeStartup(staged);
+        renderRecoveryStatus();
         startConsultationTimer();
     } catch {
         clearInterval(consultationTimer);
@@ -502,9 +516,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 window.addEventListener("pageshow", startConsultationTimer);
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
+    if (!event.persisted && consultationReady()) consultationPage.checkpoint();
     clearInterval(consultationTimer);
     consultationTimer = null;
 });
 
-// END consultation-page.js V1.2
+// END consultation-page.js V1.3

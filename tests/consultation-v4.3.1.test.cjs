@@ -62,7 +62,8 @@ test("127, 128, 129 and 500 effective operations survive restore; ineffective ac
         api = fresh();
         assert.equal(api.getSnapshot().state, "active");
         storageBlocked = true;
-        assert(api.endSession());
+        assert(!api.endSession());
+        assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
         assert.equal(api.getRecoveryStatus(), "unavailable");
         assert.equal(raw, saved);
     `);
@@ -199,8 +200,8 @@ test("non-coalescible payment transitions replay past the former limit and block
         assert(api.startSession());
         const inaccessible = createConsultationDemoSession({ ...options, storage: null });
         assert.equal(inaccessible.getRecoveryStatus(), "unavailable");
-        invoice(inaccessible);
-        assert.equal(inaccessible.getSnapshot().state, "invoice");
+        assert(!inaccessible.beginConsultation());
+        assert.equal(inaccessible.getSnapshot().state, "idle");
     `);
 });
 
@@ -209,7 +210,7 @@ test("failed payment checkpoint writes cannot restore a payable stale state", ()
         const write = storage.setItem;
         let allowOnlyMarker = false;
         storage.setItem = (key, value) => {
-            if (allowOnlyMarker && JSON.parse(value).dirty !== 1) throw Error("QuotaExceededError");
+            if (allowOnlyMarker && JSON.parse(value).temporal.phase !== "pending") throw Error("QuotaExceededError");
             write(key, value);
         };
         let api = fresh();
@@ -223,12 +224,122 @@ test("failed payment checkpoint writes cannot restore a payable stale state", ()
         assert.equal(api.getRecoveryStatus(), "unavailable");
         storageBlocked = false;
         allowOnlyMarker = true;
-        assert(api.confirmPayment("TEST-1", "TEST-PAY-1"));
+        api = fresh();
+        assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
         assert.equal(api.getRecoveryStatus(), "unavailable");
         assert.equal(JSON.parse(raw).dirty, 1);
         api = fresh();
-        assert.equal(api.getSnapshot().state, "idle");
+        assert.equal(api.getSnapshot().state, "payment");
+        assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
         assert.equal(api.getRecoveryStatus(), "unavailable");
         assert(!api.confirmPayment("TEST-1", "TEST-PAY-1"));
+    `);
+});
+
+test("failed first write neither starts a consultation nor initializes a payable record", () => {
+    scenario(`
+        const api = fresh();
+        storageBlocked = true;
+        assert(!api.beginConsultation());
+        assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+        assert.equal(api.getSnapshot().state, "idle");
+        assert.equal(raw, undefined);
+        assert(!api.confirmPayment("TEST-FIRST", "TEST-PAY-FIRST"));
+    `);
+});
+
+test("extension payment failure at either checkpoint preserves the original receipt and deadline", () => {
+    for (const phase of ["before", "after"]) {
+        scenario(`
+            let api = fresh();
+            invoice(api);
+            pay(api, "1");
+            assert(api.startSession());
+            approve(api);
+            const before = api.getSnapshot();
+            const extension = before.extensionRequest.id;
+            const write = storage.setItem;
+            storage.setItem = (key, value) => {
+                const pending = JSON.parse(value).temporal.phase === "pending";
+                if (pending === ${phase === "before"}) throw Error("synthetic quota");
+                write(key, value);
+            };
+            assert(!api.confirmExtensionPayment(extension, "TEST-EXT"));
+            assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+            assert.equal(api.getSnapshot().sessionDeadline, before.sessionDeadline);
+            assert.equal(api.getSnapshot().trackingCode, before.trackingCode);
+            storage.setItem = write;
+            api = fresh();
+            assert.equal(api.getSnapshot().trackingCode, before.trackingCode);
+            assert.equal(api.getSnapshot().sessionDeadline, before.sessionDeadline);
+            ${phase === "after" ? `
+                assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+                assert(!api.confirmExtensionPayment(extension, "TEST-EXT"));
+            ` : ""}
+        `);
+    }
+});
+
+test("browser-style recovery closes stale receipts and capacity after total write failure", () => {
+    for (const reserved of [false, true]) {
+        scenario(`
+            const open = () => {
+                const session = createConsultationDemoSession({...options, stageStartup:true});
+                session.completeStartup({
+                    fence: value => storage.setItem("", value),
+                    flush() {}
+                });
+                return session;
+            };
+            let api = open();
+            invoice(api, ${reserved} ? now + 60000 : null);
+            pay(api, "RECOVERY");
+            if (${reserved}) now += 60000;
+            assert(${reserved} ? api.startReservedSession(true,true) : api.startSession());
+            approve(api);
+            const before = api.getSnapshot();
+            assert(before.capacityReservation);
+            assert(api.checkpoint());
+            const stored = raw;
+            const wall = now;
+            now = before.extensionRequest.paymentDeadline + 1;
+            storageBlocked = true;
+            api = open();
+            assert.equal(raw, stored);
+            storageBlocked = false;
+            now = wall + 1;
+            api = open();
+            assert.equal(api.getRecoveryTrust(), "UNCERTAIN");
+            const after = api.getSnapshot();
+            assert.equal(after.trackingCode, before.trackingCode);
+            assert.equal(JSON.stringify(after.reservation), JSON.stringify(before.reservation));
+            assert.equal(after.activeSession, false);
+            assert.equal(after.capacityReservation, null);
+            assert(!api.beginConsultation());
+            assert(!api.confirmExtensionPayment(before.extensionRequest.id, "TEST-RETRY"));
+            assert.equal(raw, stored);
+        `);
+    }
+});
+
+test("rollback reader preserves an unfamiliar checkpoint without opening another transaction", () => {
+    scenario(`
+        const api = fresh();
+        invoice(api);
+        pay(api, "ORIGINAL");
+        const saved = raw;
+        const rollback = createConsultationDemoSession({...options, readOnly:true});
+        assert.equal(rollback.getSnapshot().trackingCode, "TEST-ORIGINAL");
+        assert(!rollback.startSession());
+        assert(!rollback.reset());
+        assert(!rollback.confirmPayment("TEST-SECOND", "TEST-PAY-SECOND"));
+        assert.equal(raw, saved);
+        const unknown = JSON.parse(raw);
+        unknown.version = 100;
+        raw = JSON.stringify(unknown);
+        const opaque = raw;
+        const incompatible = createConsultationDemoSession({...options, readOnly:true});
+        assert(!incompatible.beginConsultation());
+        assert.equal(raw, opaque);
     `);
 });

@@ -298,6 +298,7 @@ async function main() {
         try {
             await require("./lawyer-debug-browser.cjs").run(browser);
             await require("./consultation-resilience-browser.cjs").run(browser);
+            await require("./consultation-temporal-browser.cjs").run(browser);
             await checkedContext(browser, {}, navigation);
             await checkedContext(browser, {}, customerJourney);
             await checkedContext(browser, {}, lawyerJourney);

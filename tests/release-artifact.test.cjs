@@ -36,11 +36,16 @@ function verifyArtifact(expected) {
             assert.doesNotMatch(bytes.toString(), /platform-debug\.js|PlatformDebug|platformDebugPanel/);
         } else if (file === "consultation.html") {
             const html = bytes.toString();
-            const script = git(root, "show", manifest.sourceSha + ":js/consultation-page.js");
-            assert(html.includes('integrity="sha256-' + createHash("sha256").update(script).digest("base64") + '"'));
+            for (const name of ["consultation-page", "consultation-demo-session"]) {
+                const script = git(root, "show", manifest.sourceSha + ":js/" + name + ".js");
+                const tag = html.split("\n").find(line => line.includes('src="js/' + name + '.js?'));
+                assert(tag.includes('integrity="sha256-' + createHash("sha256").update(script).digest("base64") + '"'));
+            }
             assert.match(html, /id="consultationOperations" data-state="LOADING" disabled/);
         } else if (file === "js/consultation-page.js") {
             assert.match(bytes.toString(), /if \(!consultationReady\(\)\) return false/);
+        } else if (file === "js/consultation-demo-session.js") {
+            assert.match(bytes.toString(), /getRecoveryTrust/);
         } else if (file === "js/common.js") {
             const original = git(root, "show", baseline + ":" + file).toString();
             const expected = original.replace(

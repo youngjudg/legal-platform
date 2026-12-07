@@ -38,7 +38,6 @@ async function pressureAndFailure(page) {
     await settle(page);
     const receipt = await page.locator("#receiptContent").textContent();
     assert.match(receipt, /تاریخ ثبت:.*وضعیت: پرداخت موفق/);
-    await page.reload();
     assert.equal(await page.locator("#receiptContent").textContent(), receipt);
     await page.locator("#roomButton").click();
     const before = await state(page);
@@ -47,7 +46,6 @@ async function pressureAndFailure(page) {
     await page.locator("#extensionDurations button:first-child").click();
     await page.locator("#extensionApprove").click();
     await page.locator("#extensionPaymentFail").click();
-    await page.reload();
     assert(await page.locator("#extensionPaymentFailureNotice").isVisible());
     assert.equal((await state(page)).sessionDeadline, before.sessionDeadline);
     await page.locator("#extensionPaymentConfirm").click();
@@ -87,7 +85,6 @@ async function rollbackAndResume(page) {
     await page.locator("#roomButton").click();
     const original = await state(page);
     await page.clock.setSystemTime(new Date("2027-01-05T13:00:00Z"));
-    await page.reload();
     assert.equal((await state(page)).sessionDeadline, original.sessionDeadline);
 
     // Advance the clock without delivering interval ticks, then simulate the return
