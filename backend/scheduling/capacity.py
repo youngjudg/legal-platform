@@ -27,7 +27,9 @@ def constraint(error):
 
 
 def lock_lawyer(identifier):
-    lawyer = User.objects.select_for_update().filter(pk=identifier, role=User.Role.LAWYER).first()
+    # Serialize capacity changes without blocking the foreign-key reference
+    # written by a concurrent qualification audit for this lawyer.
+    lawyer = User.objects.select_for_update(no_key=True).filter(pk=identifier, role=User.Role.LAWYER).first()
     if lawyer is None:
         raise CapacityError("not_found", 404)
     return lawyer
