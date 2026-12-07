@@ -3,6 +3,7 @@
 const {readFileSync} = require("node:fs");
 const {join} = require("node:path");
 const assert = require("node:assert/strict");
+const {chromium} = require("playwright");
 const {fixture} = require("./consultation-legacy-fixture.cjs");
 
 async function run(browser, base) {
@@ -150,24 +151,47 @@ async function run(browser, base) {
         await contained.evaluate(() => clearSession());
         assert.equal(await contained.evaluate(key => sessionStorage.getItem(key), key), null);
         assert.deepEqual(errors, []);
-        const navigation = await context.newPage();
-        await navigation.addInitScript(() => {
-            window.addEventListener("pageshow", event => {
-                if (event.isTrusted && event.persisted) window.observedRealBFCache = true;
-            });
-        });
-        await navigation.goto(base + "consultation.html");
-        await navigation.goto(base + "customer.html");
-        await navigation.goBack({waitUntil:"commit"});
-        console.log("Trusted BFCache pageshow:",
-            await navigation.evaluate(() => window.observedRealBFCache === true));
-        await navigation.close();
+        await checkRealNavigation(base, seed, key);
         assert(await old.evaluate(() => typeof consultationPage.startSession === "function"));
         assert(await old.evaluate(() => consultationPage.getSnapshot().trackingCode === "TEST-CONTAINMENT"));
         console.log("PASS direct entry, ownership, receipt, Back/Forward, pageshow, containment and logout");
     } finally {
         await context.close();
         await historical.close();
+    }
+}
+
+async function checkRealNavigation(base, seed, key) {
+    const browser = await chromium.launch({
+        executablePath: process.env.QUALITY_CHROMIUM_PATH,
+        ignoreDefaultArgs: ["--disable-back-forward-cache"]
+    });
+    try {
+        const page = await browser.newPage();
+        await page.addInitScript(({key, seed}) => {
+            Date.now = () => Date.parse("2027-01-05T05:30:00Z");
+            if (location.pathname.endsWith("/consultation.html") && !sessionStorage.getItem(key)) {
+                for (const [name, value] of Object.entries(seed)) sessionStorage.setItem(name, value);
+            }
+            window.addEventListener("pageshow", event => {
+                if (event.isTrusted) window.lastTrustedPageshow = event.persisted;
+            });
+        }, {key, seed});
+        await page.goto(base + "consultation.html");
+        assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
+        await page.goto(base + "customer.html");
+        await page.evaluate(() => {
+            sessionStorage.removeItem(SESSION_KEY);
+            history.back();
+        });
+        await page.waitForURL("**/consultation.html", {waitUntil:"commit"});
+        await page.waitForFunction(() => typeof window.lastTrustedPageshow === "boolean");
+        assert(await page.locator("#containedReceipt").isHidden());
+        assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), seed[key]);
+        console.log("Trusted BFCache pageshow:",
+            await page.evaluate(() => window.lastTrustedPageshow));
+    } finally {
+        await browser.close();
     }
 }
 
