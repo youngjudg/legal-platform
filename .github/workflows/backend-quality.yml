@@ -1,6 +1,7 @@
 name: Backend Quality Check
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main, feature/b1.2-backend-foundation]
     paths: ['backend/**', '.github/workflows/backend-quality.yml']
