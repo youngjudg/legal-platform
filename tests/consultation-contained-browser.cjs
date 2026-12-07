@@ -56,8 +56,10 @@ async function run(browser, base) {
         const healthy = await context.newPage();
         const lateErrors = [];
         healthy.on("pageerror", error => lateErrors.push(error.message));
+        await healthy.bringToFront();
         await healthy.goto(base + "consultation.html");
-        await new Promise(resolve => setTimeout(resolve, 15500));
+        // Wait inside the document so throttling cannot postpone only the application's timer.
+        await healthy.evaluate(() => new Promise(resolve => setTimeout(resolve, 15500)));
         assert.deepEqual(lateErrors, [], "Late errors on a healthy contained page");
         await healthy.close();
         const work = await contained.evaluate(() => {
