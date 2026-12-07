@@ -78,3 +78,36 @@ advisories for installed Python packages only. They do not certify the image,
 server, OS or application. The checked-in synthetic CI password is for the
 disposable loopback database only. Branch-root Pages publication remains a
 merge blocker for this Backend tree.
+
+## B1.3 isolated identity and qualification
+
+This stacked branch builds on B1.2.1 (ec6887a). Apply the additive identity and
+qualification migrations with the same commands above. Synthetic customers and
+lawyers register under /api/v1/demo/. Challenge issue and verification simulate
+SMS locally. The issued test code is returned with no-store, expires after five
+minutes, allows three attempts and is consumed atomically. No message is sent.
+Password-based prototype sessions remain supported.
+
+A synthetic management account needs the explicit review_qualification
+permission to access /management/qualification/ and the corresponding API.
+Applicant and reviewer decisions are recorded with actor, time, reason and
+policy version. Pending, expired, suspended and revoked lawyers cannot receive
+a new prototype reservation. Restricted assistant and financial access is
+represented as an entitlement only. These services remain unimplemented.
+Registration and renewal create local inquiry history for a reviewer.
+Periodic inquiry and all external integrations remain disabled.
+
+Badge evaluation uses the versioned policy.json and Persian calendar dates.
+Management approval is explicit and eligibility is rechecked when displayed.
+A policy mismatch fails closed. Documents are synthetic type flags only.
+Development settings remain loopback-only. Public deployment and independent
+Quality and Security Gates require separate approval.
+
+## B1.3.1 policy reference
+
+See [platform policies](../docs/PLATFORM-POLICIES.md) for identity and
+qualification rules, and [quality and security](../docs/QUALITY-SECURITY.md)
+for test and release gates. Qualification reviewers inspect the declared
+snapshot in the restricted detail view before recording `verify_experience`.
+Previous rows and awards are retained by the additive migration. Existing
+awards are withheld until current verified evidence and a new badge decision.

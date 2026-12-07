@@ -1,9 +1,22 @@
 from django.urls import path
 
+from identity.demo import issue_challenge, verify_challenge
 from identity.views import session
+from qualification import views as qualification
 from scheduling.views import create, detail
 
 urlpatterns = [
+    path("api/v1/demo/customers/", qualification.customers),
+    path("api/v1/demo/lawyers/", qualification.lawyers),
+    path("api/v1/demo/challenges/", issue_challenge),
+    path("api/v1/demo/challenges/verify/", verify_challenge),
+    path("api/v1/account/", qualification.own_account),
+    path("api/v1/qualification/renewal/", qualification.renewal),
+    path("api/v1/qualification/declare/", qualification.declare_status),
+    path("api/v1/management/qualifications/", qualification.review_queue),
+    path("api/v1/management/qualifications/<uuid:application_id>/", qualification.review_item,
+         name="qualification-review-item"),
+    path("management/qualification/", qualification.review_panel),
     path("api/v1/session/", session),
     path("api/v1/reservations/", create),
     path("api/v1/reservations/<uuid:reservation_id>/", detail),

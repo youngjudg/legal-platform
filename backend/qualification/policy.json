@@ -1,0 +1,11 @@
+{
+  "version": "B1.3.1-v1",
+  "blueTick": {
+    "minimumExperienceYears": 5,
+    "maximumInternshipMonths": 18,
+    "minimumCaseCount": 150,
+    "acceptedDegrees": ["master", "doctorate"],
+    "automaticAward": false
+  },
+  "inquiry": {"mode": "synthetic-semi-automatic", "futurePeriodicMonths": 3, "periodicEnabled": false}
+}

@@ -8,6 +8,8 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from identity.models import User
+from qualification.models import Application
+from qualification.policy import service_eligible
 
 from .models import Reservation
 
@@ -48,6 +50,9 @@ def create(request):
             ).first()
             if lawyer is None:
                 return Response({"code": "not_found"}, status=404)
+            qualification = Application.objects.select_for_update().filter(user=lawyer).first()
+            if qualification is None or not service_eligible(qualification):
+                return Response({"code": "lawyer_unavailable"}, status=409)
             item = Reservation.objects.create(customer=request.user, lawyer=lawyer,
                                                slot=Range(data["start"], data["end"], "[)"))
     except IntegrityError as error:

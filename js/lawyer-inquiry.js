@@ -28,6 +28,7 @@ const LAWYER_INQUIRY_BLOCKING_RESULTS = Object.freeze([
 
 function getInquirySettings() {
     const defaults = {
+        periodicInquiryEnabled: false,
         periodicIntervalMonths: 3,
         warningBeforeDueDays: 7,
         gracePeriodDays: 7,
@@ -275,11 +276,11 @@ function registerLawyerInquiry(
         record.lastSuccessfulInquiryDate =
             latest.inquiryDate;
 
-        record.nextInquiryDate =
-            addInquiryMonths(
+        record.nextInquiryDate = settings.periodicInquiryEnabled === true
+            ? addInquiryMonths(
                 latest.inquiryDate,
                 settings.periodicIntervalMonths
-            );
+            ) : null;
 
         record.lastResult = latest.result;
         record.lastSource = latest.source;
@@ -293,7 +294,8 @@ function registerLawyerInquiry(
 
 function getLawyerInquiryStatus(
     record,
-    referenceDate = getInquiryToday()
+    referenceDate = getInquiryToday(),
+    settings = getInquirySettings()
 ) {
     const latest = getLatestConfirmedInquiry(
         record,
@@ -311,7 +313,7 @@ function getLawyerInquiryStatus(
         return "blocked";
     }
 
-    const settings = getInquirySettings();
+    if (settings.periodicInquiryEnabled !== true) return "current";
 
     const nextDate = addInquiryMonths(
         latest.inquiryDate,
@@ -417,7 +419,7 @@ function getLawyerInquiryReport(
     const lastDate =
         latest?.inquiryDate || null;
 
-    const nextDate = lastDate
+    const nextDate = lastDate && settings.periodicInquiryEnabled === true
         ? addInquiryMonths(
             lastDate,
             settings.periodicIntervalMonths

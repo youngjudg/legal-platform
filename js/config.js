@@ -183,7 +183,7 @@ const PLATFORM_CONFIG = Object.freeze({
 
         requireOnRenewal: true,
 
-        periodicInquiryEnabled: true,
+        periodicInquiryEnabled: false,
 
         periodicIntervalMonths: 3,
 

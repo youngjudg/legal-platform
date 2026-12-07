@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<title>بررسی صلاحیت آزمایشی</title>
+<h1>درخواست‌های آزمایشی وکلا</h1>
+<table>
+<thead><tr><th>شناسه درخواست</th><th>وضعیت بررسی</th><th>وضعیت پروانه</th></tr></thead>
+<tbody>
+{% for item in applications %}
+<tr><td><a href="{% url 'qualification-review-item' item.id %}">{{ item.id }}</a></td><td>{{ item.applicationStatus }}</td><td>{{ item.licenseStatus }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% for item in applications %}
+<form method="post" action="{% url 'qualification-review-item' item.id %}">
+{% csrf_token %}
+<label>درخواست {{ item.id }} <select name="action">
+<option value="approve">تأیید</option><option value="reject">رد</option>
+<option value="approve_renewal">تأیید تمدید</option><option value="reject_renewal">رد تمدید</option>
+<option value="suspend">تعلیق</option><option value="revoke">ابطال</option><option value="restore">رفع تعلیق</option>
+<option value="verify_experience">احراز اجزای سابقه پس از بررسی جزئیات</option>
+<option value="approve_badge">تأیید تیک آبی</option><option value="remove_badge">حذف تیک آبی</option>
+</select></label>
+<label>دلیل <select name="reason"><option value="verified">احراز شد</option><option value="insufficient_evidence">شواهد ناکافی</option><option value="status_change">تغییر وضعیت</option><option value="policy_ineligible">فاقد شرایط</option></select></label>
+<button type="submit">ثبت تصمیم آزمایشی</button>
+</form>
+{% endfor %}
+</html>

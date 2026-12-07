@@ -41,6 +41,15 @@ function verifyArtifact(expected) {
             assert.match(html, /id="consultationOperations" data-state="LOADING" disabled/);
         } else if (file === "js/consultation-page.js") {
             assert.match(bytes.toString(), /if \(!consultationReady\(\)\) return false/);
+        } else if (file === "js/config.js") {
+            const original = git(root, "show", baseline + ":" + file).toString();
+            assert.match(original, /periodicInquiryEnabled: true/);
+            assert.equal(bytes.toString(), original.replace(
+                "periodicInquiryEnabled: true", "periodicInquiryEnabled: false"
+            ), "Unexpected central configuration change");
+        } else if (file === "js/lawyer-inquiry.js") {
+            // Reviewed B1.3.1 implementation of the disabled periodic inquiry policy.
+            assert.equal(hash(bytes), "c8301450ff98eb03a3fbc2cee35d69f8b412c7cad4de8ac35476e7a4bbb062d9");
         } else if (file === "js/common.js") {
             const original = git(root, "show", baseline + ":" + file).toString();
             const expected = original.replace(
@@ -58,6 +67,7 @@ function verifyArtifact(expected) {
     assert.deepEqual(manifest.temporaryExceptions, {});
     assert.equal(manifest.files.length, 33);
     assert(!expected.includes("js/platform-debug.js"));
+    assert(!expected.some(file => file === "AGENTS.md" || file.startsWith("docs/") || file.startsWith("backend/")));
     return fs.readFileSync(path.join(output, manifestName));
 }
 

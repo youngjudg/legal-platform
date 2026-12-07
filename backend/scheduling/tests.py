@@ -13,6 +13,7 @@ from django.test import Client, TransactionTestCase
 from django.utils import timezone
 
 from identity.models import User
+from qualification.fixtures import qualified_lawyer
 
 
 class PrototypeTests(TransactionTestCase):
@@ -20,6 +21,7 @@ class PrototypeTests(TransactionTestCase):
         self.customer = self.account("demo-customer", User.Role.CUSTOMER)
         self.other = self.account("demo-other", User.Role.CUSTOMER)
         self.lawyer = self.account("demo-lawyer", User.Role.LAWYER)
+        qualified_lawyer(self.lawyer)
         self.admin = self.account("demo-manager", User.Role.MANAGEMENT)
         self.path = "/api/v1/reservations/"
         self.start = timezone.now() + timedelta(days=1)

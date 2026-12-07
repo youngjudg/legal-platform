@@ -34,6 +34,7 @@ load("js/lawyer-inquiry.js");
 vm.runInContext(`
     var PLATFORM_CONFIG = {
         licenseInquiry: {
+            periodicInquiryEnabled: true,
             periodicIntervalMonths: 3,
             warningBeforeDueDays: 7,
             gracePeriodDays: 7,
@@ -43,6 +44,7 @@ vm.runInContext(`
 
     function resetSettings() {
         PLATFORM_CONFIG.licenseInquiry = {
+            periodicInquiryEnabled: true,
             periodicIntervalMonths: 3,
             warningBeforeDueDays: 7,
             gracePeriodDays: 7,
@@ -416,3 +418,18 @@ if (failed > 0) {
 }
 
 // END lawyer-inquiry.test.cjs V4.3
+
+
+vm.runInContext(`
+    resetSettings();
+    PLATFORM_CONFIG.licenseInquiry.periodicInquiryEnabled = false;
+    const disabledRecord = addResult(createLawyerInquiryRecord(), "2026-09-01", "valid", "TEST");
+    const disabledReport = getLawyerInquiryReport(disabledRecord, makeLicense(), "2026-12-10");
+    if (disabledRecord.nextInquiryDate !== null || disabledReport.nextInquiryDate !== null ||
+        disabledReport.status !== "current" || !disabledReport.inquiryConditionSatisfied ||
+        getLawyerInquiryStatus(createLawyerInquiryRecord(), "2026-12-10") !== "required" ||
+        getLawyerInquiryStatus(addResult(createLawyerInquiryRecord(), "2026-09-01", "revoked", "TEST"),
+            "2026-12-10") !== "blocked") {
+        throw new Error("Disabled periodic inquiry must preserve initial and blocking inquiry checks");
+    }
+`, context);

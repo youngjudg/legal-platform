@@ -505,7 +505,11 @@ jobs:
               reviewer:'TEST',
               adminConfirmed:true
             },'2026-09-01');
-            return getLawyerInquiryStatus(r,'2026-12-01')==='due'&&getLawyerInquiryStatus(r,'2026-12-08')==='grace'&&getLawyerInquiryStatus(r,'2026-12-09')==='overdue';
+            const periodic={...getInquirySettings(),periodicInquiryEnabled:true};
+            return r.nextInquiryDate===null&&getLawyerInquiryStatus(r,'2026-12-09')==='current'&&
+              getLawyerInquiryStatus(r,'2026-12-01',periodic)==='due'&&
+              getLawyerInquiryStatus(r,'2026-12-08',periodic)==='grace'&&
+              getLawyerInquiryStatus(r,'2026-12-09',periodic)==='overdue';
            });
 
            await check('License change restriction',()=>{

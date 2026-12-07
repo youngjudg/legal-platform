@@ -1,0 +1,52 @@
+# Platform policies
+
+This document owns product and architecture policy. Historical reviews record
+the decision context. Configuration and tests implement these rules.
+
+## Architecture and data boundaries
+
+Use a modular monolith for the Backend. Identity owns accounts and sessions.
+Qualification owns professional evidence and decisions. Scheduling enforces
+eligibility and capacity at its transaction boundary. The Frontend presents
+state and collects inputs. Its configuration and browser session do not
+establish Backend identity, license validity, payment or booking authority.
+Keep public static assets separate from Backend development and data.
+
+The approved environment uses synthetic accounts and records. There is no
+operational submission of legal documents, payment, SMS or external inquiry.
+Scope any future activation to a separately approved decision.
+
+## Qualification
+
+- Preserve declared data separately from a reviewer's attestation. Initial
+  qualification approval is distinct from review of the first license date,
+  applicable internship dates and inactive periods, including explicit
+  confirmation of an empty history. Keep the reviewer, time, reason, policy
+  version and reviewed values in the restricted audit history. If the evidence
+  changes or is incomplete, block badge eligibility pending review.
+- A license is valid through its expiry date in Asia/Tehran. Expiry,
+  suspension and revocation block new service reservations. Preserve the
+  approved restricted access to assistant and financial history as
+  entitlements. In the prototype, these services are unimplemented.
+- Apply inactive periods to professional experience, including the lapse
+  after the last valid date until validity is restored. The local renewal
+  workflow restores service upon approval and does not backdate it from an
+  applicant-provided renewal date. Merge overlaps when subtracting days.
+- Keep registration and renewal inquiry semi-automatic and local in the
+  prototype. Three-month periodic inquiry is disabled in both applications.
+  Keep blocking inquiry results and initial inquiry requirements. Activation
+  of periodic checks or an external provider requires separate approval.
+- The blue tick requires five years of verified professional experience,
+  counting up to 18 months of verified internship after deduction of inactive
+  time, a master's or doctorate degree, at least 150 cases, a clean
+  disciplinary record, a valid license and explicit management approval.
+  Reassess eligibility on display. The case threshold may be overridden in
+  tests. Automatic awards are disabled.
+
+## Prototype identity
+
+Password and synthetic OTP are separate prototype entry paths. The OTP path
+simulates delivery in the local response and exercises expiration, attempt
+limits, one-time consumption and CSRF. Neither path defines the production
+authentication policy. Production authentication and any external identity
+service remain separate decisions.
