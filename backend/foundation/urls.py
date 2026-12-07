@@ -3,6 +3,7 @@ from django.urls import path
 from identity.demo import issue_challenge, verify_challenge
 from identity.views import session
 from qualification import views as qualification
+from scheduling import capacity_views
 from scheduling.views import create, detail
 
 urlpatterns = [
@@ -19,6 +20,11 @@ urlpatterns = [
     path("management/qualification/", qualification.review_panel),
     path("api/v1/session/", session),
     path("api/v1/reservations/", create),
+    path("api/v1/work-windows/", capacity_views.work_windows),
+    path("api/v1/work-windows/<uuid:identifier>/", capacity_views.work_window),
+    path("api/v1/capacity/holds/", capacity_views.holds),
+    path("api/v1/capacity/holds/<uuid:identifier>/", capacity_views.recover_hold),
+    path("api/v1/capacity/holds/<uuid:identifier>/confirm/", capacity_views.confirm_hold),
     path("api/v1/reservations/<uuid:reservation_id>/", detail),
 ]
 

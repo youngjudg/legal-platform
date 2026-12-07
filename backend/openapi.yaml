@@ -1,6 +1,6 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "B1.2 Isolated Prototype", "version": "1.0.0"},
+  "info": {"title": "Backend Isolated Prototype", "version": "1.0.0"},
   "paths": {
     "/api/v1/session/": {
       "get": {
@@ -244,6 +244,272 @@
           }
         }
       }
+    },
+    "/api/v1/work-windows/": {
+      "get": {
+        "summary": "List own work windows",
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Active work windows",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/WorkWindow"}}}
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Insufficient role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Hold policy unset or transient database failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "post": {
+        "summary": "Add an absolute work window",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WindowInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Created work window",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkWindow"}}}
+          },
+          "400": {
+            "description": "Invalid request input, interval or request key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Insufficient role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible resource",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Capacity, state, eligibility or idempotency conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Hold policy unset or transient database failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/work-windows/{identifier}/": {
+      "delete": {
+        "summary": "Withdraw an unused work window",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}, {"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "204": {"description": "Window withdrawn"},
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Insufficient role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible resource",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Capacity, state, eligibility or idempotency conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Hold policy unset or transient database failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/capacity/holds/": {
+      "post": {
+        "summary": "Acquire immediate or scheduled reserved capacity",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}, {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HoldInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "Hold created",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CapacityHold"}}}
+          },
+          "400": {
+            "description": "Invalid request input, interval or request key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Insufficient role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible resource",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Capacity, state, eligibility or idempotency conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Hold policy unset or transient database failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "200": {
+            "description": "Current state of matching idempotent request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CapacityHold"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/capacity/holds/{identifier}/confirm/": {
+      "post": {
+        "summary": "Confirm own unexpired synthetic hold",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}, {"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Reservation confirmed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CapacityHold"}}}
+          },
+          "400": {
+            "description": "Invalid request input, interval or request key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Insufficient role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible resource",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Capacity, state, eligibility or idempotency conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Hold policy unset or transient database failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/capacity/holds/{identifier}/": {
+      "get": {
+        "summary": "Recover own claim, including its effective expiry and booking mode",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Reservation confirmed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CapacityHold"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Insufficient role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible resource",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Hold policy unset or transient database failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
     }
   },
   "components": {
@@ -276,13 +542,52 @@
       },
       "Reservation": {
         "type": "object",
-        "required": ["id", "start", "end", "note"],
+        "required": ["id", "start", "end", "note", "mode"],
         "additionalProperties": false,
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "start": {"type": "string", "format": "date-time"},
           "end": {"type": "string", "format": "date-time"},
-          "note": {"type": "string", "maxLength": 120}
+          "note": {"type": "string", "maxLength": 120},
+          "mode": {"enum": ["unknown", "scheduled", "immediate"]}
+        }
+      },
+      "WindowInput": {
+        "type": "object",
+        "required": ["mode", "start", "end"],
+        "additionalProperties": false,
+        "properties": {
+          "mode": {"enum": ["immediate", "scheduled"]},
+          "start": {"type": "string", "format": "date-time"},
+          "end": {"type": "string", "format": "date-time"}
+        }
+      },
+      "WorkWindow": {
+        "type": "object",
+        "required": ["id", "mode", "start", "end"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "mode": {"enum": ["immediate", "scheduled"]},
+          "start": {"type": "string", "format": "date-time"},
+          "end": {"type": "string", "format": "date-time"}
+        }
+      },
+      "HoldInput": {
+        "oneOf": [{"type": "object", "required": ["mode", "lawyer", "start", "end"], "additionalProperties": false, "properties": {"mode": {"const": "scheduled"}, "lawyer": {"type": "string", "format": "uuid"}, "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}}, {"type": "object", "required": ["mode", "lawyer", "duration_seconds"], "additionalProperties": false, "properties": {"mode": {"const": "immediate"}, "lawyer": {"type": "string", "format": "uuid"}, "duration_seconds": {"type": "integer", "minimum": 1, "maximum": 2147483647}}}]
+      },
+      "CapacityHold": {
+        "type": "object",
+        "required": ["id", "start", "end", "note", "state", "expiresAt", "mode"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "start": {"type": "string", "format": "date-time"},
+          "end": {"type": "string", "format": "date-time"},
+          "note": {"type": "string", "maxLength": 120},
+          "state": {"enum": ["held", "expired", "confirmed"]},
+          "expiresAt": {"type": ["string", "null"], "format": "date-time"},
+          "mode": {"enum": ["unknown", "scheduled", "immediate"]}
         }
       }
     }
