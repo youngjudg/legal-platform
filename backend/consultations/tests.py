@@ -172,3 +172,100 @@ class ConsultationTests(TransactionTestCase):
             self.assertEqual(renewed.status_code, 201)
             hold.refresh_from_db()
             self.assertEqual(hold.state, Reservation.State.EXPIRED)
+
+    def test_early_end_releases_only_unused_capacity_and_can_hold_extension(self):
+        item = self.reservation("immediate")
+        original = item.slot
+        owner = self.client_as(self.customer)
+        lawyer = self.client_as(self.lawyer)
+        with patch("consultations.service.verified_initial_payment", return_value=True), patch(
+            "consultations.service.server_now", return_value=self.now
+        ):
+            self.assertEqual(self.post(owner, item, "start/").status_code, 200)
+        actual_end = self.now + timedelta(minutes=1)
+        with patch("consultations.service.server_now", return_value=actual_end):
+            self.assertEqual(self.post(owner, item, "end/").status_code, 200)
+            result = self.post(owner, item, "extensions/", {"minutes":15}, HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+            self.assertEqual(result.status_code, 201)
+            path = f"extensions/{result.json()['id']}/review/"
+            self.assertEqual(self.post(lawyer, item, path, {"action":"available"}).status_code, 200)
+            approval = self.post(lawyer, item, path, {"action":"approve"})
+            self.assertEqual(approval.status_code, 200, approval.json())
+            self.assertEqual(self.post(owner, item, "start/").json()["state"], "ended")
+        item.refresh_from_db()
+        session = Session.objects.get(pk=item.pk)
+        self.assertEqual(item.operational_slot, Range(self.now, actual_end, "[)"))
+        self.assertEqual(item.slot, original)
+        self.assertEqual(session.deadline, original.upper)
+        self.assertEqual(session.ended_at, actual_end)
+
+    def test_end_expiry_extension_and_new_booking_serialize_on_postgres(self):
+        for natural in (False, True):
+            with self.subTest(natural=natural):
+                self.exercise_capacity_race(natural)
+
+    def exercise_capacity_race(self, natural):
+        start = self.now + timedelta(hours=4 if natural else 1)
+        item = self.reservation("scheduled", start)
+        owner = self.client_as(self.customer)
+        lawyer = self.client_as(self.lawyer)
+        with patch("consultations.service.server_now", return_value=start), patch(
+            "consultations.service.verified_initial_payment", return_value=True
+        ):
+            self.assertEqual(self.post(lawyer, item, "ready/").status_code, 200)
+            self.assertEqual(self.post(owner, item, "start/").status_code, 200)
+        moment = start + (SESSION_DURATION if natural else timedelta(minutes=1))
+        with patch("consultations.service.server_now", return_value=moment-timedelta(seconds=1)):
+            extension = self.post(owner, item, "extensions/", {"minutes":15},
+                                  HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+            self.assertEqual(extension.status_code, 201)
+            path = f"extensions/{extension.json()['id']}/review/"
+            self.assertEqual(self.post(lawyer, item, path, {"action":"available"}).status_code, 200)
+        barrier = Barrier(3)
+
+        def run(actor, action):
+            try:
+                client = self.client_as(actor)
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                barrier.wait(timeout=10)
+                return pid, action(client)
+            finally:
+                connections.close_all()
+
+        def reserve(client):
+            return client.post("/api/v1/reservations/", {
+                "lawyer":str(self.lawyer.pk), "start":moment.isoformat(),
+                "end":(moment+timedelta(minutes=15)).isoformat(),
+            }, content_type="application/json")
+
+        with patch("consultations.service.server_now", return_value=moment), patch(
+            "scheduling.capacity.server_now", return_value=moment
+        ), ThreadPoolExecutor(max_workers=3) as executor:
+            jobs = [
+                executor.submit(run, self.customer, lambda c: self.post(c, item, "end/")),
+                executor.submit(run, self.lawyer, lambda c: self.post(c, item, path, {"action":"approve"})),
+                executor.submit(run, self.other, reserve),
+            ]
+            finished = [job.result(timeout=20) for job in jobs]
+        self.assertEqual(len({pid for pid, _ in finished}), 3)
+        closed, approved, booked = [response for _, response in finished]
+        self.assertEqual(closed.status_code, 200)
+        self.assertEqual(Session.objects.get(pk=item.pk).ended_at, moment)
+        self.assertEqual(Session.objects.get(pk=item.pk).events.filter(
+            code="session_expired" if natural else "session_ended",
+        ).count(), 1)
+        self.assertIn(approved.status_code, [200, 409])
+        self.assertIn(booked.status_code, [201, 409])
+        # An approval that wins before early end retains its existing future
+        # hold. If it runs after end, it competes for the newly freed interval.
+        hold = Extension.objects.get(pk=extension.json()["id"]).capacity_hold
+        if natural or (hold and hold.slot.lower == moment):
+            self.assertNotEqual(approved.status_code == 200, booked.status_code == 201)
+        if hold:
+            self.assertEqual(hold.state, Reservation.State.HELD)
+            if booked.status_code == 201:
+                self.assertGreaterEqual(hold.slot.lower, moment+timedelta(minutes=15))
+        item.refresh_from_db()
+        self.assertEqual(item.slot, Range(start, start+SESSION_DURATION, "[)"))
+        self.assertEqual(item.operational_slot.upper, moment)

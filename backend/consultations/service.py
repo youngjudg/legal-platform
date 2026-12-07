@@ -7,7 +7,7 @@ from psycopg.types.range import Range
 
 from identity.models import User
 from scheduling.capacity import CapacityError, LIVE, check_qualification, constraint, expire, lock_lawyer
-from scheduling.models import Reservation, WorkWindow
+from scheduling.models import Reservation, WorkWindow, occupied_range
 
 from .models import Extension, Session, SessionEvent
 from .policy import EXTENSION_PAYMENT_WINDOW, EXTENSION_WINDOW, LAWYER_RESPONSE, SESSION_DURATION
@@ -49,15 +49,18 @@ def event(session, actor, code, now):
     SessionEvent.objects.create(session=session, actor=actor, code=code, at=now)
 
 
-def require_available(reservation, slot, now):
+def require_available(reservation, slot, now, *, replacing_booking=False):
     expire(reservation.lawyer_id, now)
     if not WorkWindow.objects.filter(
         lawyer_id=reservation.lawyer_id, mode=reservation.mode, active=True, slot__contains=slot,
     ).exists():
         raise CapacityError("capacity_unavailable")
-    if Reservation.objects.filter(
-        lawyer_id=reservation.lawyer_id, state__in=LIVE, slot__overlap=slot,
-    ).exclude(pk=reservation.pk).exists():
+    occupied = Reservation.objects.alias(occupied=occupied_range()).filter(
+        lawyer_id=reservation.lawyer_id, state__in=LIVE, occupied__overlap=slot,
+    )
+    if replacing_booking:
+        occupied = occupied.exclude(pk=reservation.pk)
+    if occupied.exists():
         raise CapacityError("capacity_conflict")
 
 
@@ -108,11 +111,11 @@ def start(actor, identifier):
         raise CapacityError("payment_required")
     deadline = now + SESSION_DURATION
     slot = Range(now, deadline, "[)")
-    require_available(reservation, slot, now)
+    require_available(reservation, slot, now, replacing_booking=True)
     try:
         with transaction.atomic():
-            reservation.slot = slot
-            reservation.save(update_fields=["slot"])
+            reservation.operational_slot = slot
+            reservation.save(update_fields=["operational_slot"])
     except IntegrityError as error:
         if constraint(error) == "no_overlapping_lawyer_capacity":
             raise CapacityError("capacity_conflict") from error
@@ -125,15 +128,19 @@ def start(actor, identifier):
 
 @transaction.atomic
 def end(actor, identifier):
-    _, session, _ = lock_context(actor, identifier)
+    reservation, session, _ = lock_context(actor, identifier)
     if session.started_at is None:
         raise CapacityError("session_not_started")
     now = server_now()
     record_expiry(session, now)
     if session.ended_at is None:
-        session.ended_at = now
+        # A clock correction cannot move the end before the recorded start.
+        stop = max(now, session.started_at)
+        reservation.operational_slot = Range(session.started_at, stop, "[)")
+        reservation.save(update_fields=["operational_slot"])
+        session.ended_at = stop
         session.save(update_fields=["ended_at"])
-        event(session, actor, "session_ended", now)
+        event(session, actor, "session_ended", stop)
     return session
 
 

@@ -12,7 +12,9 @@ Track development, acceptance, merge and publication separately. Follow
 | B1.4 | [Draft PR #12](https://github.com/youngjudg/legal-platform/pull/12), implementation SHA 25a11b21febd488dc4553a078a316bc49803aa03, stacked on PR #11 at 9455daa777db5510a9c911f357c6fd91ec268302 | Isolated implementation submitted for Draft review. Use the PR head and same-SHA checks for acceptance. Hold TTL, cancellation and penalties await product decisions. |
 | B1.4.1 | Draft PR #12, accepted isolated base 587375334faac54715294337d96bb15fe326c19d | Stored reservation mode and concurrent confirmation verified. Old rows remain unknown. No merge or release authorization. |
 | B1.5 | [Draft PR #13](https://github.com/youngjudg/legal-platform/pull/13), stacked on B1.4.1 | Draft review. Initial start fails closed pending a trusted payment source. Extension approval can hold capacity, with application disabled. |
-| B1.6 | Pending authorization | Not started. |
+| B1.5.1 | Draft PR #13 based on 5183a5e41782ece234bd26ac8a865b92e8f76e1f | Separate booking and operational capacity. Use same-head CI evidence. Latest permissible start remains a policy decision. |
+| B1.6 | Requires B1.5.1 acceptance and latest-start policy resolution | Not started. |
+| B1.7 | Out of scope | Not started. |
 
 Open decisions include production authentication, external services and gated
 publication. An approved policy change must be recorded before implementation.
