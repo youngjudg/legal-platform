@@ -176,3 +176,26 @@ class CapacityTests(TransactionTestCase):
         validate(self.holds_url, "post", 409, self.hold(self.client_as(self.other), uuid4()))
         validate(self.holds_url+"{identifier}/confirm/", "post", 200,
                  self.confirm(owner, created.json()["id"]))
+
+    def test_confirm_rechecks_deadline_after_qualification_lookup_and_requires_csrf(self):
+        from .capacity import check_qualification
+
+        owner = self.client_as(self.customer)
+        created = self.hold(owner, uuid4())
+        identifier = created.json()["id"]
+        guarded = Client(enforce_csrf_checks=True)
+        guarded.force_login(self.customer)
+        self.assertEqual(self.confirm(guarded, identifier).status_code, 403)
+
+        deadline = Reservation.objects.get(pk=identifier).expires_at
+        current = deadline - timedelta(microseconds=1)
+
+        def lookup(lawyer):
+            nonlocal current
+            check_qualification(lawyer)
+            current = deadline
+
+        with patch("scheduling.capacity.timezone.now", side_effect=lambda: current), \
+                patch("scheduling.capacity.check_qualification", side_effect=lookup):
+            self.assertEqual(self.confirm(owner, identifier).json()["code"], "hold_expired")
+        self.assertEqual(Reservation.objects.get(pk=identifier).state, Reservation.State.EXPIRED)

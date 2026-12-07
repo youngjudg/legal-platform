@@ -9,7 +9,7 @@ Track development, acceptance, merge and publication separately. Follow
 | Backend foundation B1.2.1 | PR #10, `ec6887ab49ba70bc9b9b6420e23fe61222c35722` | Accepted for isolated development, Draft, unmerged. |
 | B1.3.1 | PR #11, implementation commit builds on `75f3fef26cb62a7a4308ec434f2e00018f80a759` | Stacked Draft on PR #10. Use the PR head and same-SHA checks for the current review. No merge or release authorization. |
 | V4.4.3.2 | Live Pages source `main:/` at baseline `0ecabb4ae38844d06d5ab323f5de1279fa02abd5` | NOT READY. Keep artifact-only publication and Backend isolation under separate authorization. PR #8 remains open with unresolved findings. |
-| B1.4 | Stacked branch feature/b1.4-capacity-reservations at PR #11 base 9455daa777db5510a9c911f357c6fd91ec268302 | Isolated implementation submitted for Draft review. Use the PR head and same-SHA checks for acceptance. Hold TTL, cancellation and penalties await product decisions. |
+| B1.4 | [Draft PR #12](https://github.com/youngjudg/legal-platform/pull/12), implementation SHA 25a11b21febd488dc4553a078a316bc49803aa03, stacked on PR #11 at 9455daa777db5510a9c911f357c6fd91ec268302 | Isolated implementation submitted for Draft review. Use the PR head and same-SHA checks for acceptance. Hold TTL, cancellation and penalties await product decisions. |
 | B1.5 / B1.6 | Pending authorization | Not started. |
 
 Open decisions include production authentication, external services and gated
