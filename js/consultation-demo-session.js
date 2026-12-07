@@ -243,25 +243,38 @@ function createConsultationDemoSession(options) {
 // END consultation-demo-session.js V1.2
 
 // The contained page uses a disposable, unexposed replay engine with read-only storage.
-function readContainedConsultationReceipt() {
-    try {
-        const session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
-        const customer = JSON.parse(sessionStorage.getItem(CUSTOMER_KEY));
-        if (session?.demo !== true || session.role !== "customer" || !customer ||
-            typeof session.customerId !== "string" || session.customerId !== customer.id ||
-            customer.phone !== "09000000000" ||
-            !Number.isFinite(session.expiresAt) || Date.now() >= session.expiresAt) return null;
-        const owner = typeof session.consultationScope === "string" ? session.consultationScope
-            : "legacy-" + session.loginAt;
-        const schedule = createConsultationDemoSchedule(getConsultationDemoBlocks);
-        return createConsultationDemoSession({
-            storage: { getItem: key => sessionStorage.getItem(key) },
-            owner: () => owner,
-            receiptOnly: true,
-            checkBooking: schedule.checkBooking,
-            checkSchedule: schedule.checkExtension
-        });
-    } catch {
-        return null;
-    }
-}
+const readContainedConsultationReceipt = (() => {
+    let cached;
+    return function readReceipt() {
+        try {
+            const session = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+            const customer = JSON.parse(sessionStorage.getItem(CUSTOMER_KEY));
+            if (session?.demo !== true || session.role !== "customer" || !customer ||
+                typeof session.customerId !== "string" || session.customerId !== customer.id ||
+                customer.phone !== "09000000000" ||
+                !Number.isFinite(session.expiresAt) || Date.now() >= session.expiresAt) {
+                cached = undefined;
+                return null;
+            }
+            const owner = typeof session.consultationScope === "string" ? session.consultationScope
+                : "legacy-" + session.loginAt;
+            const raw = sessionStorage.getItem(CONSULTATION_DEMO_STORAGE_KEY);
+            const fingerprint = JSON.stringify([consultationTimeZone(), getConsultationConfig()]);
+            if (cached?.owner === owner && cached.customerId === customer.id &&
+                cached.raw === raw && cached.fingerprint === fingerprint) return cached.receipt;
+            const schedule = createConsultationDemoSchedule(getConsultationDemoBlocks);
+            const receipt = createConsultationDemoSession({
+                storage: { getItem: () => raw },
+                owner: () => owner,
+                receiptOnly: true,
+                checkBooking: schedule.checkBooking,
+                checkSchedule: schedule.checkExtension
+            });
+            cached = {owner, customerId: customer.id, raw, fingerprint, receipt};
+            return receipt;
+        } catch {
+            cached = undefined;
+            return null;
+        }
+    };
+})();

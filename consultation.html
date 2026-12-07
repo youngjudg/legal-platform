@@ -70,45 +70,7 @@
 </footer>
 
 
-<script>
-window.consultationStartup = (() => {
-    const controls = document.getElementById("consultationOperations");
-    const status = document.getElementById("consultationStartupStatus");
-    const loading = () => controls.dataset.state === "LOADING";
-    const deadline = performance.now() + 15000;
-    const timeout = setTimeout(fail, 15000);
 
-    function fail() {
-        if (!loading()) return;
-        clearTimeout(timeout);
-        controls.dataset.state = "FAILED";
-        status.textContent = "بخش مشاوره آماده نشد. لطفاً صفحه را دوباره بارگذاری کنید.";
-        console.error("[CONSULTATION_INIT_FAILED] Consultation initialization failed.");
-    }
-
-    window.addEventListener("error", event => {
-        if (event.target instanceof HTMLScriptElement && event.target.hasAttribute("data-consultation-required")) fail();
-        if (event.filename && Array.from(document.querySelectorAll("script[data-consultation-required]"))
-            .some(script => script.src === event.filename)) fail();
-    }, true);
-
-    return Object.freeze({
-        loading,
-        ready: () => controls.dataset.state === "READY",
-        fail,
-        finish() {
-            if (performance.now() >= deadline) fail();
-            if (!loading()) return false;
-            clearTimeout(timeout);
-            controls.dataset.state = "READY";
-            controls.disabled = false;
-            status.textContent = "";
-            status.parentElement.hidden = true;
-            return true;
-        }
-    });
-})();
-</script>
 
 
 <script src="js/config.js?v=9.0.1" integrity="sha256-J39eFgTTXH5GAgVMBdLe+ocsEPfWJxUucy2bVTZt15Q="></script>
@@ -118,22 +80,24 @@ window.consultationStartup = (() => {
 <script src="js/consultation-state-v2.2.js?v=2.2" integrity="sha256-Afi7QMNqFjVXTdvqLhxogMvNzSpzoX89H2sFZ3Y2OGY="></script>
 <script src="js/consultation-controller-v1.1.js?v=1.1" integrity="sha256-FyrqwFsC+mo2CoM7L0OdGS+iAm6G7Hw4ZkuLJvBl3k8="></script>
 <script src="js/consultation-demo-schedule.js?v=1.0" integrity="sha256-FBElvG1CkupKxq44XGZsCfiQOYKEItTVVQKjkz2hZRQ="></script>
-<script src="js/consultation-demo-session.js?v=1.2" integrity="sha256-xxj8Frk9Msue8io72gUOLtQvCVJlj9j31hTsF5Bobso="></script>
+<script src="js/consultation-demo-session.js?v=1.2" integrity="sha256-6Ai51KzTcY/cPXTdr7XucIUPzbFtl+p36rlM0SZi+gA="></script>
 <script>
 (() => {
     const panel = document.getElementById("containedReceipt");
     const text = document.getElementById("containedReceiptText");
     function clearReceipt() {
-        panel.hidden = true;
-        text.textContent = "";
+        if (!panel.hidden) panel.hidden = true;
+        if (text.textContent) text.textContent = "";
     }
     function refreshReceipt() {
-        clearReceipt();
         const result = typeof readContainedConsultationReceipt === "function"
             ? readContainedConsultationReceipt() : null;
-        if (!result) return;
+        if (!result) {
+            clearReceipt();
+            return;
+        }
         const id = result.consultationId;
-        text.textContent = "کد پیگیری: " + result.trackingCode +
+        const receiptText = "کد پیگیری: " + result.trackingCode +
             (id == null ? "" : " | شناسه مشاوره: " + id) +
             (Number.isFinite(result.amount) ? " | مبلغ آزمایشی: " +
                 result.amount.toLocaleString("fa-IR") + " تومان" : "") +
@@ -143,7 +107,8 @@ window.consultationStartup = (() => {
             (result.reservation ? " | زمان رزرو: " + new Intl.DateTimeFormat("fa-IR", {
                 timeZone: consultationTimeZone(), dateStyle: "medium", timeStyle: "short"
             }).format(result.reservation.scheduledAt) : "");
-        panel.hidden = false;
+        if (text.textContent !== receiptText) text.textContent = receiptText;
+        if (panel.hidden) panel.hidden = false;
     }
     window.addEventListener("pageshow", refreshReceipt);
     window.addEventListener("pagehide", clearReceipt);
