@@ -186,11 +186,9 @@ async function checkRealNavigation(base, seed, key) {
         await page.goto(base + "consultation.html");
         assert.match(await page.locator("#containedReceipt").innerText(), /TEST-CONTAINMENT/);
         await page.goto(base + "customer.html");
-        await page.evaluate(() => {
-            sessionStorage.removeItem(SESSION_KEY);
-            history.back();
-        });
-        await page.waitForURL("**/consultation.html", {waitUntil:"commit"});
+        await page.evaluate(() => sessionStorage.removeItem(SESSION_KEY));
+        // Use the browser navigation API so Back cannot destroy the evaluation that initiates it.
+        await page.goBack({waitUntil:"commit"});
         await page.waitForFunction(() => typeof window.lastTrustedPageshow === "boolean");
         assert(await page.locator("#containedReceipt").isHidden());
         assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), seed[key]);
