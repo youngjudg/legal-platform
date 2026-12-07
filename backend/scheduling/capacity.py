@@ -93,6 +93,7 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
 
             item = Reservation.objects.create(
                 customer=customer, lawyer=lawyer, slot=slot, expires_at=expires_at,
+                mode=mode or Reservation.Mode.SCHEDULED,
                 state=Reservation.State.HELD if mode else Reservation.State.CONFIRMED,
                 request_key=key, request_fingerprint=fingerprint,
             )
@@ -105,13 +106,29 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
     return item, True
 
 
-@transaction.atomic
-def confirm(customer, identifier):
+def lock_owned_claim(customer, identifier):
     current = Reservation.objects.filter(customer=customer, pk=identifier, request_key__isnull=False).first()
-    if not current:
+    if current is None:
         raise CapacityError("not_found", 404)
     lawyer = lock_lawyer(current.lawyer_id)
     current.refresh_from_db()
+    return lawyer, current
+
+
+def recover(customer, identifier):
+    current = Reservation.objects.filter(customer=customer, pk=identifier, request_key__isnull=False).first()
+    if current is None:
+        raise CapacityError("not_found", 404)
+    if current.state == Reservation.State.HELD and current.expires_at <= timezone.now():
+        current.state = Reservation.State.EXPIRED
+    return current
+
+
+@transaction.atomic
+def confirm(customer, identifier):
+    lawyer, current = lock_owned_claim(customer, identifier)
+    if current.mode == Reservation.Mode.UNKNOWN:
+        raise CapacityError("booking_mode_unknown")
     if current.state == Reservation.State.CONFIRMED:
         return current
     now = timezone.now()

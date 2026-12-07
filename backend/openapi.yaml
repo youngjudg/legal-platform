@@ -473,6 +473,43 @@
           }
         }
       }
+    },
+    "/api/v1/capacity/holds/{identifier}/": {
+      "get": {
+        "summary": "Recover own claim, including its effective expiry and booking mode",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Reservation confirmed",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CapacityHold"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Insufficient role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No visible resource",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Unexpected internal error with correlation ID",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Hold policy unset or transient database failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
     }
   },
   "components": {
@@ -505,13 +542,14 @@
       },
       "Reservation": {
         "type": "object",
-        "required": ["id", "start", "end", "note"],
+        "required": ["id", "start", "end", "note", "mode"],
         "additionalProperties": false,
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "start": {"type": "string", "format": "date-time"},
           "end": {"type": "string", "format": "date-time"},
-          "note": {"type": "string", "maxLength": 120}
+          "note": {"type": "string", "maxLength": 120},
+          "mode": {"enum": ["unknown", "scheduled", "immediate"]}
         }
       },
       "WindowInput": {
@@ -540,7 +578,7 @@
       },
       "CapacityHold": {
         "type": "object",
-        "required": ["id", "start", "end", "note", "state", "expiresAt"],
+        "required": ["id", "start", "end", "note", "state", "expiresAt", "mode"],
         "additionalProperties": false,
         "properties": {
           "id": {"type": "string", "format": "uuid"},
@@ -548,7 +586,8 @@
           "end": {"type": "string", "format": "date-time"},
           "note": {"type": "string", "maxLength": 120},
           "state": {"enum": ["held", "expired", "confirmed"]},
-          "expiresAt": {"type": ["string", "null"], "format": "date-time"}
+          "expiresAt": {"type": ["string", "null"], "format": "date-time"},
+          "mode": {"enum": ["unknown", "scheduled", "immediate"]}
         }
       }
     }

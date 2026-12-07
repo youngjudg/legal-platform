@@ -138,3 +138,9 @@ configured, it enforces scheduled windows, even after the last is withdrawn.
 Both APIs share the PostgreSQL exclusion constraint and transaction lock.
 No payment, cancellation, operational availability feed or external service
 is provided. See openapi.yaml for the endpoint and response contract.
+
+B1.4.1 adds authoritative booking mode to new reservations and to read
+responses. GET /api/v1/capacity/holds/{identifier}/ recovers an owned claim
+including effective expiry without mutating it. Migrated rows default to
+unknown. Mode-dependent confirmation refuses unknown mode without attempting
+to reconstruct it from timestamps or request fingerprints.

@@ -19,7 +19,7 @@ class ContractTests(SimpleTestCase):
     def test_projection_uses_tehran_without_changing_the_instant(self):
         start = datetime(2027, 1, 5, 6, 0, tzinfo=timezone.utc)
         end = datetime(2027, 1, 5, 7, 0, tzinfo=timezone.utc)
-        item = SimpleNamespace(pk=UUID(int=1), slot=Range(start, end, "[)"), note="synthetic")
+        item = SimpleNamespace(pk=UUID(int=1), slot=Range(start, end, "[)"), note="synthetic", mode="unknown")
         result = projection(item)
         self.assertEqual(result["start"], "2027-01-05T09:30:00+03:30")
         self.assertEqual(datetime.fromisoformat(result["end"]), end)

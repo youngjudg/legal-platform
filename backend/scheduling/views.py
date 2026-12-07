@@ -23,7 +23,8 @@ class EditInput(serializers.Serializer):
 def projection(item):
     tehran = ZoneInfo("Asia/Tehran")
     return {"id": str(item.pk), "start": item.slot.lower.astimezone(tehran).isoformat(),
-            "end": item.slot.upper.astimezone(tehran).isoformat(), "note": item.note}
+            "end": item.slot.upper.astimezone(tehran).isoformat(), "note": item.note,
+            "mode": item.mode}
 
 
 @api_view(["POST"])

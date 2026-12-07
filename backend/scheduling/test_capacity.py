@@ -199,3 +199,114 @@ class CapacityTests(TransactionTestCase):
                 patch("scheduling.capacity.check_qualification", side_effect=lookup):
             self.assertEqual(self.confirm(owner, identifier).json()["code"], "hold_expired")
         self.assertEqual(Reservation.objects.get(pk=identifier).state, Reservation.State.EXPIRED)
+
+    def test_booking_mode_survives_confirmation_expiry_and_recovery(self):
+        WorkWindow.objects.create(
+            lawyer=self.lawyer, mode="immediate", slot=Range(self.now, self.now + timedelta(hours=1), "[)")
+        )
+        owner = self.client_as(self.customer)
+        immediate = {"lawyer":str(self.lawyer.pk), "mode":"immediate", "duration_seconds":1800}
+        for payload in (self.scheduled, immediate):
+            with self.subTest(mode=payload["mode"]), patch("scheduling.capacity.timezone.now", return_value=self.now):
+                created = self.hold(owner, uuid4(), payload)
+                self.assertEqual(created.status_code, 201)
+                self.assertEqual(created.json().get("mode"), payload["mode"])
+                identifier = created.json()["id"]
+                recovered = owner.get(f"{self.holds_url}{identifier}/")
+                self.assertEqual(recovered.json()["mode"], payload["mode"])
+                deadline = Reservation.objects.get(pk=identifier).expires_at
+                with patch("scheduling.capacity.timezone.now", return_value=deadline):
+                    expired = owner.get(f"{self.holds_url}{identifier}/").json()
+                    self.assertEqual((expired["state"], expired["mode"]), ("expired", payload["mode"]))
+                    self.assertEqual(self.confirm(owner, identifier).json()["code"], "hold_expired")
+                    self.assertEqual(Reservation.objects.get(pk=identifier).mode, payload["mode"])
+                    newer = self.hold(owner, uuid4(), payload)
+                    self.assertEqual(newer.status_code, 201)
+                    identifier = newer.json()["id"]
+                    self.assertEqual(self.confirm(owner, identifier).json()["mode"], payload["mode"])
+                    self.assertEqual(owner.get(f"/api/v1/reservations/{identifier}/").json()["mode"], payload["mode"])
+
+    def test_unknown_legacy_mode_remains_readable_but_cannot_be_confirmed(self):
+        item = Reservation.objects.create(
+            lawyer=self.lawyer, customer=self.customer, slot=Range(self.start, self.end, "[)"),
+            request_key=uuid4(), state=Reservation.State.HELD, expires_at=self.now+timedelta(minutes=1),
+        )
+        owner = self.client_as(self.customer)
+        other = self.client_as(self.other)
+        url = f"{self.holds_url}{item.pk}/"
+        self.assertEqual(other.get(url).status_code, 404)
+        self.assertEqual(owner.get(url).json()["mode"], "unknown")
+        self.assertEqual(self.confirm(owner, item.pk).json()["code"], "booking_mode_unknown")
+        item.refresh_from_db()
+        self.assertEqual(item.state, Reservation.State.HELD)
+
+    def test_confirmation_racing_shift_withdrawal_protects_confirmed_reservation(self):
+        hold = self.hold(self.client_as(self.customer), uuid4())
+        identifier = hold.json()["id"]
+        barrier = Barrier(2)
+        url = f"{self.windows_url}{self.window.pk}/"
+
+        def run(actor, action):
+            try:
+                client = self.client_as(actor)
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                barrier.wait(timeout=10)
+                return pid, action(client)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(run, self.customer, lambda client: self.confirm(client, identifier))
+            second = executor.submit(run, self.lawyer, lambda client: client.delete(url))
+            confirm_pid, confirmed = first.result(timeout=20)
+            withdraw_pid, withdrawal = second.result(timeout=20)
+        self.assertNotEqual(confirm_pid, withdraw_pid)
+        self.assertEqual(confirmed.status_code, 200)
+        self.assertEqual(withdrawal.json()["code"], "capacity_in_use")
+        self.assertEqual(Reservation.objects.get(pk=identifier).state, Reservation.State.CONFIRMED)
+        self.assertTrue(WorkWindow.objects.get(pk=self.window.pk).active)
+        self.assertEqual(self.client_as(self.lawyer).delete(url).json()["code"], "capacity_in_use")
+
+    def test_confirmation_waits_for_concurrent_qualification_revocation(self):
+        from threading import Event
+        from time import monotonic, sleep
+
+        from qualification.models import Application
+
+        identifier = self.hold(self.client_as(self.customer), uuid4()).json()["id"]
+        declared = self.client_as(self.lawyer)
+        attempted = Event()
+        worker = {}
+
+        def confirmation():
+            try:
+                owner = self.client_as(self.customer)
+                connection.ensure_connection()
+                worker["pid"] = connection.connection.info.backend_pid
+                attempted.set()
+                return self.confirm(owner, identifier)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with transaction.atomic():
+                Application.objects.select_for_update().get(pk=self.qualification.pk)
+                future = executor.submit(confirmation)
+                self.assertTrue(attempted.wait(10))
+                self.assertNotEqual(worker["pid"], connection.connection.info.backend_pid)
+                deadline = monotonic() + 10
+                while True:
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT cardinality(pg_blocking_pids(%s))", [worker["pid"]])
+                        if cursor.fetchone()[0]:
+                            break
+                    if monotonic() >= deadline:
+                        self.fail("Confirmation did not wait for the qualification row")
+                    sleep(.02)
+                result = declared.post("/api/v1/qualification/declare/", {"action":"revoke"},
+                                       content_type="application/json")
+                self.assertEqual(result.status_code, 200)
+            result = future.result(timeout=15)
+        self.assertEqual(result.json()["code"], "lawyer_unavailable")
+        self.assertEqual(Reservation.objects.get(pk=identifier).state, Reservation.State.HELD)

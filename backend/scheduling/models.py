@@ -8,6 +8,11 @@ from django.db.models import Q
 
 
 class Reservation(models.Model):
+    class Mode(models.TextChoices):
+        UNKNOWN = "unknown"
+        IMMEDIATE = "immediate"
+        SCHEDULED = "scheduled"
+
     class State(models.TextChoices):
         HELD = "held"
         CONFIRMED = "confirmed"
@@ -19,6 +24,7 @@ class Reservation(models.Model):
     lawyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                related_name="lawyer_reservations")
     slot = DateTimeRangeField()
+    mode = models.CharField(max_length=9, choices=Mode.choices, default=Mode.UNKNOWN)
     state = models.CharField(max_length=9, choices=State.choices, default=State.CONFIRMED)
     expires_at = models.DateTimeField(null=True)
     request_key = models.UUIDField(null=True)
@@ -33,6 +39,8 @@ class Reservation(models.Model):
                                              ("slot", RangeOperators.OVERLAPS)],
                                 condition=Q(state__in=["held", "confirmed"])),
             models.UniqueConstraint(fields=["customer", "request_key"], name="unique_capacity_request"),
+            models.CheckConstraint(condition=Q(mode__in=["unknown", "immediate", "scheduled"]),
+                                   name="reservation_mode_valid"),
             models.CheckConstraint(
                 condition=Q(state="confirmed", expires_at__isnull=True)
                 | Q(state__in=["held", "expired"], expires_at__isnull=False),

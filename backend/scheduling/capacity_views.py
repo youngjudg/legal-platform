@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from identity.models import User
 
-from .capacity import CapacityError, add_window, claim, confirm, remove_window
+from .capacity import CapacityError, add_window, claim, confirm, recover, remove_window
 from .models import Reservation, WorkWindow
 from .views import projection
 
@@ -105,6 +105,12 @@ def holds(request):
     item, created = claim(request.user, data.pop("lawyer"), key=request_key,
                           duration=timedelta(seconds=seconds), **data)
     return Response(hold_data(item), status=201 if created else 200)
+
+
+@api_view(["GET"])
+@for_role(User.Role.CUSTOMER)
+def recover_hold(request, identifier):
+    return Response(hold_data(recover(request.user, identifier)))
 
 
 @api_view(["POST"])
