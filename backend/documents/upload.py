@@ -1,3 +1,5 @@
+from pathlib import PurePath
+
 from django.conf import settings
 from django.core.files.uploadhandler import FileUploadHandler, StopUpload
 from django.http import JsonResponse
@@ -13,14 +15,20 @@ class LimitUpload(FileUploadHandler):
         self.policy = policy
         self.count = self.size = 0
 
-    def new_file(self, *args, **kwargs):
+    def new_file(self, field_name, file_name, *args, **kwargs):
+        extension = PurePath(file_name).suffix.lower().removeprefix(".")
+        kind = "jpg" if extension == "jpeg" else extension
+        self.file_size = 0
+        self.file_limit = self.policy.get(kind) if kind in ("pdf", "jpg", "png", "docx") else None
         self.count += 1
         if self.count > self.policy["count"]:
             self.reject()
 
     def receive_data_chunk(self, raw_data, start):
         self.size += len(raw_data)
-        if self.size > self.policy["total"]:
+        self.file_size += len(raw_data)
+        if (self.size > self.policy["total"]
+                or self.file_limit is not None and self.file_size > self.file_limit):
             self.reject()
         return raw_data
 

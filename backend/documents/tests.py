@@ -13,7 +13,8 @@ from pypdf import PdfWriter
 
 from identity.models import User
 
-from . import storage
+from .upload import LimitUpload
+from django.core.files.uploadhandler import StopUpload
 from .models import Audit, Content, Document, Version
 from .service import update_synthetic_grant
 
@@ -163,3 +164,15 @@ class DocumentTests(TransactionTestCase):
     def test_default_switches_block_synthetic_operation(self):
         self.assertEqual(self.upload(self.image()).status_code, 404)
         self.assertFalse(Document.objects.exists())
+
+    def test_streaming_handler_rejects_file_before_staging_oversize_bytes(self):
+        from django.test import RequestFactory
+
+        request = RequestFactory().post("/api/v1/documents/")
+        policy = dict(settings.DOCUMENT_UPLOAD_LIMITS, png=4)
+        handler = LimitUpload(request, policy)
+        handler.new_file("files", "fixture.png", "image/png", None)
+        self.assertEqual(handler.receive_data_chunk(b"1234", 0), b"1234")
+        with self.assertRaises(StopUpload):
+            handler.receive_data_chunk(b"5", 4)
+        self.assertTrue(request.document_upload_rejected)

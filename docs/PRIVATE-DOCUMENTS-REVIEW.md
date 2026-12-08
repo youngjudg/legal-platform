@@ -30,3 +30,12 @@ Retention, permanent deletion, soft deletion and restoration, account
 quotas, paid capacity, sharing, exceptional management or emergency access,
 post-service retention, judicial/legal holds, operational backups and recovery,
 deletion from backups, operational storage provider and audio/video activation.
+
+## Resume review
+
+Draft PR #15 uses the accepted B1.6.7 base. The resume review added early
+per-file enforcement during multipart streaming, alongside the existing
+batch limits and post-parse validation. The regression exercises the exact
+configured byte boundary and rejection of the next byte. This review was
+performed by the implementer. Independent security review and operational
+release remain open.
