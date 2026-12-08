@@ -51,3 +51,20 @@ This document owns gate and evidence requirements.
   unapplied financial policy such as rounding is needed. A storage bound is
   independent of commercial tariff limits.
 - Cover boundary values and consumer deserialization in automated tests.
+
+## Document Security Standard
+
+- Private by default. Require an authenticated active participant, ownership
+  or a role-appropriate explicit version grant, and a valid validation and
+  security state on every download. Revocation affects later downloads.
+  Management has no default content access. No public links or storage routes.
+- Validate structure under bounded input, expansion and parser limits.
+  Treat names, extensions and declared types as untrusted. Quarantine before
+  security clearance. Require real malware inspection and encryption in
+  transit and at rest for operational use. Synthetic clearance is isolated.
+- Use opaque identifiers, exact sizes and cryptographic fingerprints. Preserve
+  versions and access/grant audit events. Require attachment-only responses
+  and keep names and bytes out of application logs and errors.
+- Check artifact exclusions, access matrices, malformed content, concurrency,
+  resource limits and failure recovery. Preserve independent release and
+  security gates and the ASVS assessment.
