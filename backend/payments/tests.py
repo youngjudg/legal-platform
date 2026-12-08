@@ -233,6 +233,41 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior+timedelta(minutes=15))
         self.assertEqual(ExtensionSettlement.objects.count(), 1)
 
+    def test_extension_payment_cannot_move_approved_hold(self):
+        from uuid import uuid4
+
+        from consultations.models import Extension, Session
+        from consultations.service import request_extension, review_extension, start
+        from scheduling.capacity import CapacityError
+
+        from .models import ExtensionSettlement
+        from .service import simulate_extension
+
+        self.quote.duration_minutes = 30
+        self.quote.save(update_fields=["duration_minutes"])
+        self.assertEqual(self.pay(self.client_as(self.customer)).status_code, 201)
+        session = start(self.customer, self.reservation.pk)
+        prior = session.deadline
+        lawyer = self.reservation.lawyer
+        with patch("consultations.service.server_now", return_value=prior):
+            _, extension, _ = request_extension(self.customer, self.reservation.pk, uuid4(), 15)
+            review_extension(lawyer, self.reservation.pk, extension.pk, "available")
+            review_extension(lawyer, self.reservation.pk, extension.pk, "approve")
+        extension.refresh_from_db()
+        hold = extension.capacity_hold
+        approved_slot = hold.slot
+        with patch("payments.service.server_now", return_value=prior + timedelta(seconds=1)):
+            with self.assertRaises(CapacityError) as rejected:
+                simulate_extension(self.customer, self.reservation.pk, extension.pk, "approved")
+        self.assertEqual(rejected.exception.code, "extension_hold_mismatch")
+        self.assertFalse(ExtensionSettlement.objects.exists())
+        hold.refresh_from_db()
+        self.assertEqual(hold.state, Reservation.State.HELD)
+        self.assertEqual(hold.slot, approved_slot)
+        self.assertIsNone(hold.operational_slot)
+        self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior)
+        self.assertEqual(Extension.objects.get(pk=extension.pk).state, Extension.State.APPROVED)
+
     def test_missing_tariff_basis_and_fractional_price_fail_closed(self):
         from .pricing import extension_price
         from scheduling.capacity import CapacityError
