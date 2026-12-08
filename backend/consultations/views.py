@@ -71,6 +71,9 @@ def session_data(reservation, session):
 @for_role(CUSTOMER, LAWYER)
 def recover(request, identifier):
     reservation = service.owned_reservation(request.user, identifier)
+    from communications.expiry import reconcile_session
+
+    reconcile_session(reservation.pk)
     session = Session.objects.filter(pk=reservation.pk).first()
     return Response(session_data(reservation, session))
 

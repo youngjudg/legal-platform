@@ -270,6 +270,9 @@ def request_extension(actor, identifier, key, minutes):
     else:
         expire(lawyer.pk, now)
     if replaces:
+        from communications.expiry import publish_expiry
+
+        publish_expiry(session, replaces, "extension_response_expired", replaces.response_deadline)
         event(session, None, "extension_expired", replaces.response_deadline)
         ExtensionFailure.objects.get_or_create(
             extension=replaces, operation="lifecycle", code="lawyer_response_timeout",

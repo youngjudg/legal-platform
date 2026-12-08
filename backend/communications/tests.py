@@ -127,3 +127,119 @@ class MessagingTests(TransactionTestCase):
         self.assertEqual(self.send().status_code, 429)
         with override_settings(MESSAGING_SYNTHETIC_ENABLED=False):
             self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_expiry_reconciliation_races_recovery_and_replays(self):
+        from django.core.management import call_command
+
+        from consultations.models import Extension
+
+        Extension.objects.create(session=self.session, request_key=uuid4(), minutes=15, state=Extension.State.WAITING,
+                                 response_deadline=now() - timedelta(seconds=1))
+        self.session.deadline = now() - timedelta(seconds=1)
+        self.session.save(update_fields=["deadline"])
+        gate = Barrier(2)
+
+        def run(read):
+            try:
+                gate.wait(timeout=10)
+                if read:
+                    client = Client()
+                    client.force_login(self.customer)
+                    response = client.get(self.url.removesuffix("messages/"))
+                    self.assertEqual(response.status_code, 200)
+                else:
+                    call_command("reconcile_communication_expiry")
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(run, read) for read in (True, False)]
+            for job in jobs:
+                job.result(timeout=15)
+        call_command("reconcile_communication_expiry")
+        self.assertEqual(self.session.events.filter(code="session_expired").count(), 1)
+        self.assertCountEqual(
+            Notice.objects.filter(recipient=self.customer).values_list("code", flat=True),
+            ["session_expired", "extension_response_expired"],
+        )
+        self.assertEqual(Notice.objects.count(), 4)
+
+    @override_settings(MESSAGING_ACCOUNT_SEND_PER_MINUTE=1)
+    def test_account_budget_across_conversations_keeps_replays(self):
+        key = uuid4()
+        self.assertEqual(self.send(key).status_code, 201)
+        second = User.objects.create_user(username="second_lawyer", role=User.Role.LAWYER)
+        qualified_lawyer(second)
+        reservation = Reservation.objects.create(
+            customer=self.customer, lawyer=second, mode="immediate", slot=self.reservation.slot,
+        )
+        Session.objects.create(reservation=reservation, scheduled_at=self.session.scheduled_at,
+                               started_at=self.session.started_at, deadline=self.session.deadline)
+        self.assertEqual(self.send(key).status_code, 200)
+        self.url = f"/api/v1/consultations/{reservation.pk}/messages/"
+        self.assertEqual(self.send().status_code, 429)
+        self.assertEqual(Message.objects.count(), 1)
+
+    def test_body_page_and_account_state_limits(self):
+        with override_settings(MESSAGING_MAX_REQUEST_BYTES=32):
+            self.assertEqual(self.send().status_code, 413)
+        with override_settings(MESSAGING_ACCOUNT_SEND_PER_MINUTE=True):
+            self.assertEqual(self.send().status_code, 503)
+        self.assertEqual(self.send().status_code, 201)
+        self.assertEqual(self.send().status_code, 201)
+        with override_settings(MESSAGING_PAGE_SIZE=1):
+            self.assertEqual(len(self.client.get(self.url).json()["messages"]), 1)
+            self.assertEqual([item["sequence"] for item in self.client.get(self.url + "?after=1").json()["messages"]], [2])
+        User.objects.filter(pk=self.customer.pk).update(is_active=False)
+        self.assertIn(self.client.get(self.url).status_code, (401, 403, 404))
+        self.assertIn(self.client.get("/api/v1/notices/").status_code, (401, 403, 404))
+
+    @override_settings(MESSAGING_PAGE_SIZE=1)
+    def test_mixed_notice_publishers_recover_in_commit_order(self):
+        from threading import Event
+
+        from django.db import transaction
+
+        from .service import publish, publish_recipient
+
+        first_allocated, second_entered, release = Event(), Event(), Event()
+
+        def run_first():
+            try:
+                with transaction.atomic():
+                    publish_recipient(self.customer.pk, "document:fixture", "document_quarantined")
+                    first_allocated.set()
+                    if not release.wait(10):
+                        raise RuntimeError("test timed out before commit")
+            finally:
+                connections.close_all()
+
+        def run_second():
+            try:
+                second_entered.set()
+                publish(self.reservation, "payment:fixture", "simulated_payment_succeeded", self.lawyer.pk)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(run_first)
+            try:
+                self.assertTrue(first_allocated.wait(10))
+                second = pool.submit(run_second)
+                self.assertTrue(second_entered.wait(10))
+                # The second producer reaches the database but cannot commit out of order.
+                from concurrent.futures import TimeoutError
+
+                with self.assertRaises(TimeoutError):
+                    second.result(timeout=0.25)
+                self.assertEqual(self.client.get("/api/v1/notices/").json(), [])
+            finally:
+                release.set()
+            first.result(timeout=10)
+            second.result(timeout=10)
+        publish(self.reservation, "payment:fixture", "simulated_payment_succeeded", self.lawyer.pk)
+        page = self.client.get("/api/v1/notices/").json()
+        self.assertEqual([item["code"] for item in page], ["document_quarantined"])
+        page = self.client.get(f"/api/v1/notices/?after={page[0]['id']}").json()
+        self.assertEqual([item["code"] for item in page], ["simulated_payment_succeeded"])
+        self.assertEqual(self.client.get(f"/api/v1/notices/?after={page[0]['id']}").json(), [])

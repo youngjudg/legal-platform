@@ -19,7 +19,7 @@ Track development, acceptance, merge and publication separately. Follow
 | Financial Policy Design | Separate future stage | Rounding, refunds, cancellation, penalties, commission, payout and commercial tariff limits remain open. |
 | B1.6.7 | [Draft PR #14](https://github.com/youngjudg/legal-platform/pull/14), based on `8440d86095baeba2ba26cda345a492c1f0f8dcec` | Exact monetary wire contract and JavaScript consumer regression. Assess isolated acceptance using same-head CI. Operational readiness remains NOT READY. |
 | B1.7 | [Draft PR #15](https://github.com/youngjudg/legal-platform/pull/15), branch `feature/b1.7-private-documents`, based on `310a2a901cfe6b0c8271537b9a886f2c059ca032` | Synthetic storage, quarantined uploads and version access. See the [isolated review](PRIVATE-DOCUMENTS-REVIEW.md). Operational readiness and publication migration remain NOT READY. |
-| B1.8 | [Draft PR #16](https://github.com/youngjudg/legal-platform/pull/16), branch `feature/b1.8-secure-messaging` from `43e829e4975f5b8723a246d3021a29ce3877d5da` | Isolated prototype. Acceptance open. See [review](COMMUNICATIONS-REVIEW.md). |
+| B1.8 | [Draft PR #16](https://github.com/youngjudg/legal-platform/pull/16), branch `feature/b1.8-secure-messaging` from `43e829e4975f5b8723a246d3021a29ce3877d5da` | B1.8.1 adds deadline reconciliation and account/request budgets. Acceptance evidence and remaining coverage gaps are tracked in the [review](COMMUNICATIONS-REVIEW.md). |
 
 Open decisions include production authentication, external services and gated
 publication. An approved policy change must be recorded before implementation.

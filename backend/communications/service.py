@@ -11,12 +11,13 @@ from documents.service import can_read
 from identity.models import User
 from scheduling.capacity import CapacityError, check_qualification, lock_lawyer
 
+from .limits import account_lock, limit
 from .models import Conversation, Message, Notice
 
 SESSION_EVENTS = {
     "lawyer_ready", "session_started", "session_ended", "session_expired",
     "extension_requested", "extension_replaced", "extension_approve", "extension_reject",
-    "extension_expired", "extension_applied",
+    "extension_applied",
 }
 
 
@@ -88,10 +89,13 @@ def projection(message, actor, peer):
 @transaction.atomic
 def send(actor, identifier, operation, text, attachment):
     session, peer, point = active_context(actor, identifier)
-    maximum = getattr(settings, "MESSAGING_MAX_CHARS", None)
-    rate = getattr(settings, "MESSAGING_SEND_PER_MINUTE", None)
-    if type(maximum) is not int or not 1 <= maximum <= 16384 or type(rate) is not int or not 1 <= rate <= 120:
-        raise CapacityError("messaging_policy_unconfigured", 503)
+    maximum = limit("MESSAGING_MAX_CHARS")
+    rate = limit("MESSAGING_SEND_PER_MINUTE")
+    account_rate = limit("MESSAGING_ACCOUNT_SEND_PER_MINUTE")
+    account_lock(actor.pk)
+    point = now()
+    if ended_at(session, point):
+        raise CapacityError("conversation_unavailable")
     if len(text) > maximum or (not text.strip() and attachment is None) or "\x00" in text:
         raise CapacityError("invalid_message", 400)
     conversation, _ = Conversation.objects.get_or_create(session=session)
@@ -100,7 +104,8 @@ def send(actor, identifier, operation, text, attachment):
         if prior.text != text or prior.attachment_id != attachment:
             raise CapacityError("idempotency_conflict")
         return projection(prior, actor, peer), False
-    if conversation.messages.filter(sender=actor, created_at__gte=point-timedelta(minutes=1)).count() >= rate:
+    recent = Message.objects.filter(sender=actor, created_at__gte=point-timedelta(minutes=1))
+    if recent.filter(conversation=conversation).count() >= rate or recent.count() >= account_rate:
         raise CapacityError("message_rate_limited", 429)
     version = attachment_version(attachment, actor, peer) if attachment else None
     last = conversation.messages.order_by("-sequence").values_list("sequence", flat=True).first()
@@ -117,7 +122,7 @@ def history(actor, identifier, after):
     if conversation is None:
         return {"conversationId": None, "messages": []}
     return {"conversationId": str(conversation.pk), "messages": [
-        projection(item, actor, peer) for item in conversation.messages.filter(sequence__gt=after).order_by("sequence")[:50]
+        projection(item, actor, peer) for item in conversation.messages.filter(sequence__gt=after).order_by("sequence")[:limit("MESSAGING_PAGE_SIZE")]
     ]}
 
 

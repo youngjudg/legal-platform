@@ -7,9 +7,20 @@ from scheduling.capacity import CapacityError
 from scheduling.capacity_views import for_role
 
 from . import service
+from .limits import limit
 from .models import Notice
 
 PRIVATE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+
+
+def guard_body(request):
+    if not service.enabled():
+        raise CapacityError("not_found", 404)
+    length = request.META.get("CONTENT_LENGTH", "")
+    if not length.isascii() or not length.isdecimal() or len(length) > 10:
+        raise CapacityError("invalid_content_length", 400)
+    if int(length) > limit("MESSAGING_MAX_REQUEST_BYTES"):
+        raise CapacityError("message_body_too_large", 413)
 
 
 class SendInput(serializers.Serializer):
@@ -30,6 +41,7 @@ def cursor(request):
 def messages(request, identifier):
     if request.method == "GET":
         return Response(service.history(request.user, identifier, cursor(request)), headers=PRIVATE)
+    guard_body(request)
     form = SendInput(data=request.data)
     if not isinstance(request.data, dict) or set(request.data) - set(form.fields) or not form.is_valid():
         raise CapacityError("invalid_input", 400)
@@ -41,6 +53,7 @@ def messages(request, identifier):
 @api_view(["POST"])
 @for_role(*PARTICIPANTS)
 def acknowledge(request, identifier, message_id):
+    guard_body(request)
     if not isinstance(request.data, dict) or set(request.data) != {"action"} or request.data["action"] not in ("received", "read"):
         raise CapacityError("invalid_input", 400)
     return Response(service.acknowledge(request.user, identifier, message_id, request.data["action"]), headers=PRIVATE)
@@ -51,5 +64,5 @@ def acknowledge(request, identifier, message_id):
 def notices(request):
     if not service.enabled():
         raise CapacityError("not_found", 404)
-    items = Notice.objects.filter(recipient=request.user, pk__gt=cursor(request)).order_by("pk")[:50]
+    items = Notice.objects.filter(recipient=request.user, pk__gt=cursor(request)).order_by("pk")[:limit("MESSAGING_PAGE_SIZE")]
     return Response(list(items.values("id", "code", "created_at")), headers=PRIVATE)

@@ -22,6 +22,7 @@ class Message(models.Model):
     read_at = models.DateTimeField(null=True)
 
     class Meta:
+        indexes = [models.Index(fields=["sender", "created_at"], name="message_sender_clock")]
         constraints = [
             models.UniqueConstraint(fields=["conversation", "sequence"], name="message_sequence_unique"),
             models.UniqueConstraint(fields=["conversation", "sender", "operation"], name="message_operation_unique"),
