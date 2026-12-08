@@ -23,3 +23,15 @@ This document owns gate and evidence requirements.
   and Backend files. Current branch-root Pages can serve repository files
   directly and needs separate release authorization and isolation checks.
   A green isolated workflow does not authorize publication.
+
+## Payment outage recovery before operational release
+
+- A complete database outage can prevent writing the failure record to that
+  database. Use independently durable operational monitoring with safe codes
+  and correlation IDs. Keep transaction and receipt data private.
+- Exercise disconnect before commit and loss of the acknowledgement around
+  commit. After reconnection reconcile by the authoritative stored transaction
+  and receipt, distinguishing committed, absent and unresolved results.
+  Verify that recovery and retries cannot duplicate a receipt or extension.
+- Keep the independent Quality Gate, Security Gate and applicable ASVS
+  assessment open until there is evidence from the intended infrastructure.

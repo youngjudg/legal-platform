@@ -15,7 +15,9 @@ Track development, acceptance, merge and publication separately. Follow
 | B1.5.1 | Draft PR #13 based on 5183a5e41782ece234bd26ac8a865b92e8f76e1f | Separate booking and operational capacity. Use same-head CI evidence. Latest permissible start remains a policy decision. |
 | B1.5.2 | Draft PR #13 based on 52a009db6b03d0e5830c33ac1cfdf74a7a8abe9d | Approved start deadlines implemented. Consult the current PR head for evidence. |
 | B1.6 / B1.6.1 / B1.6.2 / B1.6.3 / B1.6.4 / B1.6.5 / B1.6.6 | [Draft PR #14](https://github.com/youngjudg/legal-platform/pull/14), B1.6.2 regression base da10d962edecac7493226a8540011dd85fc92787 | Isolated tariff versioning and simulated settlement. B1.6.2 guards the exact approved extension hold. B1.6.3 adds a server-timed request cutoff and explicit post-end intervals. B1.6.4 adds the bounded request, payment and reapproval lifecycle. B1.6.5 adds one replacement after a response timeout. B1.6.6 adds durable failure history and closes availability policy. Independent Security Gate remains open. See the [lifecycle matrix](EXTENSION-LIFECYCLE-REVIEW.md) for remaining acceptance evidence and interpretation questions. Rounding and operational financial policies await approval. |
-| B1.7 | Conditional | Not started. Requires final B1.6 acceptance. |
+| B1.6 isolated acceptance | [Draft PR #14](https://github.com/youngjudg/legal-platform/pull/14), reviewed at `2bb48e2899fd9f90795b621b6475e6af7669570a` | REJECTED. The API accepts and settles amounts beyond the exact integer range of browser JavaScript. An end-to-end lossless money contract must preserve the amount shown before confirmation. PostgreSQL disconnect-before-commit recovery passed in isolation. |
+| Financial Policy Design | Separate future stage | Rounding, refunds, cancellation, penalties, commission, payout and commercial tariff limits remain open. |
+| B1.7 | Conditional | Not started. Requires B1.6 isolated acceptance. |
 
 Open decisions include production authentication, external services and gated
 publication. An approved policy change must be recorded before implementation.
