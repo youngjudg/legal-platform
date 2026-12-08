@@ -14,7 +14,7 @@ Track development, acceptance, merge and publication separately. Follow
 | B1.5 | [Draft PR #13](https://github.com/youngjudg/legal-platform/pull/13), stacked on B1.4.1 | Draft review. Initial start fails closed pending a trusted payment source. Extension approval can hold capacity, with application disabled. |
 | B1.5.1 | Draft PR #13 based on 5183a5e41782ece234bd26ac8a865b92e8f76e1f | Separate booking and operational capacity. Use same-head CI evidence. Latest permissible start remains a policy decision. |
 | B1.5.2 | Draft PR #13 based on 52a009db6b03d0e5830c33ac1cfdf74a7a8abe9d | Approved start deadlines implemented. Consult the current PR head for evidence. |
-| B1.6 | Stacked on PR #13 at 04f48f856984ff6970dd0758dc24ab9e16261e4f | Isolated initial-payment foundation. Quote issuance and extension settlement blocked by unresolved authoritative tariff data. |
+| B1.6 | [Draft PR #14](https://github.com/youngjudg/legal-platform/pull/14), stacked on PR #13 at 04f48f856984ff6970dd0758dc24ab9e16261e4f | Isolated initial-payment foundation. Quote issuance and extension settlement blocked by unresolved authoritative tariff data. |
 | B1.7 | Out of scope | Not started. |
 
 Open decisions include production authentication, external services and gated

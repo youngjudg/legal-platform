@@ -97,3 +97,30 @@ class PaymentTests(TransactionTestCase):
         self.quote.delete()
         self.assertEqual(self.pay(client).json()["code"], "tariff_unavailable")
         self.assertFalse(Settlement.objects.exists())
+
+    def test_receipt_contract_csrf_and_expired_capacity(self):
+        import json
+        from pathlib import Path
+
+        from jsonschema import Draft202012Validator
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.customer)
+        self.assertEqual(self.pay(client).status_code, 403)
+        owner = self.client_as(self.customer)
+        self.reservation.state = Reservation.State.EXPIRED
+        self.reservation.expires_at = now()
+        self.reservation.save(update_fields=["state", "expires_at"])
+        self.assertEqual(self.pay(owner).status_code, 404)
+        self.assertFalse(Settlement.objects.exists())
+        self.reservation.state = Reservation.State.CONFIRMED
+        self.reservation.expires_at = None
+        self.reservation.save(update_fields=["state", "expires_at"])
+        paid = self.pay(owner)
+        self.assertEqual(paid.status_code, 201)
+        spec = json.loads((Path(__file__).resolve().parents[1] / "openapi.yaml").read_text())
+        schema = spec["paths"]["/api/v1/reservations/{identifier}/simulated-payment/"]["post"][
+            "responses"]["201"]["content"]["application/json"]["schema"]
+        Draft202012Validator({**schema, "components": spec["components"]},
+                             format_checker=Draft202012Validator.FORMAT_CHECKER).validate(paid.json())
+        self.assertEqual(self.client_as(self.other).get(self.url).status_code, 404)
