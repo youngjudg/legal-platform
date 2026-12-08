@@ -335,6 +335,38 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(session.active_capacity.operational_slot, Range(restart, restart + timedelta(minutes=15), "[)"))
         self.assertEqual(session.events.get(code="session_ended").at, stopped)
 
+    def test_extension_request_post_end_boundary_matrix(self):
+        from uuid import uuid4
+
+        from django.conf import settings
+        from django.db import transaction
+
+        from consultations.service import end, request_extension, review_extension, start
+        from scheduling.capacity import CapacityError
+
+        self.assertEqual(self.pay(self.client_as(self.customer)).status_code, 201)
+        session = start(self.customer, self.reservation.pk)
+        stopped = session.started_at + timedelta(minutes=1)
+        with patch("consultations.service.server_now", return_value=stopped):
+            end(self.customer, self.reservation.pk)
+        identifier = self.reservation.pk
+        for elapsed in (0, 60, 120, 180, 240, 299):
+            with self.subTest(seconds=elapsed), transaction.atomic():
+                with patch("consultations.service.server_now", return_value=stopped + timedelta(seconds=elapsed)):
+                    _, extension, created = request_extension(self.customer, identifier, uuid4(), 15)
+                self.assertTrue(created)
+                with patch("consultations.service.server_now", return_value=extension.response_deadline):
+                    with self.assertRaises(CapacityError) as expired:
+                        review_extension(self.reservation.lawyer, identifier, extension.pk, "available")
+                self.assertEqual(expired.exception.code, "extension_expired")
+                transaction.set_rollback(True)
+        changed = settings.CONSULTATION_EXTENSION_POLICY | {"after_end": 6}
+        with override_settings(CONSULTATION_EXTENSION_POLICY=changed), patch(
+            "consultations.service.server_now", return_value=stopped + timedelta(minutes=5),
+        ):
+            _, _, created = request_extension(self.customer, identifier, uuid4(), 15)
+        self.assertTrue(created)
+
     def test_extension_reapproval_releases_old_hold_and_binds_payment(self):
         from datetime import datetime
         from uuid import uuid4
