@@ -14,7 +14,31 @@ LAWYER = User.Role.LAWYER
 
 
 def extension_data(extension, session, now):
-    return {"id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
+    from payments.pricing import extension_price
+    from scheduling.capacity import CapacityError
+
+    try:
+        _, amount = extension_price(session.reservation, extension.minutes)
+    except CapacityError:
+        amount = None
+    slot = extension.capacity_hold.slot if extension.capacity_hold_id else None
+    failures = list(extension.failures.order_by("at", "pk").values("operation", "code", "at"))
+    reason = service.extension_reason(extension, session, now)
+    if reason in ("lawyer_response_timeout", "payment_timeout"):
+        deadline = extension.response_deadline if reason == "lawyer_response_timeout" else extension.payment_deadline
+        expiry = {"operation": "lifecycle", "code": reason, "at": deadline}
+        if expiry not in failures:
+            failures.append(expiry)
+            failures.sort(key=lambda failure: failure["at"])
+    if extension.capacity_issue and not any(
+        item["operation"] == "approval" and item["code"] == extension.capacity_issue for item in failures
+    ):
+        failures.insert(0, {"operation": "approval", "code": extension.capacity_issue, "at": None})
+    return {"failures": failures, "reason": reason,
+            "replacesId": str(extension.replaces_id) if extension.replaces_id else None,
+            "approvalId": str(extension.capacity_hold_id) if extension.capacity_hold_id else None,
+            "startsAt": slot.lower if slot else None, "endsAt": slot.upper if slot else None,
+            "amountToman": str(amount) if amount is not None else None, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
             "minutes": extension.minutes, "responseDeadline": extension.response_deadline,
             "paymentDeadline": extension.payment_deadline}
 
@@ -23,8 +47,11 @@ def session_data(reservation, session):
     now = service.server_now()
     stopped = service.ended_at(session, now) if session else None
     started = session.started_at if session else None
+    resume_at = session.active_capacity.slot.lower if session and session.active_capacity_id else None
     if stopped:
         state = "ended"
+    elif resume_at and now < resume_at:
+        state = "scheduled"
     elif started:
         state = "active"
     else:
@@ -32,7 +59,7 @@ def session_data(reservation, session):
     return {
         "reservationId": str(reservation.pk), "mode": reservation.mode, "state": state,
         "scheduledAt": session.scheduled_at if session else reservation.slot.lower,
-        "lawyerReadyAt": session.lawyer_ready_at if session else None,
+        "resumesAt": resume_at, "lawyerReadyAt": session.lawyer_ready_at if session else None,
         "startedAt": started, "deadline": session.deadline if session else None, "endedAt": stopped,
         "extensions": [extension_data(item, session, now) for item in session.extensions.order_by("created_at")]
         if session else [],
@@ -92,7 +119,16 @@ def review_extension(request, identifier, extension_id):
         action = form.run_validation(request.data.get("action") if isinstance(request.data, dict) else None)
     except serializers.ValidationError:
         return Response({"code": "invalid_input"}, status=400)
-    if set(request.data) != {"action"}:
+    fields = set(request.data)
+    if fields != {"action"} and (action != "approve" or fields != {"action", "restartAt"}):
         return Response({"code": "invalid_input"}, status=400)
-    session, extension = service.review_extension(request.user, identifier, extension_id, action)
+    try:
+        restart_at = serializers.DateTimeField().run_validation(request.data["restartAt"]) if "restartAt" in fields else None
+    except serializers.ValidationError:
+        return Response({"code": "invalid_input"}, status=400)
+    session, extension = service.review_extension(
+        request.user, identifier, extension_id, action, restart_at, report_capacity=True,
+    )
+    if action == "approve" and extension.capacity_issue:
+        return Response({"code": extension.capacity_issue}, status=409)
     return Response(extension_data(extension, session, service.server_now()))

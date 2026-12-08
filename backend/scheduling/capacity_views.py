@@ -31,6 +31,7 @@ class WindowInput(serializers.Serializer):
 
 
 class HoldInput(WindowInput):
+    channel = serializers.ChoiceField(choices=("text", "audio", "video"), required=False)
     lawyer = serializers.UUIDField()
     start = OffsetDateTime(required=False)
     end = OffsetDateTime(required=False)
@@ -39,6 +40,8 @@ class HoldInput(WindowInput):
     def validate(self, data):
         expected = {"mode", "lawyer"}
         expected |= {"duration_seconds"} if data["mode"] == "immediate" else {"start", "end"}
+        if "channel" in data:
+            expected.add("channel")
         if set(self.initial_data) != expected or set(data) != expected:
             raise serializers.ValidationError("Invalid request")
         return data
@@ -66,7 +69,9 @@ def window_data(item):
 
 
 def hold_data(item):
-    return {**projection(item), "state": item.state,
+    from payments.pricing import quote_data
+
+    return {"quote": quote_data(item),**projection(item), "state": item.state,
             "expiresAt": item.expires_at.isoformat() if item.expires_at else None}
 
 

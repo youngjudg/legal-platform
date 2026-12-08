@@ -1,6 +1,6 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "Backend Isolated Prototype", "version": "1.0.0"},
+  "info": {"title": "Backend Isolated Prototype", "version": "2.0.0"},
   "paths": {
     "/api/v1/session/": {
       "get": {
@@ -769,6 +769,17 @@
         "summary": "Assigned lawyer reviews extension without applying it",
         "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "extension_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
         "security": [{"SessionCookie": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {"action": {"enum": ["available", "approve", "reject"]},
+                           "restartAt": {"type": "string", "format": "date-time",
+                                         "description": "Explicit future restart for approval after session end"}},
+            "additionalProperties": false
+          }}}
+        },
         "responses": {
           "200": {
             "description": "Current state",
@@ -814,6 +825,354 @@
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationReviewInput"}}}
+        }
+      }
+    },
+    "/api/v1/reservations/{identifier}/simulated-payment/": {
+      "get": {
+        "summary": "Recover an owned receipt",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Existing receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SimulatedPaymentReceipt"}}}
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unsupported response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid state, expired slot or quote, or declined simulation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Simulation disabled, tariff unavailable or transient failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "post": {
+        "summary": "Run an isolated payment simulation against a server-owned quote",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
+        "responses": {
+          "200": {
+            "description": "Existing receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SimulatedPaymentReceipt"}}}
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unsupported response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid state, expired slot or quote, or declined simulation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Simulation disabled, tariff unavailable or transient failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "201": {
+            "description": "Committed simulated receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SimulatedPaymentReceipt"}}}
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["outcome"],
+                "additionalProperties": false,
+                "properties": {"outcome": {"enum": ["approved", "declined"]}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consultations/{identifier}/extensions/{extension_id}/simulated-payment/": {
+      "get": {
+        "summary": "Recover an owned extension receipt",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "extension_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Existing receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SimulatedPaymentReceipt"}}}
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unsupported response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid state, expired slot or quote, or declined simulation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Simulation disabled, tariff unavailable or transient failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "post": {
+        "summary": "Settle approved extension atomically",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "extension_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["outcome"],
+            "properties": {"outcome": {"enum": ["approved", "declined"]},
+                           "approvalId": {"type": "string", "format": "uuid",
+                                          "description": "Required for settlement after reapproval"}},
+            "additionalProperties": false
+          }}}
+        },
+        "responses": {
+          "200": {
+            "description": "Existing receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SimulatedPaymentReceipt"}}}
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unsupported response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid or expired payment state, declined simulation, or extension_hold_mismatch when the approved interval can no longer be used",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Simulation disabled, tariff unavailable or transient failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "201": {
+            "description": "Committed simulated receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SimulatedPaymentReceipt"}}}
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["outcome"],
+                "additionalProperties": false,
+                "properties": {"outcome": {"enum": ["approved", "declined"]}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tariffs/": {
+      "get": {
+        "summary": "List own tariff history",
+        "security": [{"SessionCookie": []}],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Own version history",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/TariffVersion"}}}
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unsupported response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid state, expired slot or quote, or declined simulation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Simulation disabled, tariff unavailable or transient failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a new tariff version for the signed-in lawyer",
+        "security": [{"SessionCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/Csrf"}],
+        "responses": {
+          "400": {
+            "description": "Invalid request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or receipt",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Unsupported response",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid state, expired slot or quote, or declined simulation",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Simulation disabled, tariff unavailable or transient failure",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "201": {
+            "description": "New version",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TariffVersion"}}}
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amountToman"],
+                "additionalProperties": false,
+                "properties": {"amountToman": {"$ref": "#/components/schemas/MoneyToman"}}
+              }
+            }
+          }
         }
       }
     }
@@ -880,11 +1239,11 @@
         }
       },
       "HoldInput": {
-        "oneOf": [{"type": "object", "required": ["mode", "lawyer", "start", "end"], "additionalProperties": false, "properties": {"mode": {"const": "scheduled"}, "lawyer": {"type": "string", "format": "uuid"}, "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}}, {"type": "object", "required": ["mode", "lawyer", "duration_seconds"], "additionalProperties": false, "properties": {"mode": {"const": "immediate"}, "lawyer": {"type": "string", "format": "uuid"}, "duration_seconds": {"type": "integer", "minimum": 1, "maximum": 2147483647}}}]
+        "oneOf": [{"type": "object", "required": ["mode", "lawyer", "start", "end"], "additionalProperties": false, "properties": {"mode": {"const": "scheduled"}, "lawyer": {"type": "string", "format": "uuid"}, "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}, "channel": {"enum": ["text", "audio", "video"]}}}, {"type": "object", "required": ["mode", "lawyer", "duration_seconds"], "additionalProperties": false, "properties": {"mode": {"const": "immediate"}, "lawyer": {"type": "string", "format": "uuid"}, "duration_seconds": {"type": "integer", "minimum": 1, "maximum": 2147483647}, "channel": {"enum": ["text", "audio", "video"]}}}]
       },
       "CapacityHold": {
         "type": "object",
-        "required": ["id", "start", "end", "note", "state", "expiresAt", "mode"],
+        "required": ["id", "start", "end", "note", "state", "expiresAt", "mode", "quote"],
         "additionalProperties": false,
         "properties": {
           "id": {"type": "string", "format": "uuid"},
@@ -893,13 +1252,15 @@
           "note": {"type": "string", "maxLength": 120},
           "state": {"enum": ["held", "expired", "confirmed"]},
           "expiresAt": {"type": ["string", "null"], "format": "date-time"},
-          "mode": {"enum": ["unknown", "scheduled", "immediate"]}
+          "mode": {"enum": ["unknown", "scheduled", "immediate"]},
+          "quote": {"anyOf": [{"$ref": "#/components/schemas/BookingQuote"}, {"type": "null"}]}
         }
       },
       "ConsultationSession": {
         "type": "object",
-        "required": ["reservationId", "mode", "state", "scheduledAt", "lawyerReadyAt", "startedAt", "deadline", "endedAt", "extensions", "history"],
+        "required": ["resumesAt", "reservationId", "mode", "state", "scheduledAt", "lawyerReadyAt", "startedAt", "deadline", "endedAt", "extensions", "history"],
         "properties": {
+          "resumesAt": {"type": ["string", "null"], "format": "date-time"},
           "reservationId": {"type": "string", "format": "uuid"},
           "mode": {"enum": ["unknown", "immediate", "scheduled"]},
           "state": {"enum": ["scheduled", "expired", "active", "ended"]},
@@ -923,13 +1284,29 @@
       },
       "ConsultationExtension": {
         "type": "object",
-        "required": ["id", "state", "minutes", "responseDeadline", "paymentDeadline"],
+        "required": ["failures", "reason", "replacesId", "approvalId", "startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
         "properties": {
+          "failures": {"type": "array", "items": {
+            "type": "object",
+            "required": ["operation", "code", "at"],
+            "properties": {
+              "operation": {"enum": ["review", "approval", "payment", "lifecycle"]},
+              "code": {"type": "string"},
+              "at": {"type": ["string", "null"], "format": "date-time"}
+            },
+            "additionalProperties": false
+          }},
+          "reason": {"type": ["string", "null"]},
+          "replacesId": {"type": ["string", "null"], "format": "uuid"},
+          "approvalId": {"type": ["string", "null"], "format": "uuid"},
+          "startsAt": {"type": ["string", "null"], "format": "date-time"},
+          "endsAt": {"type": ["string", "null"], "format": "date-time"},
           "id": {"type": "string", "format": "uuid"},
-          "state": {"enum": ["waiting", "review", "awaiting_payment", "rejected", "expired"]},
+          "state": {"enum": ["waiting", "review", "awaiting_payment", "reapproval", "rejected", "expired", "applied"]},
           "minutes": {"enum": [15, 30]},
           "responseDeadline": {"type": ["string", "null"], "format": "date-time"},
-          "paymentDeadline": {"type": ["string", "null"], "format": "date-time"}
+          "paymentDeadline": {"type": ["string", "null"], "format": "date-time"},
+          "amountToman": {"anyOf": [{"$ref": "#/components/schemas/MoneyToman"}, {"type": "null"}]}
         },
         "additionalProperties": false
       },
@@ -944,6 +1321,43 @@
         "required": ["action"],
         "properties": {"action": {"enum": ["available", "approve", "reject"]}},
         "additionalProperties": false
+      },
+      "MoneyToman": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,18}$",
+        "description": "Exact whole tomans, from 1 through 9223372036854775807 inclusive"
+      },
+      "SimulatedPaymentReceipt": {
+        "type": "object",
+        "required": ["receiptId", "amountToman", "paidAt", "simulated"],
+        "additionalProperties": false,
+        "properties": {
+          "receiptId": {"type": "string", "format": "uuid"},
+          "amountToman": {"$ref": "#/components/schemas/MoneyToman"},
+          "paidAt": {"type": "string", "format": "date-time"},
+          "simulated": {"const": true}
+        }
+      },
+      "TariffVersion": {
+        "type": "object",
+        "required": ["version", "amountToman", "createdAt"],
+        "additionalProperties": false,
+        "properties": {
+          "version": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+          "amountToman": {"$ref": "#/components/schemas/MoneyToman"},
+          "createdAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "BookingQuote": {
+        "type": "object",
+        "required": ["amountToman", "tariffVersion", "channel", "durationMinutes"],
+        "additionalProperties": false,
+        "properties": {
+          "amountToman": {"$ref": "#/components/schemas/MoneyToman"},
+          "tariffVersion": {"type": "string"},
+          "channel": {"enum": ["text", "audio", "video"]},
+          "durationMinutes": {"type": "integer", "minimum": 1}
+        }
       }
     }
   }

@@ -3,10 +3,10 @@ name: Backend Quality Check
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, feature/b1.2-backend-foundation, feature/b1.3-identity-qualification, feature/b1.4-capacity-reservations]
+    branches: [main, feature/b1.2-backend-foundation, feature/b1.3-identity-qualification, feature/b1.4-capacity-reservations, feature/b1.5-consultation-sessions]
     paths: ['backend/**', '.github/workflows/backend-quality.yml']
   push:
-    branches: ['feature/b1.2-backend-foundation', 'feature/b1.3-*', 'feature/b1.4-*', 'feature/b1.5-*', main]
+    branches: ['feature/b1.2-backend-foundation', 'feature/b1.3-*', 'feature/b1.4-*', 'feature/b1.5-*', 'feature/b1.6-*', main]
     paths: ['backend/**', '.github/workflows/backend-quality.yml']
 
 permissions:
@@ -43,6 +43,9 @@ jobs:
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
         with:
           python-version-file: backend/.python-version
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
       - run: python -m pip install --require-hashes -r requirements.lock
       - name: Verify clean migrations
         run: |
