@@ -993,6 +993,17 @@
         "summary": "Settle approved extension atomically",
         "security": [{"SessionCookie": []}],
         "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "extension_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["outcome"],
+            "properties": {"outcome": {"enum": ["approved", "declined"]},
+                           "approvalId": {"type": "string", "format": "uuid",
+                                          "description": "Required for settlement after reapproval"}},
+            "additionalProperties": false
+          }}}
+        },
         "responses": {
           "200": {
             "description": "Existing receipt",
@@ -1273,12 +1284,13 @@
       },
       "ConsultationExtension": {
         "type": "object",
-        "required": ["startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
+        "required": ["approvalId", "startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
         "properties": {
+          "approvalId": {"type": ["string", "null"], "format": "uuid"},
           "startsAt": {"type": ["string", "null"], "format": "date-time"},
           "endsAt": {"type": ["string", "null"], "format": "date-time"},
           "id": {"type": "string", "format": "uuid"},
-          "state": {"enum": ["waiting", "review", "awaiting_payment", "rejected", "expired", "applied"]},
+          "state": {"enum": ["waiting", "review", "awaiting_payment", "reapproval", "rejected", "expired", "applied"]},
           "minutes": {"enum": [15, 30]},
           "responseDeadline": {"type": ["string", "null"], "format": "date-time"},
           "paymentDeadline": {"type": ["string", "null"], "format": "date-time"},

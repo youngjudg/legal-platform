@@ -5,7 +5,7 @@ from django.utils.timezone import now as server_now
 from psycopg.types.range import Range
 
 from consultations.models import Extension
-from consultations.policy import SESSION_DURATION
+from consultations.policy import SESSION_DURATION, extension_policy
 from consultations.service import (
     effective_extension_state, ended_at, enforce_start_window, event, lock_context,
     owned_reservation, record_expiry, require_available,
@@ -72,7 +72,7 @@ def extension_receipt(actor, identifier, extension_id):
 
 
 @transaction.atomic
-def simulate_extension(actor, identifier, extension_id, outcome):
+def simulate_extension(actor, identifier, extension_id, outcome, approval_id=None):
     reservation, session, lawyer = lock_context(actor, identifier)
     extension = session.extensions.filter(pk=extension_id).first()
     if extension is None:
@@ -80,16 +80,25 @@ def simulate_extension(actor, identifier, extension_id, outcome):
     receipt = ExtensionSettlement.objects.filter(extension=extension).first()
     if receipt is not None:
         return receipt, False
+    policy = extension_policy()
     check_qualification(lawyer)
     now = server_now()
-    if effective_extension_state(extension, session, now) != Extension.State.APPROVED:
+    current = effective_extension_state(extension, session, now)
+    if current == Extension.State.REAPPROVAL:
+        raise CapacityError("extension_hold_mismatch")
+    if current != Extension.State.APPROVED:
         raise CapacityError("extension_not_payable")
     hold = extension.capacity_hold
+    if ((extension.previous_hold_id or approval_id is not None)
+            and approval_id != extension.capacity_hold_id):
+        raise CapacityError("extension_approval_changed")
     if (hold is None or hold.state != Reservation.State.HELD or hold.expires_at is None
             or hold.expires_at <= now or hold.expires_at != extension.payment_deadline
             or hold.operational_slot is not None
             or hold.customer_id != actor.pk or hold.lawyer_id != lawyer.pk or hold.mode != reservation.mode):
         raise CapacityError("capacity_unavailable")
+    if now >= hold.slot.lower:
+        raise CapacityError("extension_hold_mismatch")
     if not settled(reservation):
         raise CapacityError("payment_required")
     quote, amount = extension_price(reservation, extension.minutes)
@@ -103,6 +112,8 @@ def simulate_extension(actor, identifier, extension_id, outcome):
         raise CapacityError("extension_hold_mismatch")
     else:
         lower = extension.approved_restart_at
+        if lower - stop > policy["max_restart"]:
+            raise CapacityError("restart_too_late")
     upper = lower + timedelta(minutes=extension.minutes)
     slot = Range(lower, upper, "[)")
     # Approval is for the exact held interval. Availability alone cannot

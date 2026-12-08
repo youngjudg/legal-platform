@@ -181,7 +181,8 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(self.pay(owner).status_code, 201)
         self.assertEqual(post(owner, "start/", {}).status_code, 200)
         prior = Session.objects.get(pk=self.reservation.pk).deadline
-        requested = post(owner, "extensions/", {"minutes":15}, HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
+        with patch("consultations.service.server_now", return_value=prior - timedelta(minutes=5)):
+            requested = post(owner, "extensions/", {"minutes":15}, HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
         self.assertEqual(requested["amountToman"], 225000)
         extension_id = requested["id"]
         payment = f"extensions/{extension_id}/simulated-payment/"
@@ -259,7 +260,7 @@ class PaymentTests(TransactionTestCase):
         with patch("payments.service.server_now", return_value=prior + timedelta(seconds=2)):
             with self.assertRaises(CapacityError) as rejected:
                 simulate_extension(self.customer, self.reservation.pk, extension.pk, "approved")
-        self.assertEqual(rejected.exception.code, "extension_hold_mismatch")
+        self.assertEqual(rejected.exception.code, "extension_not_payable")
         self.assertFalse(ExtensionSettlement.objects.exists())
         hold.refresh_from_db()
         self.assertEqual(hold.state, Reservation.State.HELD)
@@ -291,7 +292,7 @@ class PaymentTests(TransactionTestCase):
             with patch("consultations.service.server_now", return_value=when):
                 return client.post(root + suffix, data, content_type="application/json", **headers)
 
-        with override_settings(CONSULTATION_EXTENSION_REQUEST_MINUTES=True):
+        with override_settings(CONSULTATION_EXTENSION_POLICY={"after_end": True}):
             invalid = post(owner, stopped, "extensions/", {"minutes": 15}, HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         self.assertEqual(invalid.json()["code"], "extension_policy_unconfigured")
         key = str(uuid4())
@@ -334,6 +335,116 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(session.active_capacity.operational_slot, Range(restart, restart + timedelta(minutes=15), "[)"))
         self.assertEqual(session.events.get(code="session_ended").at, stopped)
 
+    def test_extension_reapproval_releases_old_hold_and_binds_payment(self):
+        from datetime import datetime
+        from uuid import uuid4
+
+        from consultations.models import Extension
+        from consultations.service import start
+        from scheduling.capacity import CapacityError, claim
+
+        self.quote.duration_minutes = 30
+        self.quote.save(update_fields=["duration_minutes"])
+        owner = self.client_as(self.customer)
+        lawyer = self.client_as(self.reservation.lawyer)
+        self.assertEqual(self.pay(owner).status_code, 201)
+        session = start(self.customer, self.reservation.pk)
+        deadline = session.deadline
+        root = f"/api/v1/consultations/{self.reservation.pk}/"
+
+        def post(client, when, suffix, data, **headers):
+            with patch("consultations.service.server_now", return_value=when), patch(
+                "payments.service.server_now", return_value=when,
+            ):
+                return client.post(root + suffix, data, content_type="application/json", **headers)
+
+        opening = deadline - timedelta(minutes=5)
+        key = str(uuid4())
+        self.assertEqual(post(owner, opening - timedelta(microseconds=1), "extensions/",
+                              {"minutes": 15}, HTTP_IDEMPOTENCY_KEY=key).json()["code"], "extension_too_early")
+        request = post(owner, opening, "extensions/", {"minutes": 15}, HTTP_IDEMPOTENCY_KEY=key)
+        self.assertEqual(request.status_code, 201)
+        self.assertEqual(datetime.fromisoformat(request.json()["responseDeadline"]), deadline)
+        extension_id = request.json()["id"]
+        review = f"extensions/{extension_id}/review/"
+        payment = f"extensions/{extension_id}/simulated-payment/"
+        at = opening + timedelta(minutes=1)
+        self.assertEqual(post(lawyer, at, review, {"action": "available"}).status_code, 200)
+        approved = post(lawyer, at, review, {"action": "approve"}).json()
+        self.assertEqual(datetime.fromisoformat(approved["paymentDeadline"]), deadline)
+        actual_end = at + timedelta(minutes=1)
+        self.assertEqual(post(owner, actual_end, "end/", {}).status_code, 200)
+        original = Reservation.objects.get(pk=approved["approvalId"])
+        self.assertEqual(original.state, Reservation.State.EXPIRED)
+        self.assertEqual(post(owner, actual_end, payment, {"outcome": "approved"}).json()["code"],
+                         "extension_hold_mismatch")
+        self.assertEqual(post(owner, actual_end, "extensions/", {"minutes": 15},
+                              HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()["code"], "extension_pending")
+        self.assertEqual(post(lawyer, actual_end, review, {
+            "action": "approve", "restartAt": (actual_end + timedelta(minutes=30, seconds=1)).isoformat(),
+        }).json()["code"], "restart_too_late")
+        restart = actual_end + timedelta(minutes=2)
+        WorkWindow.objects.create(lawyer=self.reservation.lawyer, mode="scheduled",
+                                  slot=Range(restart, restart + timedelta(minutes=15), "[)"))
+        barrier = Barrier(3)
+
+        def compete(action):
+            try:
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                barrier.wait(timeout=10)
+                return pid, action()
+            finally:
+                connections.close_all()
+
+        def reserve():
+            try:
+                with patch("scheduling.capacity.server_now", return_value=actual_end):
+                    claim(self.other, self.reservation.lawyer_id, restart, restart + timedelta(minutes=15))
+            except CapacityError as error:
+                return error.code
+            return "booked"
+
+        def approve(at):
+            return self.client_as(self.reservation.lawyer).post(root + review, {
+                "action": "approve", "restartAt": at.isoformat(),
+            }, content_type="application/json")
+
+        def pay_stale():
+            return self.client_as(self.customer).post(root + payment, {
+                "outcome": "approved", "approvalId": approved["approvalId"],
+            }, content_type="application/json")
+
+        with patch("consultations.service.server_now", return_value=actual_end), patch(
+            "payments.service.server_now", return_value=actual_end,
+        ), ThreadPoolExecutor(max_workers=3) as pool:
+            jobs = [pool.submit(compete, action) for action in (lambda: approve(restart), pay_stale, reserve)]
+            (one, new_approval), (two, stale), (three, booked) = [job.result(timeout=15) for job in jobs]
+        self.assertEqual(len({one, two, three}), 3)
+        self.assertEqual(stale.status_code, 409)
+        self.assertNotEqual(new_approval.status_code == 200, booked == "booked")
+        if booked == "booked":
+            restart += timedelta(minutes=15)
+            new_approval = post(lawyer, actual_end, review, {
+                "action": "approve", "restartAt": restart.isoformat(),
+            })
+        self.assertEqual(new_approval.status_code, 200, new_approval.json())
+        payment_cutoff = min(actual_end + timedelta(minutes=5), restart)
+        self.assertEqual(datetime.fromisoformat(new_approval.json()["paymentDeadline"]), payment_cutoff)
+        self.assertEqual(Extension.objects.get(pk=extension_id).previous_hold_id, original.pk)
+        self.assertEqual(post(lawyer, actual_end, review, {
+            "action": "approve", "restartAt": restart.isoformat(),
+        }).status_code, 409)
+        self.assertEqual(post(owner, actual_end, payment, {
+            "outcome": "approved", "approvalId": approved["approvalId"],
+        }).json()["code"], "extension_approval_changed")
+        current_payment = {"outcome": "approved", "approvalId": new_approval.json()["approvalId"]}
+        self.assertEqual(post(owner, payment_cutoff, payment, current_payment).json()["code"], "extension_not_payable")
+        paid = post(owner, payment_cutoff - timedelta(seconds=1), payment, current_payment)
+        self.assertEqual(paid.status_code, 201, paid.json())
+        self.assertEqual(owner.get(root + payment).json(), paid.json())
+        self.assertEqual(session.events.get(code="session_ended").at, actual_end)
+
     def _assert_payment_rechecks_committed_change(self, change, expected_code):
         from threading import Event
         from uuid import uuid4
@@ -354,9 +465,10 @@ class PaymentTests(TransactionTestCase):
         session = start(self.customer, self.reservation.pk)
         prior = session.deadline
         lawyer = self.reservation.lawyer
-        _, extension, _ = request_extension(self.customer, self.reservation.pk, uuid4(), 15)
-        review_extension(lawyer, self.reservation.pk, extension.pk, "available")
-        review_extension(lawyer, self.reservation.pk, extension.pk, "approve")
+        with patch("consultations.service.server_now", return_value=prior - timedelta(minutes=5)):
+            _, extension, _ = request_extension(self.customer, self.reservation.pk, uuid4(), 15)
+            review_extension(lawyer, self.reservation.pk, extension.pk, "available")
+            review_extension(lawyer, self.reservation.pk, extension.pk, "approve")
         extension.refresh_from_db()
         started = Event()
         worker_pid = []
@@ -370,7 +482,7 @@ class PaymentTests(TransactionTestCase):
             finally:
                 connections.close_all()
 
-        payment_time = extension.payment_deadline if change == "replacement" else now()
+        payment_time = extension.payment_deadline if change == "replacement" else prior - timedelta(minutes=4)
         with patch("payments.service.server_now", return_value=payment_time):
             with ThreadPoolExecutor(max_workers=1) as pool:
                 with transaction.atomic():
@@ -407,7 +519,7 @@ class PaymentTests(TransactionTestCase):
         self._assert_payment_rechecks_committed_change("qualification", "lawyer_unavailable")
 
     def test_payment_racing_expiry_and_replacement_cannot_consume_capacity(self):
-        self._assert_payment_rechecks_committed_change("replacement", "extension_not_payable")
+        self._assert_payment_rechecks_committed_change("replacement", "extension_hold_mismatch")
 
     def test_missing_tariff_basis_and_fractional_price_fail_closed(self):
         from .pricing import extension_price

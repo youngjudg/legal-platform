@@ -17,9 +17,11 @@ def require_simulation():
         raise CapacityError("simulation_disabled", 503)
 
 
-def outcome(request):
+def outcome(request, *, extension=False):
     data = request.data
-    if not isinstance(data, dict) or set(data) != {"outcome"} or data["outcome"] not in ("approved", "declined"):
+    fields = {"outcome", "approvalId"} if extension else {"outcome"}
+    if (not isinstance(data, dict) or not set(data) <= fields
+            or data.get("outcome") not in ("approved", "declined")):
         raise CapacityError("invalid_input", 400)
     return data["outcome"]
 
@@ -45,7 +47,12 @@ def receipt(request, identifier):
 def extension_payment(request, identifier, extension_id):
     require_simulation()
     if request.method == "POST":
-        return receipt_response(*service.simulate_extension(request.user, identifier, extension_id, outcome(request)))
+        result = outcome(request, extension=True)
+        try:
+            approval_id = serializers.UUIDField().run_validation(request.data["approvalId"]) if "approvalId" in request.data else None
+        except serializers.ValidationError as error:
+            raise CapacityError("invalid_input", 400) from error
+        return receipt_response(*service.simulate_extension(request.user, identifier, extension_id, result, approval_id))
     return receipt_response(service.extension_receipt(request.user, identifier, extension_id), False)
 
 

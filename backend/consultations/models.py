@@ -21,6 +21,7 @@ class Extension(models.Model):
         WAITING = "waiting"
         REVIEW = "review"
         APPROVED = "awaiting_payment"
+        REAPPROVAL = "reapproval"
         APPLIED = "applied"
         REJECTED = "rejected"
         EXPIRED = "expired"
@@ -34,6 +35,8 @@ class Extension(models.Model):
     payment_deadline = models.DateTimeField(null=True)
     capacity_hold = models.OneToOneField(Reservation, on_delete=models.PROTECT, null=True,
                                          related_name="consultation_extension")
+    previous_hold = models.OneToOneField(Reservation, on_delete=models.PROTECT, null=True,
+                                         related_name="superseded_consultation_hold")
     approved_restart_at = models.DateTimeField(null=True)
     applied_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)

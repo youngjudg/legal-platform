@@ -231,7 +231,7 @@ requires isolated settings and remains disabled by default.
 
 ## B1.6.3 fixed post-session restart
 
-See [the platform policy](../docs/PLATFORM-POLICIES.md#post-session-consultation-extension).
+See [the platform policy](../docs/PLATFORM-POLICIES.md#consultation-extension-lifecycle).
 The lawyer supplies `restartAt` when approving an ended session. The response
 shows `startsAt`, `endsAt` and `amountToman`. After settlement, recovery reports
 `resumesAt` and a scheduled state until that instant. An ended session's

@@ -22,7 +22,8 @@ def extension_data(extension, session, now):
     except CapacityError:
         amount = None
     slot = extension.capacity_hold.slot if extension.capacity_hold_id else None
-    return {"startsAt": slot.lower if slot else None, "endsAt": slot.upper if slot else None,
+    return {"approvalId": str(extension.capacity_hold_id) if extension.capacity_hold_id else None,
+            "startsAt": slot.lower if slot else None, "endsAt": slot.upper if slot else None,
             "amountToman": amount, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
             "minutes": extension.minutes, "responseDeadline": extension.response_deadline,
             "paymentDeadline": extension.payment_deadline}

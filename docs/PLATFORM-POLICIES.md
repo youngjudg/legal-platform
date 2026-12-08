@@ -85,20 +85,25 @@ service remain separate decisions.
   synthetic records only. Refunds, penalties, cancellation, commission,
   payout, and product tariff limits remain separate policy decisions.
 
-## Post-session consultation extension
+## Consultation extension lifecycle
 
-- A customer may request an extension while the session is active or before
-  five minutes have elapsed from its actual end. Use server time and the
-  recorded manual end or the natural deadline. The Backend setting
-  `CONSULTATION_EXTENSION_REQUEST_MINUTES` controls this exclusive request
-  cutoff. Replays and failed payments cannot reset it.
-- After the session ends, the assigned lawyer approves an explicit future
-  restart. Hold the full interval and expose it with the original-tariff
-  amount before payment. Revalidate qualification, capacity and the exact
-  approved interval at settlement. Never move an approved interval at
-  payment. Preserve the earlier session's history and other bookings.
-- The request cutoff does not replace existing review or payment clocks.
-  The resumed session is available only within its paid interval. Missed
-  intervals cannot be shifted or lengthened without valid approval and a
-  new hold. Late restart and new financial dispositions remain separate
-  policy decisions.
+- Accept requests from five minutes before the scheduled end, inclusive,
+  through the active session and immediately after its real end. The five
+  minutes after manual or natural end have an exclusive upper bound.
+- The assigned lawyer has five minutes from request creation to respond.
+  Payment expires at the earlier of five minutes after approval and the
+  start of the approved extension. Replays and failed payments cannot
+  change these bounds.
+- When a session ends before a continuous extension is paid, release the
+  stale hold. The lawyer can reapprove the same request once for a fixed
+  restart within thirty minutes of actual end. Hold the full new interval
+  and calculate its payment cutoff from that approval and the new start.
+  A replacement request must not bypass these limits.
+- Show the approved interval and original-tariff amount before payment.
+  Recheck qualification, hold, and capacity at settlement. Never move an
+  approved interval automatically. Preserve history, receipts, and other
+  customers' bookings. The resumed session is available only in the paid
+  interval.
+- The Backend validates these numeric values in
+  `CONSULTATION_EXTENSION_POLICY`. Any additional financial disposition
+  requires a separate decision.

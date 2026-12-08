@@ -136,7 +136,6 @@ class ConsultationTests(TransactionTestCase):
         self.assertEqual(recovered["state"], "ended")
         self.assertEqual([entry["code"] for entry in recovered["history"]], ["session_started","session_ended"])
 
-    @override_settings(CONSULTATION_EXTENSION_REQUEST_MINUTES=6)
     def test_expiry_and_extension_approval_never_apply_extension(self):
         item = self.reservation("immediate")
         owner = self.client_as(self.customer)
@@ -172,7 +171,9 @@ class ConsultationTests(TransactionTestCase):
             self.assertEqual(owner.get(self.url(item)).json()["extensions"][0]["state"], "expired")
             renewed = self.post(owner, item, "extensions/", {"minutes":15},
                                 HTTP_IDEMPOTENCY_KEY=str(uuid4()))
-            self.assertEqual(renewed.status_code, 201)
+            self.assertEqual(renewed.json()["code"], "extension_closed")
+            from scheduling.capacity import expire
+            expire(self.lawyer.pk, deadline + timedelta(minutes=5))
             hold.refresh_from_db()
             self.assertEqual(hold.state, Reservation.State.EXPIRED)
 
@@ -218,7 +219,7 @@ class ConsultationTests(TransactionTestCase):
         ):
             self.assertEqual(self.post(lawyer, item, "ready/").status_code, 200)
             self.assertEqual(self.post(owner, item, "start/").status_code, 200)
-        moment = start + (SESSION_DURATION if natural else timedelta(minutes=1))
+        moment = start + (SESSION_DURATION if natural else SESSION_DURATION - timedelta(minutes=2))
         with patch("consultations.service.server_now", return_value=moment-timedelta(seconds=1)):
             extension = self.post(owner, item, "extensions/", {"minutes":15},
                                   HTTP_IDEMPOTENCY_KEY=str(uuid4()))
@@ -248,7 +249,9 @@ class ConsultationTests(TransactionTestCase):
         ), ThreadPoolExecutor(max_workers=3) as executor:
             jobs = [
                 executor.submit(run, self.customer, lambda c: self.post(c, item, "end/")),
-                executor.submit(run, self.lawyer, lambda c: self.post(c, item, path, {"action":"approve"})),
+                executor.submit(run, self.lawyer, lambda c: self.post(c, item, path, {
+                    "action":"approve", "restartAt":(moment + timedelta(seconds=1)).isoformat(),
+                })),
                 executor.submit(run, self.other, reserve),
             ]
             finished = [job.result(timeout=20) for job in jobs]
@@ -264,7 +267,7 @@ class ConsultationTests(TransactionTestCase):
         # An approval that wins before early end retains its existing future
         # hold. If it runs after end, it competes for the newly freed interval.
         hold = Extension.objects.get(pk=extension.json()["id"]).capacity_hold
-        if natural or (hold and hold.slot.lower == moment):
+        if hold:
             self.assertNotEqual(approved.status_code == 200, booked.status_code == 201)
         if hold:
             self.assertEqual(hold.state, Reservation.State.HELD)
