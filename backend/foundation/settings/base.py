@@ -8,7 +8,7 @@ ROOT_URLCONF = "foundation.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.postgres",
-    "rest_framework", "identity", "scheduling", "qualification",
+    "rest_framework", "identity", "scheduling", "qualification", "consultations",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -25,6 +25,7 @@ DATABASES = {"default": {
     "PORT": os.environ.get("B12_DB_PORT", "55432"),
 }}
 AUTH_USER_MODEL = "identity.User"
+CONSULTATION_START_GRACE_MINUTES = {"immediate": 10, "scheduled": 15}
 USE_TZ = True
 TIME_ZONE = "UTC"
 SESSION_COOKIE_AGE = 900

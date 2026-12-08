@@ -59,7 +59,7 @@ class CapacityTests(TransactionTestCase):
         self.assertEqual(self.confirm(other, identifier).status_code, 404)
         self.assertEqual(self.hold(other, key).json()["code"], "capacity_conflict")
         expires = Reservation.objects.get(pk=identifier).expires_at
-        with patch("scheduling.capacity.timezone.now", return_value=expires):
+        with patch("scheduling.capacity.server_now", return_value=expires):
             self.assertEqual(self.confirm(customer, identifier).json()["code"], "hold_expired")
             self.assertEqual(self.hold(customer, key).json()["state"], "expired")
             fresh = self.hold(other, key)
@@ -78,7 +78,7 @@ class CapacityTests(TransactionTestCase):
         with override_settings(B14_HOLD_TTL=None):
             self.assertEqual(self.hold(customer, uuid4(), payload).json()["code"], "hold_policy_unconfigured")
         self.assertFalse(Reservation.objects.exists())
-        with patch("scheduling.capacity.timezone.now", return_value=self.now):
+        with patch("scheduling.capacity.server_now", return_value=self.now):
             response = self.hold(customer, uuid4(), payload)
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(Reservation.objects.get().slot.lower, self.now)
@@ -103,7 +103,7 @@ class CapacityTests(TransactionTestCase):
                          .json()["code"], "capacity_conflict")
         self.assertEqual(lawyer.delete(item_url).json()["code"], "capacity_in_use")
         deadline = Reservation.objects.get(pk=held.json()["id"]).expires_at
-        with patch("scheduling.capacity.timezone.now", return_value=deadline):
+        with patch("scheduling.capacity.server_now", return_value=deadline):
             self.assertEqual(lawyer.delete(item_url).status_code, 204)
             self.assertEqual(customer.post("/api/v1/reservations/", legacy, content_type="application/json")
                              .json()["code"], "capacity_unavailable")
@@ -150,7 +150,7 @@ class CapacityTests(TransactionTestCase):
                                   slot=Range(self.now, self.end, "[)"))
         self.assertEqual(self.hold(customer, uuid4()).status_code, 201)
         payload = {"lawyer":str(self.lawyer.pk), "mode":"immediate", "duration_seconds":5400}
-        with patch("scheduling.capacity.timezone.now", return_value=self.now):
+        with patch("scheduling.capacity.server_now", return_value=self.now):
             self.assertEqual(self.hold(customer, uuid4(), payload).json()["code"], "capacity_conflict")
 
     def test_capacity_api_response_schemas_match(self):
@@ -195,7 +195,7 @@ class CapacityTests(TransactionTestCase):
             check_qualification(lawyer)
             current = deadline
 
-        with patch("scheduling.capacity.timezone.now", side_effect=lambda: current), \
+        with patch("scheduling.capacity.server_now", side_effect=lambda: current), \
                 patch("scheduling.capacity.check_qualification", side_effect=lookup):
             self.assertEqual(self.confirm(owner, identifier).json()["code"], "hold_expired")
         self.assertEqual(Reservation.objects.get(pk=identifier).state, Reservation.State.EXPIRED)
@@ -207,7 +207,7 @@ class CapacityTests(TransactionTestCase):
         owner = self.client_as(self.customer)
         immediate = {"lawyer":str(self.lawyer.pk), "mode":"immediate", "duration_seconds":1800}
         for payload in (self.scheduled, immediate):
-            with self.subTest(mode=payload["mode"]), patch("scheduling.capacity.timezone.now", return_value=self.now):
+            with self.subTest(mode=payload["mode"]), patch("scheduling.capacity.server_now", return_value=self.now):
                 created = self.hold(owner, uuid4(), payload)
                 self.assertEqual(created.status_code, 201)
                 self.assertEqual(created.json().get("mode"), payload["mode"])
@@ -215,7 +215,7 @@ class CapacityTests(TransactionTestCase):
                 recovered = owner.get(f"{self.holds_url}{identifier}/")
                 self.assertEqual(recovered.json()["mode"], payload["mode"])
                 deadline = Reservation.objects.get(pk=identifier).expires_at
-                with patch("scheduling.capacity.timezone.now", return_value=deadline):
+                with patch("scheduling.capacity.server_now", return_value=deadline):
                     expired = owner.get(f"{self.holds_url}{identifier}/").json()
                     self.assertEqual((expired["state"], expired["mode"]), ("expired", payload["mode"]))
                     self.assertEqual(self.confirm(owner, identifier).json()["code"], "hold_expired")

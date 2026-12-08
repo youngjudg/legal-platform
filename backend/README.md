@@ -144,3 +144,52 @@ responses. GET /api/v1/capacity/holds/{identifier}/ recovers an owned claim
 including effective expiry without mutating it. Migrated rows default to
 unknown. Mode-dependent confirmation refuses unknown mode without attempting
 to reconstruct it from timestamps or request fingerprints.
+
+## B1.5 consultation sessions
+
+The customer and assigned lawyer can recover the session using GET
+/api/v1/consultations/{reservationId}/. A scheduled start requires explicit
+lawyer readiness and the customer start command. Both modes require a
+confirmed reservation of known mode, current qualification and an available
+window for the full initial duration. The server clock governs the bounds
+and sets the actual start and deadline. Participants can end the session.
+The read response reflects natural expiry using the server clock. A later
+state-changing command can record that expiry in the audit history.
+
+Start always requires an authoritative initial payment decision. In B1.5 the
+private payment boundary returns false and public calls fail closed. There
+is no payment assertion in the request, fixture switch or alternative start
+endpoint. Automated tests mock the private boundary only inside the test
+process to cover the downstream lifecycle.
+
+The extension API records the customer's request and the assigned lawyer's
+availability and decision. It implements approved durations and deadlines
+from the consultation policy. Approval creates only an expiring capacity
+hold under the same scheduling transaction and exclusion constraint. It does
+not extend the session or change its deadline. There is no apply or payment
+endpoint. B1.6 must supply authoritative settlement and revalidate the hold
+before any application of an extension. Audit events contain stable action
+codes and timestamps. No message content is accepted.
+
+## B1.5.1 session capacity and open policy decision
+
+The reservation's stored slot is kept unchanged during the session. Session
+events and timestamps record actual activity. A separate operational range
+replaces the pre-start slot for overlap checks when present. PostgreSQL's
+exclusion constraint covers that effective range across all live reservations
+and holds. Early end shortens only the unused part of the session allocation.
+An extension hold already granted keeps its original interval and expiry. It
+never restarts the session or changes its deadline.
+
+The additive migrations preserve the reservation slot as stored and reconstruct
+shorter operational occupancy only for recorded early endings. For sessions
+already started using B1.5, the original upper booking bound may have been
+overwritten and cannot be recovered. Backfill is deliberately irreversible:
+restoring obsolete capacity could overlap a reservation made after release.
+
+Within the reserved window, a delayed start rechecks the full actual service
+interval, qualification and authoritative payment. The existing Backend
+boundary rejects starts at or after the booked upper bound. The historical
+demo does not establish a definitive latest permissible start for Backend
+reservations. Retain the current guard pending a product decision. B1.6
+remains gated on resolution of that difference. No payment workflow exists.

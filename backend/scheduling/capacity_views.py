@@ -44,13 +44,13 @@ class HoldInput(WindowInput):
         return data
 
 
-def for_role(role):
+def for_role(*roles):
     def decorate(view):
         @wraps(view)
         def guarded(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return Response({"code": "authentication_required"}, status=401)
-            if request.user.role != role:
+            if request.user.role not in roles:
                 return Response({"code": "forbidden"}, status=403)
             try:
                 return view(request, *args, **kwargs)

@@ -4,14 +4,15 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.utils import timezone
+from django.utils.timezone import now as server_now
 from psycopg.types.range import Range
 
 from identity.models import User
 from qualification.models import Application
 from qualification.policy import service_eligible
 
-from .models import Reservation, WorkWindow
+from .models import Reservation, WorkWindow, occupied_range
+from .start_policy import start_grace
 
 LIVE = (Reservation.State.HELD, Reservation.State.CONFIRMED)
 
@@ -60,7 +61,7 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
     try:
         with transaction.atomic():
             lawyer = lock_lawyer(lawyer_id)
-            check_time = timezone.now()
+            check_time = server_now()
             expire(lawyer, check_time)
             if key:
                 replay = existing_claim(customer, key, fingerprint)
@@ -68,7 +69,7 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
                     return replay, False
 
             check_qualification(lawyer)
-            now = timezone.now()
+            now = server_now()
             expire(lawyer, now)
             if mode == "immediate":
                 start = now
@@ -93,9 +94,17 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
                 if expires_at <= now:
                     raise CapacityError("invalid_interval", 400)
 
+            booking_mode = mode or Reservation.Mode.SCHEDULED
+            grace = start_grace(booking_mode)
+            if grace is None:
+                raise CapacityError("start_policy_unconfigured", 503)
+            try:
+                start_before = start + grace
+            except OverflowError as error:
+                raise CapacityError("invalid_interval", 400) from error
             item = Reservation.objects.create(
                 customer=customer, lawyer=lawyer, slot=slot, expires_at=expires_at,
-                mode=mode or Reservation.Mode.SCHEDULED,
+                mode=booking_mode, start_before=start_before,
                 state=Reservation.State.HELD if mode else Reservation.State.CONFIRMED,
                 request_key=key, request_fingerprint=fingerprint,
             )
@@ -121,7 +130,7 @@ def recover(customer, identifier):
     current = Reservation.objects.filter(customer=customer, pk=identifier, request_key__isnull=False).first()
     if current is None:
         raise CapacityError("not_found", 404)
-    if current.state == Reservation.State.HELD and current.expires_at <= timezone.now():
+    if current.state == Reservation.State.HELD and current.expires_at <= server_now():
         current.state = Reservation.State.EXPIRED
     return current
 
@@ -133,14 +142,14 @@ def confirm(customer, identifier):
         raise CapacityError("booking_mode_unknown")
     if current.state == Reservation.State.CONFIRMED:
         return current
-    now = timezone.now()
+    now = server_now()
     expire(lawyer, now)
     current.refresh_from_db()
     # Return the expired state so the transaction commits the expiry transition.
     if current.state == Reservation.State.EXPIRED:
         return current
     check_qualification(lawyer)
-    if current.expires_at <= timezone.now():
+    if current.expires_at <= server_now():
         current.state = Reservation.State.EXPIRED
         current.save(update_fields=["state"])
         return current
@@ -153,7 +162,7 @@ def confirm(customer, identifier):
 @transaction.atomic
 def add_window(owner, mode, start, end):
     lawyer = lock_lawyer(owner.pk)
-    if start < timezone.now() or end <= start:
+    if start < server_now() or end <= start:
         raise CapacityError("invalid_interval", 400)
     try:
         with transaction.atomic():
@@ -170,10 +179,10 @@ def remove_window(owner, identifier):
     item = WorkWindow.objects.filter(lawyer=lawyer, pk=identifier, active=True).first()
     if not item:
         raise CapacityError("not_found", 404)
-    now = timezone.now()
+    now = server_now()
     expire(lawyer, now)
-    if Reservation.objects.filter(
-        lawyer=lawyer, state__in=LIVE, slot__overlap=item.slot
+    if Reservation.objects.alias(occupied=occupied_range()).filter(
+        lawyer=lawyer, state__in=LIVE, occupied__overlap=item.slot
     ).exists() and item.slot.upper > now:
         raise CapacityError("capacity_in_use")
     item.active = False

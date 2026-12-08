@@ -5,6 +5,11 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Coalesce
+
+
+def occupied_range():
+    return Coalesce("operational_slot", "slot", output_field=DateTimeRangeField())
 
 
 class Reservation(models.Model):
@@ -24,6 +29,8 @@ class Reservation(models.Model):
     lawyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                related_name="lawyer_reservations")
     slot = DateTimeRangeField()
+    start_before = models.DateTimeField(null=True)
+    operational_slot = DateTimeRangeField(null=True)
     mode = models.CharField(max_length=9, choices=Mode.choices, default=Mode.UNKNOWN)
     state = models.CharField(max_length=9, choices=State.choices, default=State.CONFIRMED)
     expires_at = models.DateTimeField(null=True)
@@ -36,7 +43,7 @@ class Reservation(models.Model):
         constraints = [
             ExclusionConstraint(name="no_overlapping_lawyer_capacity",
                                 expressions=[("lawyer", RangeOperators.EQUAL),
-                                             ("slot", RangeOperators.OVERLAPS)],
+                                             (occupied_range(), RangeOperators.OVERLAPS)],
                                 condition=Q(state__in=["held", "confirmed"])),
             models.UniqueConstraint(fields=["customer", "request_key"], name="unique_capacity_request"),
             models.CheckConstraint(condition=Q(mode__in=["unknown", "immediate", "scheduled"]),

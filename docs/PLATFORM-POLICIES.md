@@ -50,3 +50,20 @@ simulates delivery in the local response and exercises expiration, attempt
 limits, one-time consumption and CSRF. Neither path defines the production
 authentication policy. Production authentication and any external identity
 service remain separate decisions.
+
+## Consultation start
+
+- A consultation can start from its booked time until, but excluding, its
+  server-side start deadline. The approved grace is ten minutes for immediate
+  bookings and fifteen minutes for scheduled bookings.
+- The Backend validates central settings and records the deadline using the
+  configured grace at booking. Changes apply to new bookings so an expired
+  booking cannot become eligible again. Missing or invalid settings block
+  start. Historical bounds without trustworthy evidence remain unknown.
+  Migration preserves the earlier legacy closing bound when it is shorter.
+- The full session duration starts at the actual server timestamp. The
+  transaction checks reservation validity, authoritative payment, lawyer
+  qualification and license, and capacity for the entire actual interval.
+  Existing reservations and holds remain protected.
+- Unstarted sessions have no automatic financial outcome. Cancellation and
+  refunds require separately approved policy.

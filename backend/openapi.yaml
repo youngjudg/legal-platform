@@ -510,6 +510,312 @@
           }
         }
       }
+    },
+    "/api/v1/consultations/{identifier}/": {
+      "get": {
+        "summary": "Recover own or assigned consultation",
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Current state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationSession"}}}
+          },
+          "400": {
+            "description": "Invalid request input or key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or assigned appointment",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid transition, expiry, unverified payment, qualification or capacity conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consultations/{identifier}/ready/": {
+      "post": {
+        "summary": "Assigned lawyer marks scheduled session ready",
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Current state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationSession"}}}
+          },
+          "400": {
+            "description": "Invalid request input or key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or assigned appointment",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid transition, expiry, unverified payment, qualification or capacity conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consultations/{identifier}/start/": {
+      "post": {
+        "summary": "Customer starts after server-side payment verification",
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Current state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationSession"}}}
+          },
+          "400": {
+            "description": "Invalid request input or key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or assigned appointment",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid transition, expiry, unverified payment, qualification or capacity conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consultations/{identifier}/end/": {
+      "post": {
+        "summary": "Participant ends an active session",
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Current state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationSession"}}}
+          },
+          "400": {
+            "description": "Invalid request input or key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or assigned appointment",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid transition, expiry, unverified payment, qualification or capacity conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consultations/{identifier}/extensions/": {
+      "post": {
+        "summary": "Customer requests a permitted extension",
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}, {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Current state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationExtension"}}}
+          },
+          "400": {
+            "description": "Invalid request input or key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or assigned appointment",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid transition, expiry, unverified payment, qualification or capacity conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "201": {
+            "description": "Created extension",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationExtension"}}}
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationExtensionInput"}}}
+        }
+      }
+    },
+    "/api/v1/consultations/{identifier}/extensions/{extension_id}/review/": {
+      "post": {
+        "summary": "Assigned lawyer reviews extension without applying it",
+        "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "extension_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
+        "security": [{"SessionCookie": []}],
+        "responses": {
+          "200": {
+            "description": "Current state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationExtension"}}}
+          },
+          "400": {
+            "description": "Invalid request input or key",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "403": {
+            "description": "Role or CSRF rejected",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "404": {
+            "description": "No owned record or assigned appointment",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "406": {
+            "description": "Response media type unavailable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "409": {
+            "description": "Invalid transition, expiry, unverified payment, qualification or capacity conflict",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "415": {
+            "description": "Unsupported request media type",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "Transient database error",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsultationReviewInput"}}}
+        }
+      }
     }
   },
   "components": {
@@ -589,6 +895,55 @@
           "expiresAt": {"type": ["string", "null"], "format": "date-time"},
           "mode": {"enum": ["unknown", "scheduled", "immediate"]}
         }
+      },
+      "ConsultationSession": {
+        "type": "object",
+        "required": ["reservationId", "mode", "state", "scheduledAt", "lawyerReadyAt", "startedAt", "deadline", "endedAt", "extensions", "history"],
+        "properties": {
+          "reservationId": {"type": "string", "format": "uuid"},
+          "mode": {"enum": ["unknown", "immediate", "scheduled"]},
+          "state": {"enum": ["scheduled", "expired", "active", "ended"]},
+          "scheduledAt": {"type": "string", "format": "date-time"},
+          "lawyerReadyAt": {"type": ["string", "null"], "format": "date-time"},
+          "startedAt": {"type": ["string", "null"], "format": "date-time"},
+          "deadline": {"type": ["string", "null"], "format": "date-time"},
+          "endedAt": {"type": ["string", "null"], "format": "date-time"},
+          "extensions": {"type": "array", "items": {"$ref": "#/components/schemas/ConsultationExtension"}},
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "at"],
+              "properties": {"code": {"type": "string"}, "at": {"type": "string", "format": "date-time"}},
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConsultationExtension": {
+        "type": "object",
+        "required": ["id", "state", "minutes", "responseDeadline", "paymentDeadline"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "state": {"enum": ["waiting", "review", "awaiting_payment", "rejected", "expired"]},
+          "minutes": {"enum": [15, 30]},
+          "responseDeadline": {"type": ["string", "null"], "format": "date-time"},
+          "paymentDeadline": {"type": ["string", "null"], "format": "date-time"}
+        },
+        "additionalProperties": false
+      },
+      "ConsultationExtensionInput": {
+        "type": "object",
+        "required": ["minutes"],
+        "properties": {"minutes": {"enum": [15, 30]}},
+        "additionalProperties": false
+      },
+      "ConsultationReviewInput": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {"action": {"enum": ["available", "approve", "reject"]}},
+        "additionalProperties": false
       }
     }
   }
