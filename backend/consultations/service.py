@@ -79,6 +79,13 @@ def ended_at(session, now):
     return None
 
 
+def first_session_end(session, current_end):
+    first_end = session.events.filter(code__in=["session_ended", "session_expired"]).order_by(
+        "at",
+    ).values_list("at", flat=True).first()
+    return first_end if first_end is not None else current_end
+
+
 def record_expiry(session, now):
     expiry = ended_at(session, now)
     if expiry and session.ended_at is None:
@@ -262,7 +269,7 @@ def review_extension(actor, identifier, extension_id, action, restart_at=None):
         if session.ended_at is not None:
             if restart_at is None or restart_at <= now:
                 raise CapacityError("future_restart_required")
-            if restart_at - session.ended_at > policy["max_restart"]:
+            if restart_at - first_session_end(session, session.ended_at) > policy["max_restart"]:
                 raise CapacityError("restart_too_late")
             try:
                 slot = Range(restart_at, restart_at + timedelta(minutes=extension.minutes), "[)")

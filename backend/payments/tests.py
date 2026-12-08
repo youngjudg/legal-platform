@@ -476,6 +476,16 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(paid.status_code, 201, paid.json())
         self.assertEqual(owner.get(root + payment).json(), paid.json())
         self.assertEqual(session.events.get(code="session_ended").at, actual_end)
+        resumed_end = restart + timedelta(minutes=15)
+        later = post(owner, resumed_end, "extensions/", {"minutes": 15}, HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(later.status_code, 201)
+        later_review = f"extensions/{later.json()['id']}/review/"
+        self.assertEqual(post(lawyer, resumed_end, later_review, {"action": "available"}).status_code, 200)
+        after_original_limit = max(resumed_end, actual_end + timedelta(minutes=30)) + timedelta(seconds=1)
+        self.assertEqual(post(lawyer, resumed_end, later_review, {
+            "action": "approve", "restartAt": after_original_limit.isoformat(),
+        }).json()["code"], "restart_too_late")
+
 
     def _assert_payment_rechecks_committed_change(self, change, expected_code):
         from threading import Event

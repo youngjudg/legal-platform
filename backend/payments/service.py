@@ -7,7 +7,7 @@ from psycopg.types.range import Range
 from consultations.models import Extension
 from consultations.policy import SESSION_DURATION, extension_policy
 from consultations.service import (
-    effective_extension_state, ended_at, enforce_start_window, event, lock_context,
+    effective_extension_state, ended_at, enforce_start_window, event, first_session_end, lock_context,
     owned_reservation, record_expiry, require_available,
 )
 from scheduling.capacity import CapacityError, check_qualification, lock_lawyer
@@ -112,7 +112,7 @@ def simulate_extension(actor, identifier, extension_id, outcome, approval_id=Non
         raise CapacityError("extension_hold_mismatch")
     else:
         lower = extension.approved_restart_at
-        if lower - stop > policy["max_restart"]:
+        if lower - first_session_end(session, stop) > policy["max_restart"]:
             raise CapacityError("restart_too_late")
     upper = lower + timedelta(minutes=extension.minutes)
     slot = Range(lower, upper, "[)")
