@@ -141,3 +141,40 @@ service remain separate decisions.
   macro-enabled Office, HTML, SVG, encrypted files and mismatched formats.
 - Isolated testing uses synthetic documents. Operational ingestion, customer
   sharing and exceptional management access require separate authorization.
+
+## Platform Neutrality Policy
+
+Apply only client-selected filters and mandatory professional qualifications.
+Disclose blue-badge priority in unpriced ordering, rotate equally ranked
+lawyers and preserve selected price order for comparable scopes. No personalized
+recommendation, hidden preference, paid placement or platform financial bias.
+Public invitations allocate to the first valid committed acceptance without
+badge or financial preference. Use authorized tariffs and pricing rules.
+
+## Representation request policy
+
+Direct selection permits one active invitation for 24 hours. Before acceptance
+the client may withdraw it. After rejection, expiry or withdrawal the client
+may select again. Acceptance permits review only.
+
+Public dispatch requires consent to the comparable service scope and the
+versioned tariff. A round lasts 30 minutes and rejects acceptance at expiry.
+Allow up to five increments of 10% of the original tariff, up to 50% total,
+over at most six dispatches. Require individual consent or explicitly capped
+revocable advance consent. Stop increases on selection and require client
+action to re-dispatch after release. Preserve the base and policy version.
+Unsupported amounts or missing pricing fail closed. No actual tariff or charge
+is authorized.
+
+The eight client controls are lowest price, highest price, blue badge,
+online, judicial district, province, gender and onsite availability. Price
+extremes are mutually exclusive. Presence is service-specific and uses
+current server sessions and a configurable heartbeat timeout.
+
+Before selection, expose only subject, type, stage, jurisdiction, scope,
+offered amount and whether a deadline was declared. After selection expose
+only necessary conflict information to the selected qualified lawyer.
+Conflict is manual. Conflict or insufficient information stops further
+disclosure. Document sharing requires a separately approved policy.
+A client-declared deadline is unverified. These workflows establish no
+contract, representation, official case, or financial obligation.
