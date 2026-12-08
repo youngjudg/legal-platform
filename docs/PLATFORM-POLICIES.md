@@ -84,3 +84,21 @@ service remain separate decisions.
   validation before it can change the session. The isolated simulation uses
   synthetic records only. Refunds, penalties, cancellation, commission,
   payout, and product tariff limits remain separate policy decisions.
+
+## Post-session consultation extension
+
+- A customer may request an extension while the session is active or before
+  five minutes have elapsed from its actual end. Use server time and the
+  recorded manual end or the natural deadline. The Backend setting
+  `CONSULTATION_EXTENSION_REQUEST_MINUTES` controls this exclusive request
+  cutoff. Replays and failed payments cannot reset it.
+- After the session ends, the assigned lawyer approves an explicit future
+  restart. Hold the full interval and expose it with the original-tariff
+  amount before payment. Revalidate qualification, capacity and the exact
+  approved interval at settlement. Never move an approved interval at
+  payment. Preserve the earlier session's history and other bookings.
+- The request cutoff does not replace existing review or payment clocks.
+  The resumed session is available only within its paid interval. Missed
+  intervals cannot be shifted or lengthened without valid approval and a
+  new hold. Late restart and new financial dispositions remain separate
+  policy decisions.

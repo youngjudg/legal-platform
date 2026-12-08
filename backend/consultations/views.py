@@ -21,7 +21,9 @@ def extension_data(extension, session, now):
         _, amount = extension_price(session.reservation, extension.minutes)
     except CapacityError:
         amount = None
-    return {"amountToman": amount, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
+    slot = extension.capacity_hold.slot if extension.capacity_hold_id else None
+    return {"startsAt": slot.lower if slot else None, "endsAt": slot.upper if slot else None,
+            "amountToman": amount, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
             "minutes": extension.minutes, "responseDeadline": extension.response_deadline,
             "paymentDeadline": extension.payment_deadline}
 
@@ -30,8 +32,11 @@ def session_data(reservation, session):
     now = service.server_now()
     stopped = service.ended_at(session, now) if session else None
     started = session.started_at if session else None
+    resume_at = session.active_capacity.slot.lower if session and session.active_capacity_id else None
     if stopped:
         state = "ended"
+    elif resume_at and now < resume_at:
+        state = "scheduled"
     elif started:
         state = "active"
     else:
@@ -39,7 +44,7 @@ def session_data(reservation, session):
     return {
         "reservationId": str(reservation.pk), "mode": reservation.mode, "state": state,
         "scheduledAt": session.scheduled_at if session else reservation.slot.lower,
-        "lawyerReadyAt": session.lawyer_ready_at if session else None,
+        "resumesAt": resume_at, "lawyerReadyAt": session.lawyer_ready_at if session else None,
         "startedAt": started, "deadline": session.deadline if session else None, "endedAt": stopped,
         "extensions": [extension_data(item, session, now) for item in session.extensions.order_by("created_at")]
         if session else [],
@@ -99,7 +104,12 @@ def review_extension(request, identifier, extension_id):
         action = form.run_validation(request.data.get("action") if isinstance(request.data, dict) else None)
     except serializers.ValidationError:
         return Response({"code": "invalid_input"}, status=400)
-    if set(request.data) != {"action"}:
+    fields = set(request.data)
+    if fields != {"action"} and (action != "approve" or fields != {"action", "restartAt"}):
         return Response({"code": "invalid_input"}, status=400)
-    session, extension = service.review_extension(request.user, identifier, extension_id, action)
+    try:
+        restart_at = serializers.DateTimeField().run_validation(request.data["restartAt"]) if "restartAt" in fields else None
+    except serializers.ValidationError:
+        return Response({"code": "invalid_input"}, status=400)
+    session, extension = service.review_extension(request.user, identifier, extension_id, action, restart_at)
     return Response(extension_data(extension, session, service.server_now()))

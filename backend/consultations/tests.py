@@ -7,7 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from django.db import connection, connections
-from django.test import Client, TransactionTestCase
+from django.test import Client, TransactionTestCase, override_settings
 from django.utils import timezone
 from jsonschema import Draft202012Validator
 from psycopg.types.range import Range
@@ -136,6 +136,7 @@ class ConsultationTests(TransactionTestCase):
         self.assertEqual(recovered["state"], "ended")
         self.assertEqual([entry["code"] for entry in recovered["history"]], ["session_started","session_ended"])
 
+    @override_settings(CONSULTATION_EXTENSION_REQUEST_MINUTES=6)
     def test_expiry_and_extension_approval_never_apply_extension(self):
         item = self.reservation("immediate")
         owner = self.client_as(self.customer)
@@ -155,7 +156,8 @@ class ConsultationTests(TransactionTestCase):
             action = f"extensions/{request.json()['id']}/review/"
             self.assertEqual(self.post(owner, item, action, {"action":"approve"}).status_code, 403)
             self.assertEqual(self.post(lawyer, item, action, {"action":"available"}).status_code, 200)
-            result = self.post(lawyer, item, action, {"action":"approve"})
+            result = self.post(lawyer, item, action,
+                               {"action":"approve", "restartAt":(deadline + timedelta(seconds=1)).isoformat()})
             self.assertEqual(result.json()["state"], "awaiting_payment")
             self.assertEqual(Session.objects.get(pk=item.pk).deadline, deadline)
             hold = Extension.objects.get(pk=request.json()["id"]).capacity_hold
@@ -190,7 +192,8 @@ class ConsultationTests(TransactionTestCase):
             self.assertEqual(result.status_code, 201)
             path = f"extensions/{result.json()['id']}/review/"
             self.assertEqual(self.post(lawyer, item, path, {"action":"available"}).status_code, 200)
-            approval = self.post(lawyer, item, path, {"action":"approve"})
+            approval = self.post(lawyer, item, path,
+                                 {"action":"approve", "restartAt":(actual_end + timedelta(seconds=1)).isoformat()})
             self.assertEqual(approval.status_code, 200, approval.json())
             self.assertEqual(self.post(owner, item, "start/").json()["state"], "ended")
         item.refresh_from_db()
@@ -293,7 +296,6 @@ class ConsultationTests(TransactionTestCase):
                 self.assertEqual(item.operational_slot, Range(actual, actual + SESSION_DURATION, "[)"))
 
     def test_settings_change_applies_only_to_new_bookings_and_invalid_config_stops_start(self):
-        from django.test import override_settings
 
         future = self.now + timedelta(hours=1)
         owner = self.client_as(self.customer)

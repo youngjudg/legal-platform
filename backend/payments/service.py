@@ -5,7 +5,7 @@ from django.utils.timezone import now as server_now
 from psycopg.types.range import Range
 
 from consultations.models import Extension
-from consultations.policy import EXTENSION_WINDOW, SESSION_DURATION
+from consultations.policy import SESSION_DURATION
 from consultations.service import (
     effective_extension_state, ended_at, enforce_start_window, event, lock_context,
     owned_reservation, record_expiry, require_available,
@@ -97,9 +97,12 @@ def simulate_extension(actor, identifier, extension_id, outcome):
         raise CapacityError("simulation_declined")
 
     stop = ended_at(session, now)
-    lower = session.deadline if stop is None else now
-    if stop and now >= stop + EXTENSION_WINDOW:
-        raise CapacityError("extension_closed")
+    if stop is None:
+        lower = session.deadline
+    elif extension.approved_restart_at is None or now > extension.approved_restart_at:
+        raise CapacityError("extension_hold_mismatch")
+    else:
+        lower = extension.approved_restart_at
     upper = lower + timedelta(minutes=extension.minutes)
     slot = Range(lower, upper, "[)")
     # Approval is for the exact held interval. Availability alone cannot

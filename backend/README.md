@@ -228,3 +228,13 @@ the receipt, session and extension state, and audit event. Receipt replays
 return the original result. Legacy quotes retain their amount and receipts.
 A missing initial duration blocks extension settlement. The simulator still
 requires isolated settings and remains disabled by default.
+
+## B1.6.3 fixed post-session restart
+
+See [the platform policy](../docs/PLATFORM-POLICIES.md#post-session-consultation-extension).
+The lawyer supplies `restartAt` when approving an ended session. The response
+shows `startsAt`, `endsAt` and `amountToman`. After settlement, recovery reports
+`resumesAt` and a scheduled state until that instant. An ended session's
+history remains available through the existing event list. The additive
+migration leaves historical approvals without a verified restart unchanged;
+existing successful receipts remain recoverable.

@@ -11,7 +11,10 @@ from scheduling.models import Reservation, WorkWindow, occupied_range
 from scheduling.start_policy import start_grace
 
 from .models import Extension, Session, SessionEvent
-from .policy import EXTENSION_PAYMENT_WINDOW, EXTENSION_WINDOW, LAWYER_RESPONSE, SESSION_DURATION
+from .policy import (
+    EXTENSION_PAYMENT_WINDOW, LAWYER_RESPONSE, SESSION_DURATION, WAITING_REVIEW_WINDOW,
+    extension_request_window,
+)
 
 
 def verified_initial_payment(reservation):
@@ -150,6 +153,8 @@ def end(actor, identifier):
         # A clock correction cannot move the end before the recorded start.
         allocation = session.active_capacity or reservation
         lower = allocation.operational_slot.lower
+        if now < lower and session.active_capacity_id is not None:
+            raise CapacityError("session_too_early")
         stop = max(now, lower)
         allocation.operational_slot = Range(lower, stop, "[)")
         allocation.save(update_fields=["operational_slot"])
@@ -161,7 +166,7 @@ def end(actor, identifier):
 
 def effective_extension_state(extension, session, now):
     stop = {
-        Extension.State.WAITING: (ended_at(session, now) + EXTENSION_WINDOW
+        Extension.State.WAITING: (ended_at(session, now) + WAITING_REVIEW_WINDOW
                                   if ended_at(session, now) else None),
         Extension.State.REVIEW: extension.response_deadline,
         Extension.State.APPROVED: extension.payment_deadline,
@@ -187,8 +192,15 @@ def request_extension(actor, identifier, key, minutes):
     check_qualification(lawyer)
     now = server_now()
     record_expiry(session, now)
-    if not session.started_at or (session.ended_at and now >= session.ended_at + EXTENSION_WINDOW):
+    window = extension_request_window()
+    if window is None:
+        raise CapacityError("extension_policy_unconfigured", 503)
+    if not session.started_at:
         raise CapacityError("extension_closed")
+    if session.ended_at and now - session.ended_at >= window:
+        raise CapacityError("extension_closed")
+    if session.active_capacity_id and not session.ended_at and now < session.active_capacity.operational_slot.lower:
+        raise CapacityError("session_too_early")
     for pending in session.extensions.filter(state__in=[
         Extension.State.WAITING, Extension.State.REVIEW, Extension.State.APPROVED,
     ]):
@@ -197,7 +209,10 @@ def request_extension(actor, identifier, key, minutes):
         pending.state = Extension.State.EXPIRED
         pending.save(update_fields=["state"])
         event(session, None, "extension_expired", now)
-    check_extension_capacity(reservation, session, minutes, now)
+    if session.ended_at is None:
+        check_extension_capacity(reservation, session, minutes, now)
+    else:
+        expire(lawyer.pk, now)
     extension = session.extensions.create(
         request_key=key, minutes=minutes, state=Extension.State.WAITING,
     )
@@ -206,7 +221,7 @@ def request_extension(actor, identifier, key, minutes):
 
 
 @transaction.atomic
-def review_extension(actor, identifier, extension_id, action):
+def review_extension(actor, identifier, extension_id, action, restart_at=None):
     reservation, session, lawyer = lock_context(actor, identifier)
     extension = session.extensions.filter(pk=extension_id).first()
     if extension is None:
@@ -222,7 +237,19 @@ def review_extension(actor, identifier, extension_id, action):
         extension.state = Extension.State.REVIEW
         extension.response_deadline = now + LAWYER_RESPONSE
     elif action == "approve" and current == Extension.State.REVIEW:
-        slot = check_extension_capacity(reservation, session, extension.minutes, now)
+        if session.ended_at is not None:
+            if restart_at is None or restart_at <= now:
+                raise CapacityError("future_restart_required")
+            try:
+                slot = Range(restart_at, restart_at + timedelta(minutes=extension.minutes), "[)")
+            except OverflowError:
+                raise CapacityError("invalid_interval", 400)
+            require_available(reservation, slot, now)
+            extension.approved_restart_at = restart_at
+        else:
+            if restart_at is not None:
+                raise CapacityError("restart_not_applicable")
+            slot = check_extension_capacity(reservation, session, extension.minutes, now)
         extension.payment_deadline = now + EXTENSION_PAYMENT_WINDOW
         try:
             with transaction.atomic():
@@ -239,6 +266,6 @@ def review_extension(actor, identifier, extension_id, action):
         extension.state = Extension.State.REJECTED
     else:
         raise CapacityError("extension_state_conflict")
-    extension.save(update_fields=["state", "response_deadline", "payment_deadline", "capacity_hold"])
+    extension.save(update_fields=["state", "response_deadline", "payment_deadline", "capacity_hold", "approved_restart_at"])
     event(session, actor, "extension_" + action, now)
     return session, extension

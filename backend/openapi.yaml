@@ -769,6 +769,17 @@
         "summary": "Assigned lawyer reviews extension without applying it",
         "parameters": [{"name": "identifier", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"name": "extension_id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}, {"$ref": "#/components/parameters/Csrf"}],
         "security": [{"SessionCookie": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["action"],
+            "properties": {"action": {"enum": ["available", "approve", "reject"]},
+                           "restartAt": {"type": "string", "format": "date-time",
+                                         "description": "Explicit future restart for approval after session end"}},
+            "additionalProperties": false
+          }}}
+        },
         "responses": {
           "200": {
             "description": "Current state",
@@ -1236,8 +1247,9 @@
       },
       "ConsultationSession": {
         "type": "object",
-        "required": ["reservationId", "mode", "state", "scheduledAt", "lawyerReadyAt", "startedAt", "deadline", "endedAt", "extensions", "history"],
+        "required": ["resumesAt", "reservationId", "mode", "state", "scheduledAt", "lawyerReadyAt", "startedAt", "deadline", "endedAt", "extensions", "history"],
         "properties": {
+          "resumesAt": {"type": ["string", "null"], "format": "date-time"},
           "reservationId": {"type": "string", "format": "uuid"},
           "mode": {"enum": ["unknown", "immediate", "scheduled"]},
           "state": {"enum": ["scheduled", "expired", "active", "ended"]},
@@ -1261,8 +1273,10 @@
       },
       "ConsultationExtension": {
         "type": "object",
-        "required": ["id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
+        "required": ["startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
         "properties": {
+          "startsAt": {"type": ["string", "null"], "format": "date-time"},
+          "endsAt": {"type": ["string", "null"], "format": "date-time"},
           "id": {"type": "string", "format": "uuid"},
           "state": {"enum": ["waiting", "review", "awaiting_payment", "rejected", "expired", "applied"]},
           "minutes": {"enum": [15, 30]},

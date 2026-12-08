@@ -25,6 +25,7 @@ DATABASES = {"default": {
     "PORT": os.environ.get("B12_DB_PORT", "55432"),
 }}
 AUTH_USER_MODEL = "identity.User"
+CONSULTATION_EXTENSION_REQUEST_MINUTES = 5
 CONSULTATION_START_GRACE_MINUTES = {"immediate": 10, "scheduled": 15}
 USE_TZ = True
 TIME_ZONE = "UTC"
