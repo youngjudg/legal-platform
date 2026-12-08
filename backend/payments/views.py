@@ -28,7 +28,7 @@ def receipt_response(item, created):
     return Response({
         "receiptId": str(item.pk), "amountToman": item.amount_toman,
         "paidAt": item.paid_at, "simulated": True,
-    }, status=201 if created else 200)
+    }, status=201 if created else 200, headers={"Cache-Control": "no-store"})
 
 
 @api_view(["GET", "POST"])
