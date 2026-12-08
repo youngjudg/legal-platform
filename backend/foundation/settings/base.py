@@ -8,7 +8,7 @@ ROOT_URLCONF = "foundation.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.postgres",
-    "rest_framework", "identity", "scheduling", "qualification", "consultations",
+    "rest_framework", "identity", "scheduling", "qualification", "consultations", "payments",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

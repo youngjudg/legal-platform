@@ -193,3 +193,19 @@ boundary rejects starts at or after the booked upper bound. The historical
 demo does not establish a definitive latest permissible start for Backend
 reservations. Retain the current guard pending a product decision. B1.6
 remains gated on resolution of that difference. No payment workflow exists.
+
+## B1.6 initial-payment foundation
+
+The prototype runs without any payment provider. It defaults to disabled and
+tests enable it only against a disposable database. A server-owned quote must
+already exist. The request supplies an explicitly simulated outcome and cannot
+supply an amount, tariff or settlement identifier. Successful settlement and
+the receipt are the same committed record, so replay recovers a single receipt.
+A declined outcome creates no settlement. Session start checks that record and
+revalidates eligibility, timing and full capacity independently.
+
+The approved demo catalogue keys by demo lawyer and consultation type. The
+Backend reservation lacks a verified mapping to that catalogue. No endpoint
+issues quotes or applies extension payments. Both await an approved authoritative
+tariff mapping and extension tariff. The test quote is synthetic evidence only.
+No refund, cancellation, penalty, fee or lawyer payout policy is implemented.

@@ -15,8 +15,11 @@ from .policy import EXTENSION_PAYMENT_WINDOW, EXTENSION_WINDOW, LAWYER_RESPONSE,
 
 
 def verified_initial_payment(reservation):
-    """No authoritative payment provider exists in B1.5."""
-    return False
+    from django.conf import settings
+
+    from payments.service import settled
+
+    return getattr(settings, "SIMULATED_PAYMENTS_ENABLED", False) is True and settled(reservation)
 
 
 def owned_reservation(actor, identifier):
