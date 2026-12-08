@@ -1284,8 +1284,18 @@
       },
       "ConsultationExtension": {
         "type": "object",
-        "required": ["reason", "replacesId", "approvalId", "startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
+        "required": ["failures", "reason", "replacesId", "approvalId", "startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
         "properties": {
+          "failures": {"type": "array", "items": {
+            "type": "object",
+            "required": ["operation", "code", "at"],
+            "properties": {
+              "operation": {"enum": ["review", "approval", "payment", "lifecycle"]},
+              "code": {"type": "string"},
+              "at": {"type": ["string", "null"], "format": "date-time"}
+            },
+            "additionalProperties": false
+          }},
           "reason": {"type": ["string", "null"]},
           "replacesId": {"type": ["string", "null"], "format": "uuid"},
           "approvalId": {"type": ["string", "null"], "format": "uuid"},

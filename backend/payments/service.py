@@ -8,8 +8,9 @@ from consultations.models import Extension
 from consultations.policy import SESSION_DURATION, extension_policy
 from consultations.service import (
     effective_extension_state, ended_at, enforce_start_window, event, first_session_end, lock_context,
-    owned_reservation, record_expiry, require_available,
+    owned_reservation, record_expiry, record_extension_failure, require_available,
 )
+from foundation.errors import database_failure_code
 from scheduling.capacity import CapacityError, check_qualification, lock_lawyer
 from scheduling.models import Reservation
 
@@ -71,18 +72,36 @@ def extension_receipt(actor, identifier, extension_id):
     return receipt
 
 
-@transaction.atomic
 def simulate_extension(actor, identifier, extension_id, outcome, approval_id=None):
-    reservation, session, lawyer = lock_context(actor, identifier)
-    extension = session.extensions.filter(pk=extension_id).first()
-    if extension is None:
-        raise CapacityError("not_found", 404)
-    receipt = ExtensionSettlement.objects.filter(extension=extension).first()
-    if receipt is not None:
-        return receipt, False
+    with transaction.atomic():
+        reservation, session, lawyer = lock_context(actor, identifier)
+        extension = session.extensions.filter(pk=extension_id).first()
+        if extension is None:
+            raise CapacityError("not_found", 404)
+        receipt = ExtensionSettlement.objects.filter(extension=extension).first()
+        if receipt is not None:
+            return receipt, False
+        failure = None
+        try:
+            with transaction.atomic():
+                check_qualification(lawyer)
+                now = server_now()
+                return settle_extension(actor, reservation, session, lawyer, extension, outcome, approval_id, now)
+        except Exception as error:
+            failure = error
+            now = server_now()
+            if isinstance(error, CapacityError):
+                code = error.code
+                if code == "extension_not_payable" and extension.payment_deadline and now >= extension.payment_deadline:
+                    code = "payment_timeout"
+            else:
+                code = "temporarily_unavailable" if database_failure_code(error) else "internal_error"
+            record_extension_failure(extension, "payment", code, now)
+    raise failure
+
+
+def settle_extension(actor, reservation, session, lawyer, extension, outcome, approval_id, now):
     policy = extension_policy()
-    check_qualification(lawyer)
-    now = server_now()
     current = effective_extension_state(extension, session, now)
     if current == Extension.State.REAPPROVAL:
         raise CapacityError("extension_hold_mismatch")
@@ -96,7 +115,7 @@ def simulate_extension(actor, identifier, extension_id, outcome, approval_id=Non
             or hold.expires_at <= now or hold.expires_at != extension.payment_deadline
             or hold.operational_slot is not None
             or hold.customer_id != actor.pk or hold.lawyer_id != lawyer.pk or hold.mode != reservation.mode):
-        raise CapacityError("capacity_unavailable")
+        raise CapacityError("extension_hold_invalid")
     if now >= hold.slot.lower:
         raise CapacityError("extension_hold_mismatch")
     if not settled(reservation):

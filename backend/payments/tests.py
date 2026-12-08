@@ -234,6 +234,86 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior+timedelta(minutes=15))
         self.assertEqual(ExtensionSettlement.objects.count(), 1)
 
+    def test_payment_failure_history_survives_expiry_and_rollback(self):
+        from uuid import uuid4
+
+        from django.db import OperationalError
+
+        from consultations.models import Extension, Session
+        from consultations.service import request_extension, review_extension, start
+        from qualification.models import Application
+        from scheduling.capacity import CapacityError
+
+        from .models import ExtensionSettlement
+        from .service import simulate_extension
+
+        self.quote.duration_minutes = 30
+        self.quote.save(update_fields=["duration_minutes"])
+        owner = self.client_as(self.customer)
+        self.assertEqual(self.pay(owner).status_code, 201)
+        identifier = self.reservation.pk
+        session = start(self.customer, identifier)
+        deadline = session.deadline
+        lawyer = self.reservation.lawyer
+        with patch("consultations.service.server_now", return_value=deadline - timedelta(minutes=5)):
+            _, extension, _ = request_extension(self.customer, identifier, uuid4(), 15)
+            review_extension(lawyer, identifier, extension.pk, "available")
+            review_extension(lawyer, identifier, extension.pk, "approve")
+        extension.refresh_from_db()
+        hold = extension.capacity_hold
+        root = f"/api/v1/consultations/{identifier}/"
+        payment = root + f"extensions/{extension.pk}/simulated-payment/"
+        before = deadline - timedelta(minutes=4)
+
+        with patch("payments.service.server_now", return_value=before):
+            Application.objects.filter(user=lawyer).update(license_status="suspended")
+            self.assertEqual(owner.post(payment, {"outcome": "approved"},
+                                        content_type="application/json").json()["code"], "lawyer_unavailable")
+            Application.objects.filter(user=lawyer).update(license_status="active")
+            hold.state = Reservation.State.EXPIRED
+            hold.save(update_fields=["state"])
+            self.assertEqual(owner.post(payment, {"outcome": "approved"},
+                                        content_type="application/json").json()["code"], "extension_hold_invalid")
+            hold.state = Reservation.State.HELD
+            hold.save(update_fields=["state"])
+            windows = WorkWindow.objects.filter(lawyer=lawyer)
+            windows.update(active=False)
+            self.assertEqual(owner.post(payment, {"outcome": "approved"},
+                                        content_type="application/json").json()["code"], "capacity_unavailable")
+            windows.update(active=True)
+
+            class SerializationFailure(Exception):
+                sqlstate = "40001"
+
+            create = ExtensionSettlement.objects.create
+
+            def abort(**values):
+                create(**values)
+                raise OperationalError("synthetic-confidential-marker") from SerializationFailure()
+
+            with patch.object(ExtensionSettlement.objects, "create", side_effect=abort):
+                with self.assertRaises(OperationalError):
+                    simulate_extension(self.customer, identifier, extension.pk, "approved")
+        self.assertFalse(ExtensionSettlement.objects.exists())
+        self.assertEqual(Session.objects.get(pk=identifier).deadline, deadline)
+        hold.refresh_from_db()
+        self.assertEqual(hold.state, Reservation.State.HELD)
+        with patch("consultations.service.server_now", return_value=deadline):
+            recovered = self.client_as(self.customer).get(root)
+        payload = recovered.json()["extensions"][0]
+        self.assertCountEqual([failure["code"] for failure in payload["failures"]], [
+            "lawyer_unavailable", "extension_hold_invalid", "capacity_unavailable", "temporarily_unavailable",
+        ])
+        self.assertNotIn("synthetic-confidential-marker", recovered.content.decode())
+        self.assertEqual(self.client_as(self.other).get(root).status_code, 404)
+        with patch("payments.service.server_now", return_value=before):
+            receipt, created = simulate_extension(self.customer, identifier, extension.pk, "approved")
+            replay, duplicate = simulate_extension(self.customer, identifier, extension.pk, "approved")
+        self.assertTrue(created)
+        self.assertFalse(duplicate)
+        self.assertEqual(receipt.pk, replay.pk)
+        self.assertEqual(extension.failures.count(), 4)
+
     def test_extension_payment_cannot_move_approved_hold(self):
         from uuid import uuid4
 
@@ -313,12 +393,34 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(post(lawyer, after_cutoff, review, {"action": "available"}).status_code, 200)
         self.assertEqual(post(lawyer, after_cutoff, review, {"action": "approve"}).json()["code"],
                          "future_restart_required")
+        windows = WorkWindow.objects.filter(lawyer=self.reservation.lawyer)
+        windows.update(active=False)
+        unavailable = post(lawyer, after_cutoff, review,
+                           {"action": "approve", "restartAt": restart.isoformat()})
+        self.assertEqual(unavailable.json()["code"], "capacity_unavailable")
+        windows.update(active=True)
         approved = post(lawyer, after_cutoff, review,
                         {"action": "approve", "restartAt": restart.isoformat()})
         self.assertEqual(approved.status_code, 200, approved.json())
         self.assertEqual(datetime.fromisoformat(approved.json()["startsAt"]), restart)
         self.assertEqual(approved.json()["amountToman"], 225000)
         payment = f"extensions/{extension_id}/simulated-payment/"
+        from django.db import transaction
+
+        with transaction.atomic():
+            windows.update(active=False)
+            with patch("payments.service.server_now", return_value=after_cutoff + timedelta(seconds=1)):
+                denied = owner.post(root + payment, {"outcome": "approved"}, content_type="application/json")
+            self.assertEqual(denied.json()["code"], "capacity_unavailable")
+            with patch("consultations.service.server_now", return_value=restart):
+                expired = self.client_as(self.customer).get(root).json()["extensions"][0]
+            self.assertEqual(expired["reason"], "payment_timeout")
+            self.assertEqual({(item["operation"], item["code"]) for item in expired["failures"]}, {
+                ("approval", "capacity_unavailable"), ("payment", "capacity_unavailable"),
+                ("lifecycle", "payment_timeout"),
+            })
+            transaction.set_rollback(True)
+
         with patch("payments.service.server_now", return_value=after_cutoff + timedelta(seconds=1)):
             paid = owner.post(root + payment, {"outcome": "approved"}, content_type="application/json")
         self.assertEqual(paid.status_code, 201, paid.json())
@@ -339,7 +441,7 @@ class PaymentTests(TransactionTestCase):
         from uuid import uuid4
 
         from consultations.models import Extension
-        from consultations.service import extension_reason, request_extension, start
+        from consultations.service import extension_reason, request_extension, review_extension, start
         from scheduling.capacity import CapacityError
 
         self.assertEqual(self.pay(self.client_as(self.customer)).status_code, 201)
@@ -352,6 +454,10 @@ class PaymentTests(TransactionTestCase):
             with self.assertRaises(CapacityError) as waiting:
                 request_extension(self.customer, identifier, uuid4(), 15)
             self.assertEqual(waiting.exception.code, "extension_pending")
+            _, available = review_extension(self.reservation.lawyer, identifier, original.pk, "available")
+            self.assertEqual(available.response_deadline, deadline)
+            self.assertIsNone(available.capacity_hold_id)
+
         gate = Barrier(2)
 
         def compete():
@@ -408,7 +514,7 @@ class PaymentTests(TransactionTestCase):
         for state, issue, reason in (
             (Extension.State.REJECTED, "", "lawyer_rejected"),
             (Extension.State.APPROVED, "", "payment_timeout"),
-            (Extension.State.REVIEW, "capacity_conflict", "capacity_conflict"),
+            (Extension.State.REVIEW, "capacity_conflict", "lawyer_response_timeout"),
         ):
             with self.subTest(reason=reason), transaction.atomic():
                 original = Extension.objects.create(

@@ -119,3 +119,14 @@ service remain separate decisions.
 - Retry transient failures through the same operation. Keep its identity,
   deadlines, and hold limits. If a continuous extension was interrupted by
   the end of the session, apply the existing once-only reapproval rule.
+
+### Availability and failure history
+
+- A lawyer's availability signal informs the customer. Only a final
+  approval authorizes a capacity hold and payment. Availability keeps the
+  original response deadline. At expiry without a final decision, apply
+  the replacement rules above. An explicit rejection still bars replacement.
+- Keep the current extension state separate from its historical failure
+  reasons. Preserve older failures when a cutoff passes or a retry succeeds.
+  Expose only safe codes and timestamps to authorized participants. A
+  temporary step failure does not settle payment or finalize the extension.

@@ -36,6 +36,15 @@ def error_response(code, status):
                         status=status)
 
 
+def database_failure_code(exception):
+    if not isinstance(exception, OperationalError):
+        return None
+    state = getattr(exception.__cause__, "sqlstate", None)
+    if state and state.startswith("08"):
+        return "database_unavailable"
+    return TRANSIENT_CODES.get(state)
+
+
 def server_error(request):
     logger.error("Request failed", extra={"event_code": "request_failed"})
     return error_response("internal_error", 500)
@@ -56,12 +65,7 @@ class CorrelationMiddleware:
             correlation_id.reset(token)
 
     def process_exception(self, request, exception):
-        if not isinstance(exception, OperationalError):
-            return None
-        state = getattr(exception.__cause__, "sqlstate", None)
-        event = TRANSIENT_CODES.get(state)
-        if not event and state and state.startswith("08"):
-            event = "database_unavailable"
+        event = database_failure_code(exception)
         if event is None:
             return None
         logger.error("Transient database failure", extra={"event_code": event})

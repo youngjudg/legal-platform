@@ -22,7 +22,19 @@ def extension_data(extension, session, now):
     except CapacityError:
         amount = None
     slot = extension.capacity_hold.slot if extension.capacity_hold_id else None
-    return {"reason": service.extension_reason(extension, session, now),
+    failures = list(extension.failures.order_by("at", "pk").values("operation", "code", "at"))
+    reason = service.extension_reason(extension, session, now)
+    if reason in ("lawyer_response_timeout", "payment_timeout"):
+        deadline = extension.response_deadline if reason == "lawyer_response_timeout" else extension.payment_deadline
+        expiry = {"operation": "lifecycle", "code": reason, "at": deadline}
+        if expiry not in failures:
+            failures.append(expiry)
+            failures.sort(key=lambda failure: failure["at"])
+    if extension.capacity_issue and not any(
+        item["operation"] == "approval" and item["code"] == extension.capacity_issue for item in failures
+    ):
+        failures.insert(0, {"operation": "approval", "code": extension.capacity_issue, "at": None})
+    return {"failures": failures, "reason": reason,
             "replacesId": str(extension.replaces_id) if extension.replaces_id else None,
             "approvalId": str(extension.capacity_hold_id) if extension.capacity_hold_id else None,
             "startsAt": slot.lower if slot else None, "endsAt": slot.upper if slot else None,

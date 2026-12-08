@@ -49,6 +49,13 @@ class Extension(models.Model):
         ]
 
 
+class ExtensionFailure(models.Model):
+    extension = models.ForeignKey(Extension, on_delete=models.PROTECT, related_name="failures")
+    operation = models.CharField(max_length=16)
+    code = models.CharField(max_length=40)
+    at = models.DateTimeField()
+
+
 class SessionEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     session = models.ForeignKey(Session, on_delete=models.PROTECT, related_name="events")

@@ -10,7 +10,7 @@ from scheduling.capacity import CapacityError, LIVE, check_qualification, constr
 from scheduling.models import Reservation, WorkWindow, occupied_range
 from scheduling.start_policy import start_grace
 
-from .models import Extension, Session, SessionEvent
+from .models import Extension, ExtensionFailure, Session, SessionEvent
 from .policy import SESSION_DURATION, extension_policy
 
 
@@ -197,15 +197,17 @@ def extension_reason(extension, session, now):
         return "lawyer_rejected"
     if current == Extension.State.REAPPROVAL:
         return "session_ended_before_payment"
-    if extension.capacity_issue:
-        return extension.capacity_issue
     if current != Extension.State.EXPIRED:
-        return None
+        return extension.capacity_issue or None
     if extension.state == Extension.State.APPROVED:
         return "payment_timeout" if extension.payment_deadline else "legacy_deadline_unknown"
     if extension.state in (Extension.State.WAITING, Extension.State.REVIEW) and extension.response_deadline:
         return "lawyer_response_timeout"
     return "legacy_deadline_unknown"
+
+
+def record_extension_failure(extension, operation, code, at):
+    ExtensionFailure.objects.create(extension=extension, operation=operation, code=code, at=at)
 
 
 def release_interrupted_hold(session, now):
@@ -219,6 +221,7 @@ def release_interrupted_hold(session, now):
     Reservation.objects.filter(pk=interrupted.capacity_hold_id, state=Reservation.State.HELD).update(
         state=Reservation.State.EXPIRED,
     )
+    record_extension_failure(interrupted, "lifecycle", "session_ended_before_payment", ended_at(session, now))
     interrupted.state = Extension.State.REAPPROVAL
     interrupted.save(update_fields=["state"])
     event(session, None, "extension_hold_released", now)
@@ -255,13 +258,18 @@ def request_extension(actor, identifier, key, minutes):
     prior = session.extensions.order_by("-created_at", "-pk").first()
     replaces = None
     if prior and prior.state != Extension.State.APPLIED:
-        if prior.replaces_id or extension_reason(prior, session, now) != "lawyer_response_timeout":
+        if prior.replaces_id or prior.capacity_issue or extension_reason(prior, session, now) != "lawyer_response_timeout":
             raise CapacityError("extension_pending")
         replaces = prior
     if session.ended_at is None:
         check_extension_capacity(reservation, session, minutes, now)
     else:
         expire(lawyer.pk, now)
+    if replaces:
+        ExtensionFailure.objects.get_or_create(
+            extension=replaces, operation="lifecycle", code="lawyer_response_timeout",
+            at=replaces.response_deadline,
+        )
     extension = session.extensions.create(
         request_key=key, minutes=minutes, state=Extension.State.WAITING,
         response_deadline=now + policy["lawyer_response"], replaces=replaces,
@@ -326,12 +334,14 @@ def review_extension(actor, identifier, extension_id, action, restart_at=None, *
             extension.refresh_from_db()
             extension.capacity_issue = code
             extension.save(update_fields=["capacity_issue"])
+            record_extension_failure(extension, "approval", code, now)
             event(session, actor, "extension_capacity_failed", now)
             return session, extension
         extension.capacity_issue = ""
         extension.state = Extension.State.APPROVED
     elif action == "reject" and current == Extension.State.REVIEW:
         extension.state = Extension.State.REJECTED
+        record_extension_failure(extension, "review", "lawyer_rejected", now)
     else:
         raise CapacityError("extension_state_conflict")
     extension.save(update_fields=["state", "response_deadline", "payment_deadline", "capacity_hold", "approved_restart_at", "previous_hold", "capacity_issue"])
