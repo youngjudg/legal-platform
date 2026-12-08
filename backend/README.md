@@ -209,3 +209,22 @@ Backend reservation lacks a verified mapping to that catalogue. No endpoint
 issues quotes or applies extension payments. Both await an approved authoritative
 tariff mapping and extension tariff. The test quote is synthetic evidence only.
 No refund, cancellation, penalty, fee or lawyer payout policy is implemented.
+
+## B1.6.1 tariff history and isolated extension settlement
+
+A signed-in lawyer can list or append their own tariff versions at
+/api/v1/tariffs/. A capacity hold with a consultation channel freezes the
+lawyer's current tariff for the standard initial duration. Its quote is
+returned before confirmation and remains recoverable after later tariff
+changes. Legacy booking calls without a channel can still reserve synthetic
+capacity. They receive no quote and are not payable unless they already have
+a server-owned quote.
+
+See the platform pricing policy for cost and approval rules. Settlement
+rechecks ownership, qualification, hold and deadline under the lawyer lock.
+A paid extension transfers the held interval to active capacity or records a
+separate resumed interval for an ended session. The same transaction records
+the receipt, session and extension state, and audit event. Receipt replays
+return the original result. Legacy quotes retain their amount and receipts.
+A missing initial duration blocks extension settlement. The simulator still
+requires isolated settings and remains disabled by default.

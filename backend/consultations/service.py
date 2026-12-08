@@ -30,7 +30,7 @@ def owned_reservation(actor, identifier):
     if scope is None:
         raise CapacityError("forbidden", 403)
     reservation = Reservation.objects.filter(
-        scope, pk=identifier, state=Reservation.State.CONFIRMED,
+        scope, pk=identifier, state=Reservation.State.CONFIRMED, consultation_extension__isnull=True,
     ).first()
     if reservation is None:
         raise CapacityError("not_found", 404)
@@ -53,7 +53,7 @@ def event(session, actor, code, now):
     SessionEvent.objects.create(session=session, actor=actor, code=code, at=now)
 
 
-def require_available(reservation, slot, now, *, replacing_booking=False):
+def require_available(reservation, slot, now, *, replacing_booking=False, replacing_hold=None):
     expire(reservation.lawyer_id, now)
     if not WorkWindow.objects.filter(
         lawyer_id=reservation.lawyer_id, mode=reservation.mode, active=True, slot__contains=slot,
@@ -64,6 +64,8 @@ def require_available(reservation, slot, now, *, replacing_booking=False):
     )
     if replacing_booking:
         occupied = occupied.exclude(pk=reservation.pk)
+    if replacing_hold is not None:
+        occupied = occupied.exclude(pk=replacing_hold)
     if occupied.exists():
         raise CapacityError("capacity_conflict")
 
@@ -146,9 +148,11 @@ def end(actor, identifier):
     record_expiry(session, now)
     if session.ended_at is None:
         # A clock correction cannot move the end before the recorded start.
-        stop = max(now, session.started_at)
-        reservation.operational_slot = Range(session.started_at, stop, "[)")
-        reservation.save(update_fields=["operational_slot"])
+        allocation = session.active_capacity or reservation
+        lower = allocation.operational_slot.lower
+        stop = max(now, lower)
+        allocation.operational_slot = Range(lower, stop, "[)")
+        allocation.save(update_fields=["operational_slot"])
         session.ended_at = stop
         session.save(update_fields=["ended_at"])
         event(session, actor, "session_ended", stop)

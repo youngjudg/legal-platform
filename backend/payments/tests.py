@@ -124,3 +124,125 @@ class PaymentTests(TransactionTestCase):
         Draft202012Validator({**schema, "components": spec["components"]},
                              format_checker=Draft202012Validator.FORMAT_CHECKER).validate(paid.json())
         self.assertEqual(self.client_as(self.other).get(self.url).status_code, 404)
+
+    @override_settings(B14_HOLD_TTL=timedelta(minutes=5))
+    def test_tariff_versions_and_channels_freeze_at_booking(self):
+        lawyer = self.client_as(self.reservation.lawyer)
+        owner = self.client_as(self.customer)
+        other = self.client_as(self.other)
+        tariffs = "/api/v1/tariffs/"
+        old = lawyer.post(tariffs, {"amountToman":420000}, content_type="application/json").json()
+        self.assertEqual(other.post(tariffs, {"amountToman":1}, content_type="application/json").status_code, 403)
+        self.assertEqual(lawyer.post(tariffs, {"amountToman":1,"lawyer":str(self.other.pk)},
+                                     content_type="application/json").status_code, 400)
+        base = now()+timedelta(hours=1)
+        WorkWindow.objects.create(lawyer=self.reservation.lawyer, mode="scheduled",
+                                  slot=Range(base, base+timedelta(hours=3), "[)"))
+        holds = "/api/v1/capacity/holds/"
+        from uuid import uuid4
+
+        def book(channel, index):
+            start = base + timedelta(minutes=30*index)
+            return owner.post(holds, {"mode":"scheduled","lawyer":str(self.reservation.lawyer_id),
+                                      "start":start.isoformat(),"end":(start+timedelta(minutes=30)).isoformat(),
+                                      "channel":channel}, content_type="application/json", HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+
+        for index, channel in enumerate(("text","audio","video")):
+            result = book(channel, index)
+            self.assertEqual(result.status_code, 201, result.json())
+            self.assertEqual(result.json()["quote"], {
+                "amountToman":420000,"tariffVersion":old["version"],"channel":channel,"durationMinutes":30,
+            })
+        identifier = result.json()["id"]
+        lawyer.post(tariffs, {"amountToman":600000}, content_type="application/json")
+        self.assertEqual(len(lawyer.get(tariffs).json()), 2)
+        self.assertEqual(book("text", 3).json()["quote"]["amountToman"], 600000)
+        self.assertEqual(owner.get(f"{holds}{identifier}/").json()["quote"]["amountToman"], 420000)
+        self.assertEqual(other.get(f"{holds}{identifier}/").status_code, 404)
+        self.assertEqual(owner.post(f"{holds}{identifier}/confirm/", {"amountToman":1},
+                                    content_type="application/json").status_code, 400)
+        confirmed = owner.post(f"{holds}{identifier}/confirm/", {}, content_type="application/json")
+        self.assertEqual(confirmed.json()["quote"]["amountToman"], 420000)
+
+    def test_extension_receipt_and_capacity_commit_together(self):
+        from uuid import uuid4
+
+        from consultations.models import Extension, Session
+
+        self.quote.duration_minutes = 30
+        self.quote.save(update_fields=["duration_minutes"])
+        owner = self.client_as(self.customer)
+        lawyer = self.client_as(self.reservation.lawyer)
+        root = f"/api/v1/consultations/{self.reservation.pk}/"
+
+        def post(client, suffix, data, **headers):
+            return client.post(root+suffix, data, content_type="application/json", **headers)
+
+        self.assertEqual(self.pay(owner).status_code, 201)
+        self.assertEqual(post(owner, "start/", {}).status_code, 200)
+        prior = Session.objects.get(pk=self.reservation.pk).deadline
+        requested = post(owner, "extensions/", {"minutes":15}, HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
+        self.assertEqual(requested["amountToman"], 225000)
+        extension_id = requested["id"]
+        payment = f"extensions/{extension_id}/simulated-payment/"
+        review = f"extensions/{extension_id}/review/"
+        self.assertEqual(post(owner, payment, {"outcome":"approved"}).status_code, 409)
+        self.assertEqual(post(lawyer, review, {"action":"available"}).status_code, 200)
+        approved = post(lawyer, review, {"action":"approve"})
+        self.assertEqual(approved.status_code, 200, approved.json())
+        self.assertEqual(post(self.client_as(self.other), payment, {"outcome":"approved"}).status_code, 404)
+        self.assertEqual(post(owner, payment, {"outcome":"declined"}).json()["code"], "simulation_declined")
+        from .models import ExtensionSettlement
+        create = ExtensionSettlement.objects.create
+
+        def abort(**values):
+            create(**values)
+            raise RuntimeError("synthetic transaction failure")
+
+        owner.raise_request_exception = False
+        with patch.object(ExtensionSettlement.objects, "create", side_effect=abort):
+            self.assertEqual(post(owner, payment, {"outcome":"approved"}).status_code, 500)
+        self.assertFalse(ExtensionSettlement.objects.exists())
+        self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior)
+        self.assertEqual(Extension.objects.get(pk=extension_id).state, Extension.State.APPROVED)
+        deadline = Extension.objects.get(pk=extension_id).payment_deadline
+        with patch("payments.service.server_now", return_value=deadline):
+            self.assertEqual(post(owner, payment, {"outcome":"approved"}).json()["code"],
+                             "extension_not_payable")
+        gate = Barrier(3)
+
+        def compete():
+            try:
+                client = self.client_as(self.customer)
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                gate.wait(timeout=10)
+                return pid, post(client, payment, {"outcome":"approved"})
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            outcomes = list(pool.map(lambda _: compete(), range(3)))
+        self.assertEqual(len({entry[0] for entry in outcomes}), 3)
+        self.assertEqual(sorted(response.status_code for _, response in outcomes), [200, 200, 201])
+        self.assertEqual(len({response.json()["receiptId"] for _, response in outcomes}), 1)
+        result = outcomes[0][1]
+        self.assertEqual(result.json()["amountToman"], 225000)
+        self.assertEqual(post(owner, payment, {"outcome":"approved"}).json(), result.json())
+        self.assertEqual(owner.get(root+payment).json(), result.json())
+        self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior+timedelta(minutes=15))
+        self.assertEqual(ExtensionSettlement.objects.count(), 1)
+
+    def test_missing_tariff_basis_and_fractional_price_fail_closed(self):
+        from .pricing import extension_price
+        from scheduling.capacity import CapacityError
+
+        with self.assertRaises(CapacityError) as missing:
+            extension_price(self.reservation, 15)
+        self.assertEqual(missing.exception.code, "tariff_unavailable")
+        self.quote.duration_minutes = 30
+        self.quote.amount_toman = 11
+        self.quote.save(update_fields=["duration_minutes", "amount_toman"])
+        with self.assertRaises(CapacityError) as fractional:
+            extension_price(self.reservation, 15)
+        self.assertEqual(fractional.exception.code, "rounding_policy_required")

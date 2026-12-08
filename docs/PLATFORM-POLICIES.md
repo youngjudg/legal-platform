@@ -67,3 +67,20 @@ service remain separate decisions.
   Existing reservations and holds remain protected.
 - Unstarted sessions have no automatic financial outcome. Cancellation and
   refunds require separately approved policy.
+
+## Consultation pricing
+
+- Each lawyer sets their consultation tariff under platform rules. Record a
+  version for every change. A quote fixes the applicable amount and version
+  at booking, and the customer can inspect it before confirmation.
+- Text, audio and video use the same tariff for the same lawyer and duration.
+  The isolated Backend uses its own lawyer tariff history. Demo catalogue
+  prices are not imported.
+- Extension cost equals the initial consultation amount times the extension
+  duration divided by the initial duration for that session. An unknown
+  tariff basis or result requiring rounding cannot be settled until the
+  missing evidence or policy is supplied.
+- An extension requires lawyer approval, capacity hold, payment and final
+  validation before it can change the session. The isolated simulation uses
+  synthetic records only. Refunds, penalties, cancellation, commission,
+  payout, and product tariff limits remain separate policy decisions.

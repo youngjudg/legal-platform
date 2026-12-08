@@ -8,6 +8,7 @@ from scheduling.models import Reservation
 
 class Session(models.Model):
     reservation = models.OneToOneField(Reservation, on_delete=models.PROTECT, primary_key=True)
+    active_capacity = models.ForeignKey(Reservation, on_delete=models.PROTECT, null=True, related_name="+")
     scheduled_at = models.DateTimeField()
     lawyer_ready_at = models.DateTimeField(null=True)
     started_at = models.DateTimeField(null=True)
@@ -20,6 +21,7 @@ class Extension(models.Model):
         WAITING = "waiting"
         REVIEW = "review"
         APPROVED = "awaiting_payment"
+        APPLIED = "applied"
         REJECTED = "rejected"
         EXPIRED = "expired"
 
@@ -32,6 +34,7 @@ class Extension(models.Model):
     payment_deadline = models.DateTimeField(null=True)
     capacity_hold = models.OneToOneField(Reservation, on_delete=models.PROTECT, null=True,
                                          related_name="consultation_extension")
+    applied_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

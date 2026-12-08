@@ -55,8 +55,10 @@ def existing_claim(customer, key, fingerprint):
     return item
 
 
-def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None, key=None):
+def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None, key=None, channel=None):
     canonical = (lawyer_id, mode, start, end, duration)
+    if channel is not None:
+        canonical += (channel,)
     fingerprint = hashlib.sha256(repr(canonical).encode()).hexdigest() if key else ""
     try:
         with transaction.atomic():
@@ -102,12 +104,21 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
                 start_before = start + grace
             except OverflowError as error:
                 raise CapacityError("invalid_interval", 400) from error
+            if channel:
+                from consultations.policy import SESSION_DURATION
+
+                if end - start != SESSION_DURATION:
+                    raise CapacityError("invalid_interval", 400)
             item = Reservation.objects.create(
                 customer=customer, lawyer=lawyer, slot=slot, expires_at=expires_at,
                 mode=booking_mode, start_before=start_before,
                 state=Reservation.State.HELD if mode else Reservation.State.CONFIRMED,
                 request_key=key, request_fingerprint=fingerprint,
             )
+            if channel:
+                from payments.pricing import freeze_quote
+
+                freeze_quote(item, channel)
     except IntegrityError as error:
         if constraint(error) == "no_overlapping_lawyer_capacity":
             raise CapacityError("capacity_conflict") from error

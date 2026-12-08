@@ -1,13 +1,20 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils.timezone import now as server_now
 from psycopg.types.range import Range
 
-from consultations.policy import SESSION_DURATION
-from consultations.service import enforce_start_window, owned_reservation, require_available
+from consultations.models import Extension
+from consultations.policy import EXTENSION_WINDOW, SESSION_DURATION
+from consultations.service import (
+    effective_extension_state, ended_at, enforce_start_window, event, lock_context,
+    owned_reservation, record_expiry, require_available,
+)
 from scheduling.capacity import CapacityError, check_qualification, lock_lawyer
 from scheduling.models import Reservation
 
-from .models import Quote, Settlement
+from .models import ExtensionSettlement, Quote, Settlement
+from .pricing import extension_price
 
 
 def settled(reservation):
@@ -52,3 +59,70 @@ def recover(actor, identifier):
     if receipt is None:
         raise CapacityError("not_found", 404)
     return receipt
+
+
+def extension_receipt(actor, identifier, extension_id):
+    reservation = owned_reservation(actor, identifier)
+    receipt = ExtensionSettlement.objects.filter(
+        extension_id=extension_id, extension__session_id=reservation.pk,
+    ).first()
+    if receipt is None:
+        raise CapacityError("not_found", 404)
+    return receipt
+
+
+@transaction.atomic
+def simulate_extension(actor, identifier, extension_id, outcome):
+    reservation, session, lawyer = lock_context(actor, identifier)
+    extension = session.extensions.filter(pk=extension_id).first()
+    if extension is None:
+        raise CapacityError("not_found", 404)
+    receipt = ExtensionSettlement.objects.filter(extension=extension).first()
+    if receipt is not None:
+        return receipt, False
+    check_qualification(lawyer)
+    now = server_now()
+    if effective_extension_state(extension, session, now) != Extension.State.APPROVED:
+        raise CapacityError("extension_not_payable")
+    hold = extension.capacity_hold
+    if (hold is None or hold.state != Reservation.State.HELD or hold.expires_at <= now
+            or hold.customer_id != actor.pk or hold.lawyer_id != lawyer.pk or hold.mode != reservation.mode):
+        raise CapacityError("capacity_unavailable")
+    if not settled(reservation):
+        raise CapacityError("payment_required")
+    quote, amount = extension_price(reservation, extension.minutes)
+    if outcome == "declined":
+        raise CapacityError("simulation_declined")
+
+    stop = ended_at(session, now)
+    lower = session.deadline if stop is None else now
+    if stop and now >= stop + EXTENSION_WINDOW:
+        raise CapacityError("extension_closed")
+    upper = lower + timedelta(minutes=extension.minutes)
+    slot = Range(lower, upper, "[)")
+    require_available(reservation, slot, now, replacing_hold=hold.pk)
+    if stop is None:
+        allocation = session.active_capacity or reservation
+        # Transfer an adjacent hold to the active allocation without changing
+        # its historical booked interval. The exclusion constraint stays on.
+        hold.state = Reservation.State.EXPIRED
+        hold.save(update_fields=["state"])
+        allocation.operational_slot = Range(allocation.operational_slot.lower, upper, "[)")
+        allocation.save(update_fields=["operational_slot"])
+    else:
+        record_expiry(session, now)
+        hold.operational_slot = slot
+        hold.state = Reservation.State.CONFIRMED
+        hold.expires_at = None
+        hold.save(update_fields=["operational_slot", "state", "expires_at"])
+        session.active_capacity = hold
+
+    session.deadline, session.ended_at = upper, None
+    session.save(update_fields=["deadline", "ended_at", "active_capacity"])
+    extension.state, extension.applied_at = Extension.State.APPLIED, now
+    extension.save(update_fields=["state", "applied_at"])
+    receipt = ExtensionSettlement.objects.create(
+        extension=extension, amount_toman=amount, tariff_version=quote.tariff_version, paid_at=now,
+    )
+    event(session, actor, "extension_applied", now)
+    return receipt, True

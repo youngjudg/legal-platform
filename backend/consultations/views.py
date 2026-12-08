@@ -14,7 +14,14 @@ LAWYER = User.Role.LAWYER
 
 
 def extension_data(extension, session, now):
-    return {"id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
+    from payments.pricing import extension_price
+    from scheduling.capacity import CapacityError
+
+    try:
+        _, amount = extension_price(session.reservation, extension.minutes)
+    except CapacityError:
+        amount = None
+    return {"amountToman": amount, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
             "minutes": extension.minutes, "responseDeadline": extension.response_deadline,
             "paymentDeadline": extension.payment_deadline}
 
