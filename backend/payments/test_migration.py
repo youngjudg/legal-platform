@@ -26,7 +26,7 @@ class PricingMigrationTests(TransactionTestCase):
                 customer=owner, lawyer=lawyer, slot=Range(point, point+timedelta(minutes=30), "[)"),
             )
             quote = apps.get_model("payments", "Quote").objects.create(
-                reservation=reservation, amount_toman=450000, tariff_version="migration-synthetic",
+                reservation=reservation, amount_toman=9007199254740993, tariff_version="migration-synthetic",
                 expires_at=point+timedelta(minutes=5),
             )
             receipt_id = apps.get_model("payments", "Settlement").objects.create(
@@ -37,7 +37,7 @@ class PricingMigrationTests(TransactionTestCase):
             MigrationExecutor(connection).migrate(latest)
         apps = MigrationExecutor(connection).loader.project_state(latest).apps
         receipt = apps.get_model("payments", "Settlement").objects.get(pk=receipt_id)
-        self.assertEqual(receipt.amount_toman, 450000)
+        self.assertEqual(receipt.amount_toman, 9007199254740993)
         self.assertEqual(receipt.quote.tariff_version, "migration-synthetic")
         self.assertIsNone(receipt.quote.duration_minutes)
         self.assertEqual(receipt.quote.channel, "")

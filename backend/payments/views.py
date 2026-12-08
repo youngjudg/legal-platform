@@ -8,6 +8,7 @@ from scheduling.capacity import CapacityError
 from scheduling.capacity_views import for_role
 
 from . import service
+from .amounts import parse_amount
 from .models import Tariff
 from .pricing import add_tariff
 
@@ -28,7 +29,7 @@ def outcome(request, *, extension=False):
 
 def receipt_response(item, created):
     return Response({
-        "receiptId": str(item.pk), "amountToman": item.amount_toman,
+        "receiptId": str(item.pk), "amountToman": str(item.amount_toman),
         "paidAt": item.paid_at, "simulated": True,
     }, status=201 if created else 200, headers={"Cache-Control": "no-store"})
 
@@ -57,7 +58,7 @@ def extension_payment(request, identifier, extension_id):
 
 
 def tariff_data(item):
-    return {"version": item.pk.hex, "amountToman": item.amount_toman, "createdAt": item.created_at}
+    return {"version": item.pk.hex, "amountToman": str(item.amount_toman), "createdAt": item.created_at}
 
 
 @api_view(["GET", "POST"])
@@ -68,10 +69,5 @@ def tariffs(request):
         return Response([tariff_data(item) for item in items])
     if not isinstance(request.data, dict) or set(request.data) != {"amountToman"}:
         raise CapacityError("invalid_input", 400)
-    try:
-        amount = serializers.IntegerField(min_value=1, max_value=9223372036854775807).run_validation(
-            request.data["amountToman"]
-        )
-    except serializers.ValidationError as error:
-        raise CapacityError("invalid_input", 400) from error
+    amount = parse_amount(request.data["amountToman"])
     return Response(tariff_data(add_tariff(request.user, amount)), status=201)

@@ -43,6 +43,9 @@ jobs:
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
         with:
           python-version-file: backend/.python-version
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
       - run: python -m pip install --require-hashes -r requirements.lock
       - name: Verify clean migrations
         run: |

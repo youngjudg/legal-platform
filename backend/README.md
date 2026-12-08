@@ -238,3 +238,14 @@ shows `startsAt`, `endsAt` and `amountToman`. After settlement, recovery reports
 history remains available through the existing event list. The additive
 migration leaves historical approvals without a verified restart unchanged;
 existing successful receipts remain recoverable.
+
+## B1.6.7 monetary wire contract
+
+OpenAPI document version 2.0.0 records the breaking money representation
+change in this unpublished prototype. Prototype routes retain their `/api/v1/`
+namespace. Clients must install the revised contract before using these routes.
+Tariff input rejects legacy JSON numbers. All `amountToman` fields in tariff
+history, capacity quotes, extension projections, initial and extension
+settlements, and recovered receipts use exact strings. An unavailable extension
+amount is null. The PostgreSQL representation and historical values are unchanged.
+See the [Financial precision standard](../docs/QUALITY-SECURITY.md#financial-precision-standard).

@@ -4,13 +4,14 @@ from django.db import transaction
 
 from scheduling.capacity import CapacityError, lock_lawyer
 
+from .amounts import validate_amount
 from .models import Quote, Tariff
 
 
 @transaction.atomic
 def add_tariff(actor, amount):
     lawyer = lock_lawyer(actor.pk)
-    return Tariff.objects.create(lawyer=lawyer, amount_toman=amount)
+    return Tariff.objects.create(lawyer=lawyer, amount_toman=validate_amount(amount))
 
 
 def freeze_quote(reservation, channel):
@@ -32,7 +33,7 @@ def quote_data(reservation):
     quote = Quote.objects.filter(reservation=reservation, duration_minutes__isnull=False).first()
     if quote is None:
         return None
-    return {"amountToman": quote.amount_toman, "tariffVersion": quote.tariff_version,
+    return {"amountToman": str(quote.amount_toman), "tariffVersion": quote.tariff_version,
             "channel": quote.channel, "durationMinutes": quote.duration_minutes}
 
 
@@ -43,4 +44,4 @@ def extension_price(reservation, minutes):
     amount, remainder = divmod(quote.amount_toman * minutes, quote.duration_minutes)
     if remainder:
         raise CapacityError("rounding_policy_required")
-    return quote, amount
+    return quote, validate_amount(amount)

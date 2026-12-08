@@ -38,7 +38,7 @@ def extension_data(extension, session, now):
             "replacesId": str(extension.replaces_id) if extension.replaces_id else None,
             "approvalId": str(extension.capacity_hold_id) if extension.capacity_hold_id else None,
             "startsAt": slot.lower if slot else None, "endsAt": slot.upper if slot else None,
-            "amountToman": amount, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
+            "amountToman": str(amount) if amount is not None else None, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
             "minutes": extension.minutes, "responseDeadline": extension.response_deadline,
             "paymentDeadline": extension.payment_deadline}
 

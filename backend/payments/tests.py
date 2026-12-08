@@ -131,7 +131,7 @@ class PaymentTests(TransactionTestCase):
         owner = self.client_as(self.customer)
         other = self.client_as(self.other)
         tariffs = "/api/v1/tariffs/"
-        old = lawyer.post(tariffs, {"amountToman":420000}, content_type="application/json").json()
+        old = lawyer.post(tariffs, {"amountToman":"420000"}, content_type="application/json").json()
         self.assertEqual(other.post(tariffs, {"amountToman":1}, content_type="application/json").status_code, 403)
         self.assertEqual(lawyer.post(tariffs, {"amountToman":1,"lawyer":str(self.other.pk)},
                                      content_type="application/json").status_code, 400)
@@ -151,18 +151,71 @@ class PaymentTests(TransactionTestCase):
             result = book(channel, index)
             self.assertEqual(result.status_code, 201, result.json())
             self.assertEqual(result.json()["quote"], {
-                "amountToman":420000,"tariffVersion":old["version"],"channel":channel,"durationMinutes":30,
+                "amountToman":"420000","tariffVersion":old["version"],"channel":channel,"durationMinutes":30,
             })
         identifier = result.json()["id"]
-        lawyer.post(tariffs, {"amountToman":600000}, content_type="application/json")
+        lawyer.post(tariffs, {"amountToman":"600000"}, content_type="application/json")
         self.assertEqual(len(lawyer.get(tariffs).json()), 2)
-        self.assertEqual(book("text", 3).json()["quote"]["amountToman"], 600000)
-        self.assertEqual(owner.get(f"{holds}{identifier}/").json()["quote"]["amountToman"], 420000)
+        self.assertEqual(book("text", 3).json()["quote"]["amountToman"], "600000")
+        self.assertEqual(owner.get(f"{holds}{identifier}/").json()["quote"]["amountToman"], "420000")
         self.assertEqual(other.get(f"{holds}{identifier}/").status_code, 404)
         self.assertEqual(owner.post(f"{holds}{identifier}/confirm/", {"amountToman":1},
                                     content_type="application/json").status_code, 400)
         confirmed = owner.post(f"{holds}{identifier}/confirm/", {}, content_type="application/json")
-        self.assertEqual(confirmed.json()["quote"]["amountToman"], 420000)
+        self.assertEqual(confirmed.json()["quote"]["amountToman"], "420000")
+
+    @override_settings(B14_HOLD_TTL=timedelta(minutes=5))
+    def test_exact_amount_contract_consumed_by_javascript(self):
+        import json
+        import subprocess
+        from uuid import uuid4
+
+        from .amounts import MAX_AMOUNT
+
+        lawyer = self.client_as(self.reservation.lawyer)
+        owner = self.client_as(self.customer)
+        tariffs = "/api/v1/tariffs/"
+        start_at = now() + timedelta(hours=1)
+        WorkWindow.objects.create(lawyer=self.reservation.lawyer, mode="scheduled",
+                                  slot=Range(start_at, start_at + timedelta(hours=4), "[)"))
+        for index, value in enumerate((420000, 9007199254740991, 9007199254740992, 9007199254740993, MAX_AMOUNT)):
+            with self.subTest(value=value):
+                exact = str(value)
+                tariff = lawyer.post(tariffs, {"amountToman": exact}, content_type="application/json")
+                self.assertEqual(tariff.status_code, 201, tariff.json())
+                begin = start_at + timedelta(minutes=30 * index)
+                hold = owner.post("/api/v1/capacity/holds/", {
+                    "lawyer":str(self.reservation.lawyer_id), "mode":"scheduled", "channel":"text",
+                    "start":begin.isoformat(), "end":(begin + timedelta(minutes=30)).isoformat(),
+                }, content_type="application/json", HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+                self.assertEqual(hold.status_code, 201, hold.json())
+                identifier = hold.json()["id"]
+                confirmed = owner.post(f"/api/v1/capacity/holds/{identifier}/confirm/", {},
+                                       content_type="application/json")
+                self.assertEqual(confirmed.status_code, 200, confirmed.json())
+                payment = f"/api/v1/reservations/{identifier}/simulated-payment/"
+                paid = owner.post(payment, {"outcome":"approved"}, content_type="application/json")
+                self.assertEqual(paid.status_code, 201, paid.json())
+                receipts = owner.get(payment), owner.post(payment, {"outcome":"approved"}, content_type="application/json")
+                self.assertTrue(all(item.status_code == 200 and item.json() == paid.json() for item in receipts))
+                self.assertEqual(Quote.objects.get(reservation_id=identifier).amount_toman, value)
+                subprocess.run(["node", "-e", """
+                    const assert = require('node:assert/strict');
+                    const [tariff, hold, confirmation, receipt] =
+                      JSON.parse(require('node:fs').readFileSync(0, 'utf8')).map(JSON.parse);
+                    for (const amount of [tariff.amountToman, hold.quote.amountToman,
+                                          confirmation.quote.amountToman, receipt.amountToman]) {
+                      assert.equal(amount, process.argv[1]);
+                      assert.equal(BigInt(amount).toString(), amount);
+                      assert.equal(new Intl.NumberFormat('en-US', {useGrouping:false}).format(BigInt(amount)), amount);
+                    }
+                """, exact], input=json.dumps([item.content.decode() for item in (tariff, hold, confirmed, paid)]),
+                    text=True, check=True, timeout=10)
+        for invalid in (0, 420000, 9007199254740993, True, None, "0", "01", "-1", "+1", "1.0", "1e3",
+                        " 1", "1\n", "۱۲", str(MAX_AMOUNT + 1), "9" * 25):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(lawyer.post(tariffs, {"amountToman":invalid},
+                                             content_type="application/json").status_code, 400)
 
     def test_extension_receipt_and_capacity_commit_together(self):
         from uuid import uuid4
@@ -183,7 +236,7 @@ class PaymentTests(TransactionTestCase):
         prior = Session.objects.get(pk=self.reservation.pk).deadline
         with patch("consultations.service.server_now", return_value=prior - timedelta(minutes=5)):
             requested = post(owner, "extensions/", {"minutes":15}, HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
-        self.assertEqual(requested["amountToman"], 225000)
+        self.assertEqual(requested["amountToman"], "225000")
         extension_id = requested["id"]
         payment = f"extensions/{extension_id}/simulated-payment/"
         review = f"extensions/{extension_id}/review/"
@@ -228,7 +281,7 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(sorted(response.status_code for _, response in outcomes), [200, 200, 201])
         self.assertEqual(len({response.json()["receiptId"] for _, response in outcomes}), 1)
         result = outcomes[0][1]
-        self.assertEqual(result.json()["amountToman"], 225000)
+        self.assertEqual(result.json()["amountToman"], "225000")
         self.assertEqual(post(owner, payment, {"outcome":"approved"}).json(), result.json())
         self.assertEqual(owner.get(root+payment).json(), result.json())
         self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior+timedelta(minutes=15))
@@ -403,7 +456,7 @@ class PaymentTests(TransactionTestCase):
                         {"action": "approve", "restartAt": restart.isoformat()})
         self.assertEqual(approved.status_code, 200, approved.json())
         self.assertEqual(datetime.fromisoformat(approved.json()["startsAt"]), restart)
-        self.assertEqual(approved.json()["amountToman"], 225000)
+        self.assertEqual(approved.json()["amountToman"], "225000")
         payment = f"extensions/{extension_id}/simulated-payment/"
         from django.db import transaction
 
@@ -771,3 +824,13 @@ class PaymentTests(TransactionTestCase):
         with self.assertRaises(CapacityError) as fractional:
             extension_price(self.reservation, 15)
         self.assertEqual(fractional.exception.code, "rounding_policy_required")
+        from .amounts import MAX_AMOUNT
+
+        self.quote.amount_toman = MAX_AMOUNT
+        self.quote.save(update_fields=["amount_toman"])
+        self.assertEqual(extension_price(self.reservation, 30)[1], MAX_AMOUNT)
+        self.quote.duration_minutes = 15
+        self.quote.save(update_fields=["duration_minutes"])
+        with self.assertRaises(CapacityError) as overflow:
+            extension_price(self.reservation, 30)
+        self.assertEqual(overflow.exception.code, "amount_out_of_range")

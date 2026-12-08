@@ -1,6 +1,6 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "Backend Isolated Prototype", "version": "1.0.0"},
+  "info": {"title": "Backend Isolated Prototype", "version": "2.0.0"},
   "paths": {
     "/api/v1/session/": {
       "get": {
@@ -1169,7 +1169,7 @@
                 "type": "object",
                 "required": ["amountToman"],
                 "additionalProperties": false,
-                "properties": {"amountToman": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807}}
+                "properties": {"amountToman": {"$ref": "#/components/schemas/MoneyToman"}}
               }
             }
           }
@@ -1306,7 +1306,7 @@
           "minutes": {"enum": [15, 30]},
           "responseDeadline": {"type": ["string", "null"], "format": "date-time"},
           "paymentDeadline": {"type": ["string", "null"], "format": "date-time"},
-          "amountToman": {"type": ["integer", "null"], "minimum": 1}
+          "amountToman": {"anyOf": [{"$ref": "#/components/schemas/MoneyToman"}, {"type": "null"}]}
         },
         "additionalProperties": false
       },
@@ -1322,13 +1322,18 @@
         "properties": {"action": {"enum": ["available", "approve", "reject"]}},
         "additionalProperties": false
       },
+      "MoneyToman": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,18}$",
+        "description": "Exact whole tomans, from 1 through 9223372036854775807 inclusive"
+      },
       "SimulatedPaymentReceipt": {
         "type": "object",
         "required": ["receiptId", "amountToman", "paidAt", "simulated"],
         "additionalProperties": false,
         "properties": {
           "receiptId": {"type": "string", "format": "uuid"},
-          "amountToman": {"type": "integer", "minimum": 1},
+          "amountToman": {"$ref": "#/components/schemas/MoneyToman"},
           "paidAt": {"type": "string", "format": "date-time"},
           "simulated": {"const": true}
         }
@@ -1339,7 +1344,7 @@
         "additionalProperties": false,
         "properties": {
           "version": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
-          "amountToman": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807},
+          "amountToman": {"$ref": "#/components/schemas/MoneyToman"},
           "createdAt": {"type": "string", "format": "date-time"}
         }
       },
@@ -1348,7 +1353,7 @@
         "required": ["amountToman", "tariffVersion", "channel", "durationMinutes"],
         "additionalProperties": false,
         "properties": {
-          "amountToman": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807},
+          "amountToman": {"$ref": "#/components/schemas/MoneyToman"},
           "tariffVersion": {"type": "string"},
           "channel": {"enum": ["text", "audio", "video"]},
           "durationMinutes": {"type": "integer", "minimum": 1}
