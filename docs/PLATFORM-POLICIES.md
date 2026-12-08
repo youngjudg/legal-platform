@@ -130,3 +130,14 @@ service remain separate decisions.
   reasons. Preserve older failures when a cutoff passes or a retry succeeds.
   Expose only safe codes and timestamps to authorized participants. A
   temporary step failure does not settle payment or finalize the extension.
+
+## Private document admission
+
+- Admit PDF up to 30 MiB, JPEG/JPG or PNG up to 15 MiB, and DOCX up to
+  20 MiB. A batch contains at most ten files and 100 MiB of file content.
+  One MiB is 1,048,576 bytes. Backend settings enforce these limits.
+- Audio (MP3/M4A/WAV, 50 MiB) and video (MP4, 100 MiB) require separate
+  activation. Reject executable files, scripts, standalone archives,
+  macro-enabled Office, HTML, SVG, encrypted files and mismatched formats.
+- Isolated testing uses synthetic documents. Operational ingestion, customer
+  sharing and exceptional management access require separate authorization.

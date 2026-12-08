@@ -18,7 +18,7 @@ Track development, acceptance, merge and publication separately. Follow
 | B1.6 isolated acceptance | [Draft PR #14](https://github.com/youngjudg/legal-platform/pull/14), reviewed at `2bb48e2899fd9f90795b621b6475e6af7669570a` | REJECTED. The API accepts and settles amounts beyond the exact integer range of browser JavaScript. An end-to-end lossless money contract must preserve the amount shown before confirmation. PostgreSQL disconnect-before-commit recovery passed in isolation. |
 | Financial Policy Design | Separate future stage | Rounding, refunds, cancellation, penalties, commission, payout and commercial tariff limits remain open. |
 | B1.6.7 | [Draft PR #14](https://github.com/youngjudg/legal-platform/pull/14), based on `8440d86095baeba2ba26cda345a492c1f0f8dcec` | Exact monetary wire contract and JavaScript consumer regression. Assess isolated acceptance using same-head CI. Operational readiness remains NOT READY. |
-| B1.7 | Conditional | Isolated acceptance is required. File admission policy remains to be confirmed before enabling uploads. |
+| B1.7 | [Draft PR #15](https://github.com/youngjudg/legal-platform/pull/15), branch `feature/b1.7-private-documents`, based on `310a2a901cfe6b0c8271537b9a886f2c059ca032` | Synthetic storage, quarantined uploads and version access. See the [isolated review](PRIVATE-DOCUMENTS-REVIEW.md). Operational readiness and publication migration remain NOT READY. |
 
 Open decisions include production authentication, external services and gated
 publication. An approved policy change must be recorded before implementation.

@@ -8,10 +8,11 @@ ROOT_URLCONF = "foundation.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.postgres",
-    "rest_framework", "identity", "scheduling", "qualification", "consultations", "payments",
+    "rest_framework", "identity", "scheduling", "qualification", "consultations", "payments", "documents",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "documents.upload.DocumentUploadMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -62,3 +63,11 @@ TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "APP_DIRS": True,
 }]
+
+# Upload units are binary MiB. Audio and video have no admission route.
+DOCUMENT_UPLOAD_LIMITS = {
+    "pdf": 30 * 1024**2, "jpg": 15 * 1024**2, "png": 15 * 1024**2,
+    "docx": 20 * 1024**2, "count": 10, "total": 100 * 1024**2,
+}
+DOCUMENT_SYNTHETIC_DOWNLOADS = False
+DOCUMENT_SYNTHETIC_UPLOADS = False

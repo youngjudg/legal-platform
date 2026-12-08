@@ -1,6 +1,7 @@
 from django.urls import path
 
 from consultations import views as consultations
+from documents import views as documents
 from identity.demo import issue_challenge, verify_challenge
 from identity.views import session
 from payments.views import extension_payment, receipt as payment_receipt, tariffs
@@ -9,6 +10,9 @@ from scheduling import capacity_views
 from scheduling.views import create, detail
 
 urlpatterns = [
+    path("api/v1/documents/", documents.upload),
+    path("api/v1/documents/<uuid:identifier>/versions/", documents.upload),
+    path("api/v1/documents/<uuid:identifier>/versions/<int:number>/", documents.retrieve),
     path("api/v1/tariffs/", tariffs),
     path("api/v1/consultations/<uuid:identifier>/extensions/<uuid:extension_id>/simulated-payment/",
          extension_payment),

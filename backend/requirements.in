@@ -5,3 +5,7 @@ psycopg[binary]==3.3.9
 # OpenAPI contract validation in Backend tests
 jsonschema==4.26.0
 jdatetime==6.1.1
+
+pypdf==7.3.0
+Pillow==13.0.0
+defusedxml==0.7.1
