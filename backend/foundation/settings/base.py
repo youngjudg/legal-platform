@@ -8,7 +8,7 @@ ROOT_URLCONF = "foundation.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.postgres",
-    "rest_framework", "identity", "scheduling", "qualification", "consultations", "payments", "documents",
+    "rest_framework", "identity", "scheduling", "qualification", "consultations", "payments", "documents", "communications",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -71,3 +71,7 @@ DOCUMENT_UPLOAD_LIMITS = {
 }
 DOCUMENT_SYNTHETIC_DOWNLOADS = False
 DOCUMENT_SYNTHETIC_UPLOADS = False
+
+MESSAGING_SYNTHETIC_ENABLED = False
+MESSAGING_MAX_CHARS = 4000
+MESSAGING_SEND_PER_MINUTE = 30

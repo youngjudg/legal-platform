@@ -119,6 +119,11 @@ def claim(customer, lawyer_id, start=None, end=None, *, mode=None, duration=None
                 from payments.pricing import freeze_quote
 
                 freeze_quote(item, channel)
+            from communications.service import publish
+
+            publish(item, f"reservation:{item.pk}", "consultation_requested", customer.pk)
+            if item.state == Reservation.State.CONFIRMED:
+                publish(item, f"confirmed:{item.pk}", "reservation_confirmed")
     except IntegrityError as error:
         if constraint(error) == "no_overlapping_lawyer_capacity":
             raise CapacityError("capacity_conflict") from error
@@ -167,6 +172,9 @@ def confirm(customer, identifier):
     current.state = Reservation.State.CONFIRMED
     current.expires_at = None
     current.save(update_fields=["state", "expires_at"])
+    from communications.service import publish
+
+    publish(current, f"confirmed:{current.pk}", "reservation_confirmed")
     return current
 
 

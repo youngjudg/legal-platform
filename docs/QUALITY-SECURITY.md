@@ -68,3 +68,17 @@ This document owns gate and evidence requirements.
 - Check artifact exclusions, access matrices, malformed content, concurrency,
   resource limits and failure recovery. Preserve independent release and
   security gates and the ASVS assessment.
+
+## Communication Security Standard
+
+- Keep conversations private by default. Authenticate and revalidate account,
+  role, service participation and lifecycle on every conversation operation.
+  Management has no default content access. Derive sender and time on the server.
+- Preserve immutable message history and ordering. Use transactional writes and
+  idempotency keys, and distinguish recorded, received and read states.
+- Render user content as plain text in consumers. Enforce bounded input, rate
+  and paging. Keep message bodies and attachment data out of notices and logs.
+  Apply the Document Security Standard independently at attachment download.
+- Require operational encryption in transit and at rest, abuse controls,
+  independent Quality and Security Gates and applicable ASVS evidence before
+  operational release.

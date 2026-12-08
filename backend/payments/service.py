@@ -51,6 +51,9 @@ def simulate(actor, identifier, outcome):
     receipt = Settlement.objects.create(
         quote=quote, amount_toman=quote.amount_toman, tariff_version=quote.tariff_version, paid_at=now,
     )
+    from communications.service import publish
+
+    publish(reservation, f"payment:{receipt.pk}", "simulated_payment_succeeded")
     return receipt, True
 
 
