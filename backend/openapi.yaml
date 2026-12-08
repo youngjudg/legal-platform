@@ -1008,7 +1008,7 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
           },
           "409": {
-            "description": "Invalid state, expired slot or quote, or declined simulation",
+            "description": "Invalid or expired payment state, declined simulation, or extension_hold_mismatch when the approved interval can no longer be used",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
           },
           "415": {

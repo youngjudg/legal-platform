@@ -85,7 +85,9 @@ def simulate_extension(actor, identifier, extension_id, outcome):
     if effective_extension_state(extension, session, now) != Extension.State.APPROVED:
         raise CapacityError("extension_not_payable")
     hold = extension.capacity_hold
-    if (hold is None or hold.state != Reservation.State.HELD or hold.expires_at <= now
+    if (hold is None or hold.state != Reservation.State.HELD or hold.expires_at is None
+            or hold.expires_at <= now or hold.expires_at != extension.payment_deadline
+            or hold.operational_slot is not None
             or hold.customer_id != actor.pk or hold.lawyer_id != lawyer.pk or hold.mode != reservation.mode):
         raise CapacityError("capacity_unavailable")
     if not settled(reservation):
@@ -100,7 +102,11 @@ def simulate_extension(actor, identifier, extension_id, outcome):
         raise CapacityError("extension_closed")
     upper = lower + timedelta(minutes=extension.minutes)
     slot = Range(lower, upper, "[)")
-    require_available(reservation, slot, now, replacing_hold=hold.pk)
+    # Approval is for the exact held interval. Availability alone cannot
+    # authorize substituting a new interval when the session clock advances.
+    if slot != hold.slot:
+        raise CapacityError("extension_hold_mismatch")
+    require_available(reservation, hold.slot, now, replacing_hold=hold.pk)
     if stop is None:
         allocation = session.active_capacity or reservation
         # Transfer an adjacent hold to the active allocation without changing
@@ -111,7 +117,7 @@ def simulate_extension(actor, identifier, extension_id, outcome):
         allocation.save(update_fields=["operational_slot"])
     else:
         record_expiry(session, now)
-        hold.operational_slot = slot
+        hold.operational_slot = hold.slot
         hold.state = Reservation.State.CONFIRMED
         hold.expires_at = None
         hold.save(update_fields=["operational_slot", "state", "expires_at"])

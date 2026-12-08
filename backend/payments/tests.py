@@ -268,6 +268,81 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior)
         self.assertEqual(Extension.objects.get(pk=extension.pk).state, Extension.State.APPROVED)
 
+    def _assert_payment_rechecks_committed_change(self, change, expected_code):
+        from threading import Event
+        from uuid import uuid4
+
+        from django.db import transaction
+
+        from consultations.models import Session
+        from consultations.service import end, request_extension, review_extension, start
+        from qualification.models import Application
+        from scheduling.capacity import CapacityError, claim, lock_lawyer
+
+        from .models import ExtensionSettlement
+        from .service import simulate_extension
+
+        self.quote.duration_minutes = 30
+        self.quote.save(update_fields=["duration_minutes"])
+        self.assertEqual(self.pay(self.client_as(self.customer)).status_code, 201)
+        session = start(self.customer, self.reservation.pk)
+        prior = session.deadline
+        lawyer = self.reservation.lawyer
+        _, extension, _ = request_extension(self.customer, self.reservation.pk, uuid4(), 15)
+        review_extension(lawyer, self.reservation.pk, extension.pk, "available")
+        review_extension(lawyer, self.reservation.pk, extension.pk, "approve")
+        extension.refresh_from_db()
+        started = Event()
+        worker_pid = []
+
+        def pay():
+            try:
+                connection.ensure_connection()
+                worker_pid.append(connection.connection.info.backend_pid)
+                started.set()
+                simulate_extension(self.customer, self.reservation.pk, extension.pk, "approved")
+            finally:
+                connections.close_all()
+
+        payment_time = extension.payment_deadline if change == "replacement" else now()
+        with patch("payments.service.server_now", return_value=payment_time):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                with transaction.atomic():
+                    lock_lawyer(lawyer.pk)
+                    future = pool.submit(pay)
+                    self.assertTrue(started.wait(timeout=10))
+                    self.assertNotEqual(worker_pid[0], connection.connection.info.backend_pid)
+                    if change == "end":
+                        end(self.customer, self.reservation.pk)
+                    elif change == "qualification":
+                        Application.objects.filter(user=lawyer).update(license_status="suspended")
+                    else:
+                        slot = extension.capacity_hold.slot
+                        WorkWindow.objects.create(lawyer=lawyer, mode="scheduled", slot=slot)
+                        with patch("scheduling.capacity.server_now", return_value=payment_time):
+                            replacement, created = claim(
+                                self.other, lawyer.pk, slot.lower, slot.upper,
+                            )
+                        self.assertTrue(created)
+                        self.assertEqual(replacement.slot, slot)
+                with self.assertRaises(CapacityError) as rejected:
+                    future.result(timeout=10)
+        self.assertEqual(rejected.exception.code, expected_code)
+        self.assertFalse(ExtensionSettlement.objects.exists())
+        self.assertEqual(Session.objects.get(pk=self.reservation.pk).deadline, prior)
+        self.assertEqual(self.client_as(self.customer).get(
+            f"/api/v1/consultations/{self.reservation.pk}/extensions/{extension.pk}/simulated-payment/"
+        ).status_code, 404)
+
+    def test_payment_racing_manual_end_cannot_move_hold(self):
+        self._assert_payment_rechecks_committed_change("end", "extension_hold_mismatch")
+
+    def test_payment_racing_qualification_change_rechecks_license(self):
+        self._assert_payment_rechecks_committed_change("qualification", "lawyer_unavailable")
+
+    def test_payment_racing_expiry_and_replacement_cannot_consume_capacity(self):
+        self._assert_payment_rechecks_committed_change("replacement", "extension_not_payable")
+
     def test_missing_tariff_basis_and_fractional_price_fail_closed(self):
         from .pricing import extension_price
         from scheduling.capacity import CapacityError
