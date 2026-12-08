@@ -243,3 +243,135 @@ class MessagingTests(TransactionTestCase):
         page = self.client.get(f"/api/v1/notices/?after={page[0]['id']}").json()
         self.assertEqual([item["code"] for item in page], ["simulated_payment_succeeded"])
         self.assertEqual(self.client.get(f"/api/v1/notices/?after={page[0]['id']}").json(), [])
+
+    def test_real_postgresql_disconnect_before_commit_and_lost_response_after_commit(self):
+        from .service import publish
+
+        key = uuid4()
+        self.client.raise_request_exception = False
+
+        def disconnect(*args):
+            publish(*args)
+            pid = connection.connection.info.backend_pid
+            with connection.copy() as control:
+                with control.cursor() as cursor:
+                    cursor.execute("SELECT pg_terminate_backend(%s, 5000)", [pid])
+                    self.assertTrue(cursor.fetchone()[0])
+
+        with patch("communications.service.publish", side_effect=disconnect):
+            failed = self.send(key)
+        self.assertIn(failed.status_code, (500, 503))
+        connection.close()
+        self.assertEqual(self.client.get(self.url).json()["messages"], [])
+        self.assertFalse(Notice.objects.exists())
+
+        # Drop the response after the service's atomic block has committed.
+        # This models lost HTTP acknowledgement, rather than lost SQL COMMIT acknowledgement.
+        with patch("communications.views.Response", side_effect=RuntimeError("synthetic transport loss")):
+            self.assertEqual(self.send(key).status_code, 500)
+        message = Message.objects.get()
+        self.assertEqual(message.sequence, 1)
+        self.assertEqual(Notice.objects.count(), 1)
+        peer = Client()
+        peer.force_login(self.lawyer)
+        ack = self.url + f"{message.pk}/ack/"
+        read = peer.post(ack, {"action":"read"}, content_type="application/json").json()
+        replay = self.send(key)
+        self.assertEqual(replay.status_code, 200)
+        self.assertEqual(replay.json(), read)
+        self.assertEqual(self.client.get(self.url).json()["messages"], [read])
+        self.assertEqual(Message.objects.count(), 1)
+        self.assertEqual(Notice.objects.count(), 1)
+
+    @override_settings(SIMULATED_PAYMENTS_ENABLED=True)
+    def test_extension_payment_expiry_and_settlement_race(self):
+        from django.core.management import call_command
+
+        from consultations.models import Extension
+        from payments.models import ExtensionSettlement, Quote, Settlement
+        from scheduling.models import WorkWindow
+
+        self.reservation.operational_slot = self.reservation.slot
+        self.reservation.save(update_fields=["operational_slot"])
+        session_end = self.session.deadline
+        cutoff = session_end - timedelta(minutes=2)
+        WorkWindow.objects.create(lawyer=self.lawyer, mode="immediate",
+                                  slot=Range(self.session.started_at, session_end + timedelta(hours=1), "[)"))
+        quote = Quote.objects.create(reservation=self.reservation, amount_toman=450000,
+                                     tariff_version="synthetic", expires_at=cutoff, duration_minutes=30)
+        Settlement.objects.create(quote=quote, amount_toman=450000, tariff_version="synthetic", paid_at=now())
+        for route in ("read", "command", "successful_payment"):
+            with self.subTest(route=route):
+                hold = Reservation.objects.create(
+                    customer=self.customer, lawyer=self.lawyer, mode="immediate", state=Reservation.State.HELD,
+                    expires_at=cutoff, slot=Range(session_end, session_end + timedelta(minutes=15), "[)"),
+                )
+                extension = Extension.objects.create(
+                    session=self.session, request_key=uuid4(), minutes=15, state=Extension.State.APPROVED,
+                    payment_deadline=cutoff, capacity_hold=hold,
+                )
+                payment = self.url.removesuffix("messages/") + f"extensions/{extension.pk}/simulated-payment/"
+                gate = Barrier(2)
+
+                def run(pay):
+                    try:
+                        connection.ensure_connection()
+                        pid = connection.connection.info.backend_pid
+                        client = Client()
+                        client.force_login(self.customer)
+                        gate.wait(timeout=10)
+                        if pay:
+                            return pid, client.post(payment, {"outcome":"approved"}, content_type="application/json").status_code
+                        if route == "read":
+                            return pid, client.get(self.url.removesuffix("messages/")).status_code
+                        call_command("reconcile_communication_expiry")
+                        return pid, 200
+                    finally:
+                        connections.close_all()
+
+                clock = cutoff - timedelta(seconds=1) if route == "successful_payment" else cutoff
+                with patch("communications.expiry.now", return_value=clock), patch(
+                    "payments.service.server_now", return_value=clock,
+                ), ThreadPoolExecutor(max_workers=2) as pool:
+                    jobs = [pool.submit(run, pay) for pay in (True, False)]
+                    (pid, status), (reader_pid, reader_status) = [job.result(timeout=15) for job in jobs]
+                self.assertNotEqual(pid, reader_pid)
+                self.assertEqual(reader_status, 200)
+                with patch("communications.expiry.now", return_value=cutoff):
+                    call_command("reconcile_communication_expiry")
+                    call_command("reconcile_communication_expiry")
+                expired = Notice.objects.filter(event_key__startswith=f"expiry:{extension.pk}:")
+                if route == "successful_payment":
+                    self.assertEqual(status, 201)
+                    self.assertFalse(expired.exists())
+                    self.assertTrue(ExtensionSettlement.objects.filter(extension=extension).exists())
+                    self.assertEqual(Notice.objects.filter(code="extension_applied").count(), 1)
+                else:
+                    self.assertEqual(status, 409)
+                    self.assertEqual(expired.count(), 2)
+                    self.assertFalse(ExtensionSettlement.objects.filter(extension=extension).exists())
+                    hold.state = Reservation.State.EXPIRED
+                    hold.save(update_fields=["state"])
+
+    def test_ingress_rejects_oversize_before_parser_and_bounds_page_bytes(self):
+        import tracemalloc
+
+        from rest_framework.parsers import JSONParser
+
+        payload = '{"text":"' + "a" * 100000 + '"}'
+        with patch.object(JSONParser, "parse", side_effect=AssertionError("unexpected parsing")):
+            response = self.client.post(self.url, payload, content_type="application/json")
+        self.assertEqual(response.status_code, 413)
+        self.assertFalse(Message.objects.exists())
+        text = "آ" * 4000
+        self.assertEqual(self.send(text=text).status_code, 201)
+        with override_settings(MESSAGING_PAGE_SIZE=1):
+            tracemalloc.start()
+            try:
+                response = self.client.get(self.url)
+                _, peak = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+        self.assertEqual(response.json()["messages"][0]["text"], text)
+        self.assertLess(len(response.content), 16384)
+        self.assertLess(peak, 8 * 1024 * 1024)

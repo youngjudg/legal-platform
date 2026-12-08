@@ -44,3 +44,16 @@ partial completion rechecks persisted deadlines; notice keys prevent duplicates.
 A scan currently revisits expired extension records. Indexed due-work queues,
 distributed ingress budgets and production load testing remain future
 infrastructure work.
+
+## B1.8.2 acceptance evidence
+
+| Area | Evidence and limitations |
+| --- | --- |
+| Isolated acceptance | Real PostgreSQL backend termination after pending message and notice writes exercises rollback and recovery. Synthetic response failure after commit leaves one durable message and notice; replay returns the same sequence and acknowledged state. |
+| Notice sources | Reservation claim and confirmation, session and extension events, initial settlement, extension application, deadline reconciliation, message send and document quarantine. Tests exercise document/payment producer ordering, reconciliation/read contention and the extension payment boundary on separate connections. Exhaustive cross-source scheduling interleavings remain open. |
+| Frontend integration | Chromium tests inert text rendering with Persian, line breaks and synthetic attachment labels. It is an isolated consumer fixture fed JSON. B1.7 API tests separately cover document authorization and revocation. |
+| Operational infrastructure | Deployment needs distributed request and concurrency budgets, bounded queues, memory and DB telemetry, and sustained load tests. The local memory check measures Python allocations around one response. It excludes process RSS, concurrent requests and PostgreSQL memory. Actual loss of the database COMMIT acknowledgement remains untested. |
+| Independent security | Implementer review. Independent Security Gate and applicable ASVS evidence remain open. |
+| Product/legal policy | Existing unresolved retention, moderation, data access, recording and external-notice policies remain pending. |
+
+The browser fixture and Backend remain outside the public Artifact.
