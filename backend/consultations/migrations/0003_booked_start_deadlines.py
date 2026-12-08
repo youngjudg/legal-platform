@@ -12,10 +12,10 @@ def populate_deadlines(apps, schema_editor):
         session__started_at__isnull=True,
     ).filter(Q(state="confirmed") | Q(state="held", request_key__isnull=False))
     for item in candidates.iterator():
-        if item.slot.lower is not None and not item.slot.isempty:
+        if item.slot.lower is not None and item.slot.upper is not None and not item.slot.isempty:
             minutes = 10 if item.mode == "immediate" else 15
             reservation.objects.using(alias).filter(pk=item.pk).update(
-                start_before=item.slot.lower + timedelta(minutes=minutes),
+                start_before=min(item.slot.upper, item.slot.lower + timedelta(minutes=minutes)),
             )
 
 

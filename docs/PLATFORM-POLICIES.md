@@ -60,6 +60,7 @@ service remain separate decisions.
   configured grace at booking. Changes apply to new bookings so an expired
   booking cannot become eligible again. Missing or invalid settings block
   start. Historical bounds without trustworthy evidence remain unknown.
+  Migration preserves the earlier legacy closing bound when it is shorter.
 - The full session duration starts at the actual server timestamp. The
   transaction checks reservation validity, authoritative payment, lawyer
   qualification and license, and capacity for the entire actual interval.

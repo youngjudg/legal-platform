@@ -311,3 +311,19 @@ class ConsultationTests(TransactionTestCase):
                              next_start+timedelta(minutes=21))
             with patch("consultations.service.server_now", return_value=item.start_before):
                 self.assertEqual(self.post(owner, item, "start/").json()["code"], "reservation_expired")
+
+    def test_deadline_backfill_never_reopens_a_short_legacy_booking(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module("consultations.migrations.0003_booked_start_deadlines")
+        item = self.reservation("immediate")
+        original = Range(self.now-timedelta(minutes=2), self.now-timedelta(minutes=1), "[)")
+        Reservation.objects.filter(pk=item.pk).update(slot=original, start_before=None)
+        with connection.schema_editor(atomic=False) as editor:
+            migration.populate_deadlines(apps, editor)
+        item.refresh_from_db()
+        self.assertEqual(item.start_before, original.upper)
+        self.assertEqual(self.post(self.client_as(self.customer), item, "start/").json()["code"],
+                         "reservation_expired")
