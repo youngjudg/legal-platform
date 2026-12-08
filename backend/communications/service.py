@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils.timezone import now
 
 from consultations.models import Session
@@ -24,13 +24,19 @@ def enabled():
     return getattr(settings, "MESSAGING_SYNTHETIC_ENABLED", False) is True
 
 
+@transaction.atomic
 def publish_recipient(recipient, key, code):
-    if enabled():
-        Notice.objects.get_or_create(recipient_id=recipient, event_key=key, defaults={"code": code})
+    if not enabled():
+        return
+    # Allocate cursor IDs in commit order for each recipient. All publishers
+    # that notify two participants acquire these locks in the same order.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(18001, hashtext(%s))", [str(recipient)])
+    Notice.objects.get_or_create(recipient_id=recipient, event_key=key, defaults={"code": code})
 
 
 def publish(reservation, key, code, actor_id=None):
-    for recipient in (reservation.customer_id, reservation.lawyer_id):
+    for recipient in sorted((reservation.customer_id, reservation.lawyer_id), key=str):
         if recipient != actor_id:
             publish_recipient(recipient, key, code)
 

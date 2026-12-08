@@ -26,8 +26,8 @@ An owner-only private document notice is written when an upload is quarantined.
 
 Known gaps for isolated acceptance include notice delivery for expiries
 discovered only on reads, deployment-level request budgets across
-conversations, and the complete negative and Red–Green test matrix. Also,
-PostgreSQL sequence IDs are allocated before commit. For notices written by
-unrelated transactions, a higher ID can become visible first. Advancing
-the cursor can then skip a later-committed lower ID. This is a notice
-recovery blocker. The implementation review does not certify operational security.
+conversations, and the complete negative and Red–Green test matrix.
+Per-recipient transaction locks protect cursor ordering across independent
+publishers. Mixed source transactions and deployment load still need
+dedicated concurrency testing. The implementation review does not certify
+operational security.
