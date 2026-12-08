@@ -41,6 +41,9 @@ def store(actor, classification, checked, identifier=None):
         storage.put(version, data)
         item.save(update_fields=["updated_at"])
         Audit.objects.create(version=version, actor=actor, code="uploaded")
+        from communications.service import publish_recipient
+
+        publish_recipient(actor.pk, f"document:{version.pk}", "document_quarantined")
         results.append(version)
     return results
 

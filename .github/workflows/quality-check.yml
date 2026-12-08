@@ -110,6 +110,9 @@ jobs:
         run: |
           playwright install --with-deps chromium
 
+      - name: Verify the isolated communication consumer in Chromium
+        run: node tests/communication-consumer.cjs
+
       - name: Start local test server
         run: |
           mkdir -p /tmp/platform-site

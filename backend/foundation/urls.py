@@ -1,6 +1,7 @@
 from django.urls import path
 
 from consultations import views as consultations
+from communications import views as communications
 from documents import views as documents
 from identity.demo import issue_challenge, verify_challenge
 from identity.views import session
@@ -10,6 +11,9 @@ from scheduling import capacity_views
 from scheduling.views import create, detail
 
 urlpatterns = [
+    path("api/v1/consultations/<uuid:identifier>/messages/", communications.messages),
+    path("api/v1/consultations/<uuid:identifier>/messages/<uuid:message_id>/ack/", communications.acknowledge),
+    path("api/v1/notices/", communications.notices),
     path("api/v1/documents/", documents.upload),
     path("api/v1/documents/<uuid:identifier>/versions/", documents.upload),
     path("api/v1/documents/<uuid:identifier>/versions/<int:number>/", documents.retrieve),

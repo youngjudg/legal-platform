@@ -51,7 +51,11 @@ def lock_context(actor, identifier):
 
 
 def event(session, actor, code, now):
-    SessionEvent.objects.create(session=session, actor=actor, code=code, at=now)
+    entry = SessionEvent.objects.create(session=session, actor=actor, code=code, at=now)
+    from communications.service import SESSION_EVENTS, publish
+
+    if code in SESSION_EVENTS:
+        publish(session.reservation, f"session:{entry.pk}", code, actor.pk if actor else None)
 
 
 def require_available(reservation, slot, now, *, replacing_booking=False, replacing_hold=None):
@@ -266,6 +270,10 @@ def request_extension(actor, identifier, key, minutes):
     else:
         expire(lawyer.pk, now)
     if replaces:
+        from communications.expiry import publish_expiry
+
+        publish_expiry(session, replaces, "extension_response_expired", replaces.response_deadline)
+        event(session, None, "extension_expired", replaces.response_deadline)
         ExtensionFailure.objects.get_or_create(
             extension=replaces, operation="lifecycle", code="lawyer_response_timeout",
             at=replaces.response_deadline,

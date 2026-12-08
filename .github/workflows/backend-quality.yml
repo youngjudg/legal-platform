@@ -3,10 +3,10 @@ name: Backend Quality Check
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, feature/b1.2-backend-foundation, feature/b1.3-identity-qualification, feature/b1.4-capacity-reservations, feature/b1.5-consultation-sessions, feature/b1.6-simulated-payments]
+    branches: [main, feature/b1.2-backend-foundation, feature/b1.3-identity-qualification, feature/b1.4-capacity-reservations, feature/b1.5-consultation-sessions, feature/b1.6-simulated-payments, feature/b1.7-private-documents]
     paths: ['backend/**', '.github/workflows/backend-quality.yml']
   push:
-    branches: ['feature/b1.2-backend-foundation', 'feature/b1.3-*', 'feature/b1.4-*', 'feature/b1.5-*', 'feature/b1.6-*', 'feature/b1.7-*', main]
+    branches: ['feature/b1.2-backend-foundation', 'feature/b1.3-*', 'feature/b1.4-*', 'feature/b1.5-*', 'feature/b1.6-*', 'feature/b1.7-*', 'feature/b1.8-*', main]
     paths: ['backend/**', '.github/workflows/backend-quality.yml']
 
 permissions:
