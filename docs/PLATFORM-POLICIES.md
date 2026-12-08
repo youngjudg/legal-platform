@@ -107,3 +107,15 @@ service remain separate decisions.
 - The Backend validates these numeric values in
   `CONSULTATION_EXTENSION_POLICY`. Any additional financial disposition
   requires a separate decision.
+
+### Replacement requests
+
+- During the original request window, allow at most one replacement when
+  the lawyer's deadline elapsed without a final decision. The replacement
+  gets its own five-minute response clock and keeps the original session
+  request window. Pending review, explicit rejection, payment timeout,
+  insufficient capacity and successful settlement do not authorize a
+  replacement. A subsequent eligible session segment has its own lifecycle.
+- Retry transient failures through the same operation. Keep its identity,
+  deadlines, and hold limits. If a continuous extension was interrupted by
+  the end of the session, apply the existing once-only reapproval rule.

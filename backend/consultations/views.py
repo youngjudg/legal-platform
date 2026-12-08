@@ -22,7 +22,9 @@ def extension_data(extension, session, now):
     except CapacityError:
         amount = None
     slot = extension.capacity_hold.slot if extension.capacity_hold_id else None
-    return {"approvalId": str(extension.capacity_hold_id) if extension.capacity_hold_id else None,
+    return {"reason": service.extension_reason(extension, session, now),
+            "replacesId": str(extension.replaces_id) if extension.replaces_id else None,
+            "approvalId": str(extension.capacity_hold_id) if extension.capacity_hold_id else None,
             "startsAt": slot.lower if slot else None, "endsAt": slot.upper if slot else None,
             "amountToman": amount, "id": str(extension.pk), "state": service.effective_extension_state(extension, session, now),
             "minutes": extension.minutes, "responseDeadline": extension.response_deadline,
@@ -112,5 +114,9 @@ def review_extension(request, identifier, extension_id):
         restart_at = serializers.DateTimeField().run_validation(request.data["restartAt"]) if "restartAt" in fields else None
     except serializers.ValidationError:
         return Response({"code": "invalid_input"}, status=400)
-    session, extension = service.review_extension(request.user, identifier, extension_id, action, restart_at)
+    session, extension = service.review_extension(
+        request.user, identifier, extension_id, action, restart_at, report_capacity=True,
+    )
+    if action == "approve" and extension.capacity_issue:
+        return Response({"code": extension.capacity_issue}, status=409)
     return Response(extension_data(extension, session, service.server_now()))

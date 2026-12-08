@@ -335,6 +335,95 @@ class PaymentTests(TransactionTestCase):
         self.assertEqual(session.active_capacity.operational_slot, Range(restart, restart + timedelta(minutes=15), "[)"))
         self.assertEqual(session.events.get(code="session_ended").at, stopped)
 
+    def test_response_timeout_allows_one_replacement_under_postgres_race(self):
+        from uuid import uuid4
+
+        from consultations.models import Extension
+        from consultations.service import extension_reason, request_extension, start
+        from scheduling.capacity import CapacityError
+
+        self.assertEqual(self.pay(self.client_as(self.customer)).status_code, 201)
+        session = start(self.customer, self.reservation.pk)
+        identifier = self.reservation.pk
+        deadline = session.deadline
+        key = uuid4()
+        with patch("consultations.service.server_now", return_value=deadline - timedelta(minutes=5)):
+            _, original, _ = request_extension(self.customer, identifier, key, 15)
+            with self.assertRaises(CapacityError) as waiting:
+                request_extension(self.customer, identifier, uuid4(), 15)
+            self.assertEqual(waiting.exception.code, "extension_pending")
+        gate = Barrier(2)
+
+        def compete():
+            try:
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                gate.wait(timeout=10)
+                try:
+                    _, replacement, _ = request_extension(self.customer, identifier, uuid4(), 15)
+                except CapacityError as error:
+                    return pid, error.code
+                return pid, replacement.pk
+            finally:
+                connections.close_all()
+
+        with patch("consultations.service.server_now", return_value=deadline), ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _: compete(), range(2)))
+        self.assertEqual(len({pid for pid, _ in outcomes}), 2)
+        self.assertEqual(sum(value == "extension_pending" for _, value in outcomes), 1)
+        replacement = Extension.objects.get(replaces=original)
+        self.assertIn(replacement.pk, [value for _, value in outcomes])
+        self.assertEqual(replacement.response_deadline, deadline + timedelta(minutes=5))
+        self.assertEqual(extension_reason(original, session, deadline), "lawyer_response_timeout")
+        from django.conf import settings
+        with override_settings(CONSULTATION_EXTENSION_POLICY=settings.CONSULTATION_EXTENSION_POLICY | {"after_end": 6}), patch(
+            "consultations.service.server_now", return_value=replacement.response_deadline,
+        ):
+            with self.assertRaises(CapacityError) as limit:
+                request_extension(self.customer, identifier, uuid4(), 15)
+            self.assertEqual(limit.exception.code, "extension_pending")
+
+        with patch("consultations.service.server_now", return_value=replacement.response_deadline):
+            with self.assertRaises(CapacityError) as closed:
+                request_extension(self.customer, identifier, uuid4(), 15)
+            self.assertEqual(closed.exception.code, "extension_closed")
+            _, replay, created = request_extension(self.customer, identifier, replacement.request_key, 15)
+        self.assertFalse(created)
+        self.assertEqual(replay.response_deadline, replacement.response_deadline)
+
+    def test_terminal_extension_reasons_never_permit_replacement(self):
+        from uuid import uuid4
+
+        from django.db import transaction
+
+        from consultations.models import Extension
+        from consultations.service import end, extension_reason, request_extension, start
+        from scheduling.capacity import CapacityError
+
+        self.assertEqual(self.pay(self.client_as(self.customer)).status_code, 201)
+        session = start(self.customer, self.reservation.pk)
+        stopped = session.started_at + timedelta(minutes=1)
+        with patch("consultations.service.server_now", return_value=stopped):
+            session = end(self.customer, self.reservation.pk)
+        for state, issue, reason in (
+            (Extension.State.REJECTED, "", "lawyer_rejected"),
+            (Extension.State.APPROVED, "", "payment_timeout"),
+            (Extension.State.REVIEW, "capacity_conflict", "capacity_conflict"),
+        ):
+            with self.subTest(reason=reason), transaction.atomic():
+                original = Extension.objects.create(
+                    session=session, request_key=uuid4(), minutes=15, state=state,
+                    response_deadline=stopped, payment_deadline=stopped, capacity_issue=issue,
+                    approved_restart_at=stopped,
+                )
+                when = stopped + timedelta(seconds=1)
+                self.assertEqual(extension_reason(original, session, when), reason)
+                with patch("consultations.service.server_now", return_value=when):
+                    with self.assertRaises(CapacityError) as blocked:
+                        request_extension(self.customer, self.reservation.pk, uuid4(), 15)
+                self.assertEqual(blocked.exception.code, "extension_pending")
+                transaction.set_rollback(True)
+
     def test_extension_request_post_end_boundary_matrix(self):
         from uuid import uuid4
 

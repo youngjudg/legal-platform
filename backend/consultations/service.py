@@ -170,9 +170,16 @@ def end(actor, identifier):
     return session
 
 
+def interrupted_extension(extension, session, now):
+    stop = ended_at(session, now)
+    return (
+        extension.state == Extension.State.APPROVED and extension.approved_restart_at is None
+        and stop is not None and extension.payment_deadline is not None and stop <= extension.payment_deadline
+    )
+
+
 def effective_extension_state(extension, session, now):
-    if (extension.state == Extension.State.APPROVED and extension.approved_restart_at is None
-            and ended_at(session, now) is not None):
+    if interrupted_extension(extension, session, now):
         return Extension.State.REAPPROVAL
     if extension.state in (Extension.State.WAITING, Extension.State.REVIEW) and extension.response_deadline is None:
         return Extension.State.EXPIRED
@@ -184,13 +191,30 @@ def effective_extension_state(extension, session, now):
     return Extension.State.EXPIRED if stop and now >= stop else extension.state
 
 
+def extension_reason(extension, session, now):
+    current = effective_extension_state(extension, session, now)
+    if current == Extension.State.REJECTED:
+        return "lawyer_rejected"
+    if current == Extension.State.REAPPROVAL:
+        return "session_ended_before_payment"
+    if extension.capacity_issue:
+        return extension.capacity_issue
+    if current != Extension.State.EXPIRED:
+        return None
+    if extension.state == Extension.State.APPROVED:
+        return "payment_timeout" if extension.payment_deadline else "legacy_deadline_unknown"
+    if extension.state in (Extension.State.WAITING, Extension.State.REVIEW) and extension.response_deadline:
+        return "lawyer_response_timeout"
+    return "legacy_deadline_unknown"
+
+
 def release_interrupted_hold(session, now):
     if ended_at(session, now) is None:
         return
     interrupted = session.extensions.filter(
         state=Extension.State.APPROVED, approved_restart_at__isnull=True,
     ).first()
-    if interrupted is None:
+    if interrupted is None or not interrupted_extension(interrupted, session, now):
         return
     Reservation.objects.filter(pk=interrupted.capacity_hold_id, state=Reservation.State.HELD).update(
         state=Reservation.State.EXPIRED,
@@ -229,22 +253,25 @@ def request_extension(actor, identifier, key, minutes):
         raise CapacityError("extension_too_early")
     release_interrupted_hold(session, now)
     prior = session.extensions.order_by("-created_at", "-pk").first()
+    replaces = None
     if prior and prior.state != Extension.State.APPLIED:
-        raise CapacityError("extension_pending")
+        if prior.replaces_id or extension_reason(prior, session, now) != "lawyer_response_timeout":
+            raise CapacityError("extension_pending")
+        replaces = prior
     if session.ended_at is None:
         check_extension_capacity(reservation, session, minutes, now)
     else:
         expire(lawyer.pk, now)
     extension = session.extensions.create(
         request_key=key, minutes=minutes, state=Extension.State.WAITING,
-        response_deadline=now + policy["lawyer_response"],
+        response_deadline=now + policy["lawyer_response"], replaces=replaces,
     )
-    event(session, actor, "extension_requested", now)
+    event(session, actor, "extension_replaced" if replaces else "extension_requested", now)
     return session, extension, True
 
 
 @transaction.atomic
-def review_extension(actor, identifier, extension_id, action, restart_at=None):
+def review_extension(actor, identifier, extension_id, action, restart_at=None, *, report_capacity=False):
     reservation, session, lawyer = lock_context(actor, identifier)
     extension = session.extensions.filter(pk=extension_id).first()
     if extension is None:
@@ -275,28 +302,38 @@ def review_extension(actor, identifier, extension_id, action, restart_at=None):
                 slot = Range(restart_at, restart_at + timedelta(minutes=extension.minutes), "[)")
             except OverflowError:
                 raise CapacityError("invalid_interval", 400)
-            require_available(reservation, slot, now)
             extension.approved_restart_at = restart_at
         else:
             if restart_at is not None:
                 raise CapacityError("restart_not_applicable")
-            slot = check_extension_capacity(reservation, session, extension.minutes, now)
+            slot = Range(session.deadline, session.deadline + timedelta(minutes=extension.minutes), "[)")
         extension.payment_deadline = min(now + policy["payment"], slot.lower)
         try:
             with transaction.atomic():
+                require_available(reservation, slot, now)
                 extension.capacity_hold = Reservation.objects.create(
                     customer=reservation.customer, lawyer=lawyer, mode=reservation.mode,
                     slot=slot, state=Reservation.State.HELD, expires_at=extension.payment_deadline,
                 )
-        except IntegrityError as error:
-            if constraint(error) == "no_overlapping_lawyer_capacity":
-                raise CapacityError("capacity_conflict") from error
-            raise
+        except (CapacityError, IntegrityError) as error:
+            code = error.code if isinstance(error, CapacityError) else (
+                "capacity_conflict" if constraint(error) == "no_overlapping_lawyer_capacity" else None
+            )
+            if code not in ("capacity_conflict", "capacity_unavailable"):
+                raise
+            if not report_capacity:
+                raise CapacityError(code) from error
+            extension.refresh_from_db()
+            extension.capacity_issue = code
+            extension.save(update_fields=["capacity_issue"])
+            event(session, actor, "extension_capacity_failed", now)
+            return session, extension
+        extension.capacity_issue = ""
         extension.state = Extension.State.APPROVED
     elif action == "reject" and current == Extension.State.REVIEW:
         extension.state = Extension.State.REJECTED
     else:
         raise CapacityError("extension_state_conflict")
-    extension.save(update_fields=["state", "response_deadline", "payment_deadline", "capacity_hold", "approved_restart_at", "previous_hold"])
+    extension.save(update_fields=["state", "response_deadline", "payment_deadline", "capacity_hold", "approved_restart_at", "previous_hold", "capacity_issue"])
     event(session, actor, "extension_" + action, now)
     return session, extension

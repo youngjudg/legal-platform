@@ -37,6 +37,8 @@ class Extension(models.Model):
                                          related_name="consultation_extension")
     previous_hold = models.OneToOneField(Reservation, on_delete=models.PROTECT, null=True,
                                          related_name="superseded_consultation_hold")
+    replaces = models.OneToOneField("self", on_delete=models.PROTECT, null=True, related_name="replacement")
+    capacity_issue = models.CharField(max_length=32, blank=True)
     approved_restart_at = models.DateTimeField(null=True)
     applied_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)

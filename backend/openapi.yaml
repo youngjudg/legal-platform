@@ -1284,8 +1284,10 @@
       },
       "ConsultationExtension": {
         "type": "object",
-        "required": ["approvalId", "startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
+        "required": ["reason", "replacesId", "approvalId", "startsAt", "endsAt", "id", "state", "minutes", "responseDeadline", "paymentDeadline", "amountToman"],
         "properties": {
+          "reason": {"type": ["string", "null"]},
+          "replacesId": {"type": ["string", "null"], "format": "uuid"},
           "approvalId": {"type": ["string", "null"], "format": "uuid"},
           "startsAt": {"type": ["string", "null"], "format": "date-time"},
           "endsAt": {"type": ["string", "null"], "format": "date-time"},
