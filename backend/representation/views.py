@@ -222,11 +222,52 @@ def opportunities(request):
     candidate = service.eligible(request.user.pk, point)
     if not candidate:
         raise CapacityError("lawyer_unavailable")
-    rows = Round.objects.filter(state="open", deadline__gt=point).filter(
-        Q(request__method="public") | Q(lawyer=request.user),
-    ).select_related("request").order_by("deadline", "pk")[:100]
+    from django.core import signing
+    from django.utils.dateparse import parse_datetime
+
+    try:
+        limit = int(request.query_params.get("limit", "25"))
+        if not 1 <= limit <= 100:
+            raise ValueError
+        cursor = request.query_params.get("cursor")
+        if cursor:
+            if len(cursor) > 512:
+                raise ValueError
+            owner, deadline, identifier = signing.loads(cursor, salt="representation-opportunities")
+            if owner != str(request.user.pk):
+                raise ValueError
+            deadline = parse_datetime(deadline)
+    except (ValueError, signing.BadSignature) as error:
+        raise CapacityError("invalid_cursor", 400) from error
+
+    profile = settings.REPRESENTATION_SYNTHETIC_PROFILES.get(str(candidate.user_id), {})
+    public = Q(request__method="public", lawyer__isnull=True)
+    for name, allowed in (
+        ("blue", service.badge_eligible(candidate)),
+        ("online", service.online(candidate.user_id, "representation", point)),
+        ("in_person", profile.get("in_person") is True),
+    ):
+        if not allowed:
+            public &= ~Q(request__filters__contains={name: True})
+    for name in ("province", "district"):
+        geography = Q(request__details__province=profile.get("province"))
+        if name == "district":
+            geography &= Q(request__details__district=profile.get("district"))
+        public &= ~Q(request__filters__contains={name: True}) | geography
+    public &= ~Q(request__filters__has_key="gender") | Q(request__filters__gender=profile.get("gender"))
+    rows = Round.objects.filter(state="open", deadline__gt=point, request__submitted_at__isnull=False).filter(
+        public | Q(request__method="direct", lawyer=request.user),
+    )
+    if cursor:
+        rows = rows.filter(Q(deadline__gt=deadline) | Q(deadline=deadline, pk__gt=identifier))
+    page = list(rows.order_by("deadline", "pk")[:limit+1])
+    next_cursor = None
+    if len(page) > limit:
+        page.pop()
+        last = page[-1]
+        next_cursor = signing.dumps(
+            [str(request.user.pk), last.deadline.isoformat(), str(last.pk)], salt="representation-opportunities",
+        )
     return Response({"requests":[
-        {"id":str(row.request_id), "round":round_data(row, point)}
-        for row in rows
-        if row.lawyer_id == request.user.pk or service.matches(candidate, row.request, row.request.filters, point)
-    ]}, headers=PRIVATE)
+        {"id":str(row.request_id), "round":round_data(row, point)} for row in page
+    ], "nextCursor":next_cursor}, headers=PRIVATE)

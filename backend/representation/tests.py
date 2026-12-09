@@ -137,3 +137,95 @@ class RepresentationTests(TransactionTestCase):
         with override_settings(REPRESENTATION_SYNTHETIC_TARIFFS={}):
             self.assertEqual(self.json_post(self.client, url+"lawyers/", {"lowest":True}).status_code, 503)
         self.assertEqual(self.lawyer_client(self.lawyers[1]).get(url).status_code, 404)
+
+    def test_opportunities_filter_before_paging(self):
+        from .models import Request
+
+        point = now()
+        for index in range(104):
+            item = Request.objects.create(owner=self.customer, operation=uuid4(), method="public",
+                                          details={}, filters={"online": index < 101}, submitted_at=point)
+            Round.objects.create(request=item, number=1, operation=uuid4(), input={},
+                                 deadline=point + timedelta(minutes=index+1))
+        client = self.lawyer_client(self.lawyers[0])
+        root = "/api/v1/representation/opportunities/"
+        first = client.get(root + "?limit=2").json()
+        self.assertEqual(len(first["requests"]), 2)
+        second = client.get(root, {"limit":2, "cursor":first["nextCursor"]}).json()
+        self.assertEqual(len(second["requests"]), 1)
+        self.assertIsNone(second["nextCursor"])
+        self.assertFalse({x["id"] for x in first["requests"]} & {x["id"] for x in second["requests"]})
+        from qualification.models import Application
+        Application.objects.filter(user=self.lawyers[0]).update(license_status="suspended")
+        self.assertEqual(client.get(root, {"cursor":first["nextCursor"]}).status_code, 409)
+
+    def test_api_response_contract(self):
+        import json
+        from pathlib import Path
+        from jsonschema import Draft202012Validator
+
+        spec = json.loads((Path(__file__).resolve().parents[1] / "openapi.yaml").read_text())
+        url = self.request()
+        path = ROOT + "{identifier}/"
+        for endpoint, method, response in (
+            (path, "get", self.client.get(url)),
+            (path+"pricing/", "get", self.client.get(url+"pricing/")),
+            (path+"lawyers/", "post", self.json_post(self.client, url+"lawyers/", {})),
+            (path+"commands/", "post", self.do(self.client, url, "dispatch", amount="10000000", tariffVersion="test")),
+            ("/api/v1/representation/opportunities/", "get", self.lawyer_client(self.lawyers[0]).get(
+                "/api/v1/representation/opportunities/")),
+            (path, "get", self.lawyer_client(self.lawyers[0]).get(url)),
+        ):
+            self.assertEqual(response.status_code, 200, response.content)
+            schema = spec["paths"][endpoint][method]["responses"]["200"]["content"]["application/json"]["schema"]
+            Draft202012Validator({**schema, "components":spec["components"]},
+                                 format_checker=Draft202012Validator.FORMAT_CHECKER).validate(response.json())
+
+    def test_customer_filters_and_daily_rotation(self):
+        from .models import Request
+
+        url = self.request()
+        profiles = {str(self.lawyers[0].pk):{"province":"fixture","district":"fixture","gender":"woman","in_person":True},
+                    str(self.lawyers[1].pk):{"province":"fixture","district":"other","gender":"man","in_person":False}}
+        with override_settings(REPRESENTATION_SYNTHETIC_PROFILES=profiles):
+            for filters, expected in (({"province":True}, 2), ({"district":True},1), ({"gender":"woman"},1),
+                                      ({"in_person":True},1), ({"district":True,"gender":"man"},0),
+                                      ({"lowest":True},2), ({"highest":True},2)):
+                with self.subTest(filters=filters):
+                    response = self.json_post(self.client, url+"lawyers/", filters).json()
+                    self.assertEqual(len(response["lawyers"]), expected)
+                    if filters.get("lowest") or filters.get("highest"):
+                        self.assertEqual({row["amount"] for row in response["lawyers"]}, {"10000000"})
+            from .service import directory
+            item = Request.objects.get(pk=url.split("/")[-2])
+            point = now()
+            winners = {directory(item, {}, point+timedelta(days=n))[0]["lawyer"] for n in range(32)}
+            self.assertEqual(winners, {str(lawyer.pk) for lawyer in self.lawyers})
+            with patch("representation.service.badge_eligible", side_effect=lambda app: app.user_id==self.lawyers[1].pk):
+                self.assertEqual(directory(item, {}, point)[0]["lawyer"], str(self.lawyers[1].pk))
+                self.assertEqual(len(directory(item, {"blue":True}, point)), 1)
+
+    def test_acceptance_races_with_withdrawal(self):
+        from django.db import connection
+
+        url = self.request()
+        opened = self.do(self.client, url, "dispatch", amount="10000000", tariffVersion="test").json()
+        barrier = Barrier(2)
+
+        def compete(actor, action):
+            try:
+                client = self.lawyer_client(actor)
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                barrier.wait(timeout=10)
+                return pid, self.do(client, url, action, round=opened["round"]).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(compete, actor, action) for actor, action in
+                    ((self.customer, "cancel"), (self.lawyers[0], "accept"))]
+            outcomes = [job.result(timeout=15) for job in jobs]
+        self.assertEqual(len({pid for pid, _ in outcomes}), 2)
+        self.assertEqual(sorted(status for _, status in outcomes), [200,409])
+        self.assertEqual(Round.objects.get().state, "cancelled" if outcomes[0][1] == 200 else "selected")
