@@ -229,3 +229,49 @@ class RepresentationTests(TransactionTestCase):
         self.assertEqual(len({pid for pid, _ in outcomes}), 2)
         self.assertEqual(sorted(status for _, status in outcomes), [200,409])
         self.assertEqual(Round.objects.get().state, "cancelled" if outcomes[0][1] == 200 else "selected")
+
+    def test_expired_acceptance_races_with_new_price_round(self):
+        from django.db import connection
+
+        url = self.request()
+        opened = self.do(self.client, url, "dispatch", amount="10000000", tariffVersion="test").json()
+        cutoff = Round.objects.get().deadline
+        gate = Barrier(2)
+
+        def compete(actor, action, fields):
+            try:
+                client = self.lawyer_client(actor)
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                gate.wait(timeout=10)
+                return pid, self.do(client, url, action, **fields)
+            finally:
+                connections.close_all()
+
+        with patch("representation.service.now", return_value=cutoff), ThreadPoolExecutor(max_workers=2) as pool:
+            accept = pool.submit(compete, self.lawyers[0], "accept", {"round":opened["round"]})
+            increase = pool.submit(compete, self.customer, "dispatch", {"amount":"11000000","tariffVersion":"test"})
+            (first, denied), (second, priced) = accept.result(timeout=15), increase.result(timeout=15)
+        self.assertNotEqual(first, second)
+        self.assertEqual((denied.status_code, priced.status_code), (409, 200))
+        self.assertEqual(list(Round.objects.order_by("number").values_list("state","amount")),
+                         [("expired",10000000),("open",11000000)])
+
+    def test_private_request_requires_owner_or_current_invitation(self):
+        from qualification.models import Application
+
+        url = self.request("direct")
+        for role in (User.Role.CUSTOMER, User.Role.MANAGEMENT):
+            other = User.objects.create_user(username=f"synthetic_other_{role}", role=role)
+            client = self.lawyer_client(other)
+            self.assertIn(client.get(url).status_code, (403,404))
+        self.assertIn(Client().get(url).status_code, (401,403))
+        opened = self.do(self.client, url, "dispatch", lawyer=str(self.lawyers[0].pk)).json()
+        selected = self.lawyer_client(self.lawyers[0])
+        self.assertEqual(self.do(self.lawyer_client(self.lawyers[1]), url, "accept", round=opened["round"]).status_code, 409)
+        self.assertEqual(self.do(selected, url, "accept", round=str(uuid4())).status_code, 409)
+        self.assertEqual(self.do(selected, url, "accept", round=opened["round"], actor=str(self.customer.pk)).status_code, 400)
+        Application.objects.filter(user=self.lawyers[0]).update(license_status="suspended")
+        self.assertEqual(selected.get(url).status_code, 404)
+        self.assertEqual(self.do(selected, url, "accept", round=opened["round"]).status_code, 409)
+        self.assertEqual(Round.objects.get().state, "open")

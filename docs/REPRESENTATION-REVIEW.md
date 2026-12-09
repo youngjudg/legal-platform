@@ -35,9 +35,9 @@ NOT READY.
 | Opportunity eligibility and pagination | PostgreSQL applies qualification, state, deadline and customer filters before the page limit. Cursor is bound to the lawyer and ordered by deadline and round ID. The 104-row regression is red on the previous SHA and green on the revised code. Qualification is rechecked on later pages. Changes between pages follow live eligibility and do not provide a snapshot. |
 | Neutrality and filters | Tests cover all eight controls, sample combined filters, badge priority and the first result changing over 32 daily seeds. This demonstrates rotation for the fixture. It does not establish uniform exposure in production. Comparable synthetic scope has one tariff, so distinct-price ordering lacks evidence. |
 | Presence | Existing service isolation and session expiry remain covered. Logout, heartbeat expiry, service toggles and changes while accepting still need dedicated cases. |
-| Concurrent commands | Two accepting lawyers and acceptance versus withdrawal use distinct transactions. Races with a new priced round, consent withdrawal, qualification and access release require dedicated tests. |
+| Concurrent commands | Two accepting lawyers and acceptance versus withdrawal use distinct transactions. An expired acceptance racing a new priced round is covered. Consent withdrawal, qualification and access release races require dedicated tests. |
 | Pricing and consent | Prior ladder, ceiling, consent and revocation tests remain. Additional malformed settings, stale quote and fault scenarios remain open. |
-| Permissions and private data | Existing fixture covers minimized public previews and release after conflict. Dedicated negative coverage for forged actors, cross-owner documents, inactive sessions and log redaction remains open. |
+| Permissions and private data | Existing fixture covers minimized public previews and release after conflict. Actor spoofing, wrong round IDs, unrelated actors and revoked qualification are covered. Cross-owner document and log redaction coverage remains open. |
 | API contract | Request and response schemas are recorded for all routes. Actual response validation covers owner and lawyer detail, directory, pricing, dispatch and opportunities. Remaining route and error validation is open. |
 
 Isolated acceptance remains open pending the test gaps above. Review is by
