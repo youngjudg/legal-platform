@@ -25,5 +25,5 @@ Open decisions include production authentication, external services and gated
 publication. An approved policy change must be recorded before implementation.
 
 B1.9.1 proceeds on the independent representation branch from B1.8.2.
-Draft PR #17 includes the B1.9.1.1 pagination and contract changes. See the [representation review](REPRESENTATION-REVIEW.md) for scope and open
+Draft PR #17 includes B1.9.1.1 pagination and contract changes and B1.9.1.2 targeted evidence. Isolated acceptance remains REJECTED. See the [representation review](REPRESENTATION-REVIEW.md) for scope and open
 acceptance criteria. B1.9.2 awaits separate authorization.

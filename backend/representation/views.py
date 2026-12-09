@@ -195,6 +195,7 @@ def commands(request, identifier):
 
 @api_view(["POST"])
 @for_role(LAWYER)
+@transaction.atomic
 def presence(request):
     enabled()
     policy()
@@ -202,7 +203,7 @@ def presence(request):
     if (not isinstance(data, dict) or set(data) != {"services"} or not isinstance(data["services"], list)
             or len(data["services"]) > len(SERVICES) or any(entry not in SERVICES for entry in data["services"])):
         raise CapacityError("invalid_input", 400)
-    if not service.eligible(request.user.pk, now()):
+    if not service.eligible(request.user.pk, now(), lock=True):
         raise CapacityError("lawyer_unavailable")
     if not request.session.session_key:
         raise CapacityError("not_found", 404)

@@ -44,11 +44,21 @@ def directory(request, filters, point):
         if service_eligible(item) and matches(item, request, filters, point):
             rows.append({"lawyer":str(item.user_id), "blue":badge_eligible(item),
                          "amount":amount, "status":"ONLINE" if online(item.user_id, "representation", point) else "OFFLINE"})
-    # Daily rotation is deterministic per request and rank, with no paid ranking inputs.
-    salt = f"{request.pk}:{point.date()}"
-    return sorted(rows, key=lambda row: (
-        not row["blue"] if not pricing else (int(row["amount"]) if filters.get("lowest") else -int(row["amount"])), sha256((salt + row["lawyer"]).encode()).digest(),
-    ))
+    return rank_directory(rows, filters, f"{request.pk}:{point.date()}")
+
+
+def rank_directory(rows, filters, salt):
+    descending = filters.get("highest")
+    pricing = descending or filters.get("lowest")
+
+    def rank(row):
+        rotation = sha256((salt + row["lawyer"]).encode()).digest()
+        if pricing:
+            amount = row["amount"]
+            return amount is None, 0 if amount is None else int(amount) * (-1 if descending else 1), rotation
+        return not row["blue"], rotation
+
+    return sorted(rows, key=rank)
 
 
 def create_round(request, operation, data, point, config):

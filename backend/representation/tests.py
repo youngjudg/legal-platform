@@ -275,3 +275,245 @@ class RepresentationTests(TransactionTestCase):
         self.assertEqual(selected.get(url).status_code, 404)
         self.assertEqual(self.do(selected, url, "accept", round=opened["round"]).status_code, 409)
         self.assertEqual(Round.objects.get().state, "open")
+
+    def test_service_presence_switches_stale_and_ineligible(self):
+        from .models import Presence
+        from qualification.models import Application
+
+        lawyer = self.lawyers[0]
+        client = self.lawyer_client(lawyer)
+        route = "/api/v1/service-presence/"
+        self.assertEqual(self.json_post(client, route, {"services":["consultation","representation"]}).status_code, 200)
+        self.assertTrue(online(lawyer, "consultation"))
+        self.assertTrue(online(lawyer, "representation"))
+        self.assertEqual(self.json_post(client, route, {"services":["consultation","petition"]}).status_code, 200)
+        self.assertFalse(online(lawyer, "representation"))
+        self.assertTrue(online(lawyer, "consultation"))
+        self.assertTrue(online(lawyer, "petition"))
+        point = now()
+        Presence.objects.update(seen_at=point+timedelta(seconds=1))
+        self.assertFalse(online(lawyer, "consultation", point))
+        Presence.objects.update(seen_at=point-timedelta(minutes=2))
+        self.assertFalse(online(lawyer, "consultation", point))
+        Presence.objects.update(seen_at=point)
+        Application.objects.filter(user=lawyer).update(license_status="suspended")
+        self.assertFalse(online(lawyer, "consultation", point))
+        Application.objects.filter(user=lawyer).update(license_status="active")
+        User.objects.filter(pk=lawyer.pk).update(is_active=False)
+        self.assertFalse(online(lawyer, "consultation", point))
+        User.objects.filter(pk=lawyer.pk).update(is_active=True)
+        client.logout()
+        self.assertFalse(online(lawyer, "consultation", point))
+
+    def test_rotation_distribution_and_price_order_for_comparable_rows(self):
+        from collections import Counter
+
+        from .service import rank_directory
+
+        rows = [{"lawyer":str(index), "blue":False, "amount":None} for index in range(24)]
+        positions = [Counter() for _ in range(3)]
+        for day in range(180):
+            ranked = rank_directory(rows, {}, str(day))
+            self.assertEqual(len({item["lawyer"] for item in ranked}), 24)
+            for page in range(3):
+                positions[page].update(item["lawyer"] for item in ranked[page*8:(page+1)*8])
+        for page in positions:
+            self.assertEqual(len(page), 24)
+            self.assertGreaterEqual(min(page.values()), 30)
+            self.assertLessEqual(max(page.values()), 90)
+        rows = [{"lawyer":str(index), "blue":index==0, "amount":amount}
+                for index, amount in enumerate((None,"9007199254740993","9007199254740992","9007199254740992"))]
+        for direction, expected in (
+            ("lowest", ["9007199254740992","9007199254740992","9007199254740993",None]),
+            ("highest", ["9007199254740993","9007199254740992","9007199254740992",None]),
+        ):
+            self.assertEqual([row["amount"] for row in rank_directory(rows,{direction:True},"fixture")], expected)
+        self.assertEqual(rank_directory(rows,{},"fixture")[0]["lawyer"], "0")
+
+    def race(self, *operations):
+        from django.db import connection
+
+        gate = Barrier(len(operations))
+
+        def execute(operation):
+            try:
+                connection.ensure_connection()
+                pid = connection.connection.info.backend_pid
+                gate.wait(timeout=10)
+                return pid, operation()
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=len(operations)) as pool:
+            jobs = [pool.submit(execute, operation) for operation in operations]
+            results = [job.result(timeout=15) for job in jobs]
+        self.assertEqual(len({pid for pid, _ in results}), len(operations))
+        return [result for _, result in results]
+
+    def test_consent_revocation_and_competing_increases(self):
+        url = self.request()
+        self.assertEqual(self.do(self.client, url, "dispatch", amount="10000000", tariffVersion="test").status_code, 200)
+        self.assertEqual(self.do(self.client, url, "authorize", amount="12000000").status_code, 200)
+        cutoff = Round.objects.latest("number").deadline
+
+        def owner(action, **fields):
+            return self.do(self.lawyer_client(self.customer), url, action, **fields).status_code
+
+        with patch("representation.service.now", return_value=cutoff):
+            revoked, increased = self.race(lambda: owner("revoke"), lambda: owner("dispatch"))
+            self.assertEqual(revoked, 200)
+            self.assertIn(increased, (200,409))
+            self.assertEqual(Round.objects.count(), 2 if increased == 200 else 1)
+        cutoff = Round.objects.latest("number").deadline
+        amount = "12000000" if increased == 200 else "11000000"
+        def increase():
+            return owner("dispatch", amount=amount, tariffVersion="test")
+
+        with patch("representation.service.now", return_value=cutoff):
+            self.assertEqual(owner("dispatch"), 409)
+            self.assertEqual(sorted(self.race(increase, increase)), [200,409])
+        self.assertEqual(str(Round.objects.latest("number").amount), amount)
+
+    def test_release_races_with_private_projection(self):
+        url = self.request("direct")
+        lawyer = self.lawyers[0]
+        round_id = self.do(self.client, url, "dispatch", lawyer=str(lawyer.pk)).json()["round"]
+        reader = self.lawyer_client(lawyer)
+        self.assertEqual(self.do(reader, url, "accept", round=round_id).status_code, 200)
+        released, read = self.race(
+            lambda: self.do(self.lawyer_client(lawyer), url, "conflict", round=round_id, decision="conflict"),
+            lambda: self.lawyer_client(lawyer).get(url),
+        )
+        self.assertEqual(released.json()["state"], "released")
+        self.assertIn(read.status_code, (200,404))
+        self.assertEqual(reader.get(url).status_code, 404)
+
+    @override_settings(MESSAGING_SYNTHETIC_ENABLED=True)
+    def test_failed_notice_rolls_back_command_and_replay_is_exact(self):
+        import json
+        import logging
+
+        from communications.models import Notice
+        from foundation.logging import SafeFormatter
+
+        url = self.request("direct")
+        payload = {"action":"dispatch","lawyer":str(self.lawyers[0].pk)}
+        key = uuid4()
+        self.client.raise_request_exception = False
+        with patch("representation.service.publish_recipient", side_effect=RuntimeError("private-marker")):
+            failed = self.json_post(self.client, url+"commands/", payload, key)
+        self.assertEqual(failed.status_code, 500)
+        self.assertNotIn(b"private-marker", failed.content)
+        self.assertFalse(Round.objects.exists())
+        self.assertFalse(Notice.objects.exists())
+        result = self.json_post(self.client, url+"commands/", payload, key)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(self.json_post(self.client, url+"commands/", payload, key).json(), result.json())
+        self.assertEqual(Round.objects.count(), 1)
+        self.assertEqual(list(Notice.objects.values_list("code", flat=True)), ["representation_updated"])
+        record = logging.LogRecord("fixture", logging.ERROR, __file__, 1, "private-marker", (), None)
+        self.assertEqual(set(json.loads(SafeFormatter().format(record))), {"event","severity","correlationId"})
+        self.assertNotIn("private-marker", SafeFormatter().format(record))
+
+    @override_settings(DOCUMENT_SYNTHETIC_DOWNLOADS=True)
+    def test_document_link_does_not_transfer_content_permission(self):
+        from documents.models import Document, Version
+
+        other = User.objects.create_user(username="synthetic_document_owner")
+        foreign = Document.objects.create(owner=other, classification="case")
+        own = Document.objects.create(owner=self.customer, classification="case")
+        versions = [item.versions.create(number=1, media_type="application/pdf", size=1, digest="a"*64,
+                    security=Version.Security.SYNTHETIC_CLEAR, structural_valid=True) for item in (foreign, own)]
+        payload = {"method":"direct","subject":"fixture","caseType":"civil","caseStage":"initial",
+                   "province":"fixture","district":"fixture","summary":"private-marker","scope":"synthetic"}
+        self.assertEqual(self.json_post(self.client, ROOT, dict(payload, document=str(versions[0].pk))).status_code, 404)
+        created = self.json_post(self.client, ROOT, dict(payload, document=str(versions[1].pk)))
+        self.assertEqual(created.status_code, 201)
+        url = ROOT + created.json()["id"] + "/"
+        self.assertEqual(self.do(self.client, url, "submit").status_code, 200)
+        lawyer = self.lawyers[0]
+        round_id = self.do(self.client, url, "dispatch", lawyer=str(lawyer.pk)).json()["round"]
+        reader = self.lawyer_client(lawyer)
+        self.assertEqual(self.do(reader, url, "accept", round=round_id).status_code, 200)
+        path = f"/api/v1/documents/{own.pk}/versions/1/"
+        self.assertNotIn("document", reader.get(url).json())
+        self.assertEqual(reader.get(path).status_code, 404)
+        self.assertEqual(self.do(reader, url, "conflict", round=round_id, decision="conflict").status_code, 200)
+        self.assertEqual(reader.get(path).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/v1/documents/{foreign.pk}/versions/1/").status_code, 404)
+        admin = User.objects.create_user(username="synthetic_manager", role=User.Role.MANAGEMENT)
+        self.assertIn(self.lawyer_client(admin).get(path).status_code, (403,404))
+
+    def test_openapi_error_contract(self):
+        import json
+        from pathlib import Path
+        from jsonschema import Draft202012Validator
+
+        spec = json.loads((Path(__file__).resolve().parents[1] / "openapi.yaml").read_text())
+        url = self.request()
+        path = ROOT + "{identifier}/"
+        with override_settings(REPRESENTATION_SYNTHETIC_TARIFFS={}):
+            unavailable = self.client.get(url+"pricing/")
+        for route, verb, expected, response in (
+            (ROOT,"post",400,self.json_post(self.client, ROOT, {})),
+            (path,"get",401,Client().get(url)),
+            (path,"get",404,self.lawyer_client(self.lawyers[0]).get(url)),
+            (path+"pricing/","get",503,unavailable),
+            (path+"commands/","post",409,self.do(self.client,url,"submit")),
+            (path+"lawyers/","post",400,self.json_post(self.client,url+"lawyers/",{"lowest":True,"highest":True})),
+            ("/api/v1/service-presence/","post",403,self.json_post(self.client,"/api/v1/service-presence/",{"services":[]})),
+            ("/api/v1/representation/opportunities/","get",400,self.lawyer_client(self.lawyers[0]).get(
+                "/api/v1/representation/opportunities/?limit=101")),
+        ):
+            self.assertEqual(response.status_code, expected, response.content)
+            schema = spec["paths"][route][verb]["responses"][str(expected)]["content"]["application/json"]["schema"]
+            Draft202012Validator({**schema,"components":spec["components"]}).validate(response.json())
+
+    def test_acceptance_revalidates_qualification_and_presence_after_lock(self):
+        from django.db import transaction
+        from qualification.models import Application
+
+        for change in ("qualification", "presence"):
+            with self.subTest(change=change):
+                url = self.request()
+                lawyer = self.lawyers[0]
+                client = self.lawyer_client(lawyer)
+                self.assertEqual(self.json_post(client, "/api/v1/service-presence/",
+                                               {"services":["representation","petition"]}).status_code, 200)
+                opened = self.do(self.client, url, "dispatch", amount="10000000", tariffVersion="test",
+                                 filters={"online":True})
+                round_id = opened.json()["round"]
+
+                def invalidate():
+                    with transaction.atomic():
+                        item = Application.objects.select_for_update().get(user=lawyer)
+                        if change == "qualification":
+                            item.license_status = "suspended"
+                            item.save(update_fields=["license_status"])
+                        else:
+                            return self.json_post(client, "/api/v1/service-presence/", {"services":["petition"]})
+
+                def accept():
+                    return self.do(self.lawyer_client(lawyer), url, "accept", round=round_id)
+
+                _, result = self.race(invalidate, accept)
+                self.assertIn(result.status_code, (200,409))
+                self.assertEqual(Round.objects.get(pk=round_id).state, "selected" if result.status_code==200 else "open")
+                self.assertEqual(accept().status_code, 409)
+                Application.objects.filter(user=lawyer).update(license_status="active")
+
+    def test_invalid_policy_and_non_integral_increments_fail_closed(self):
+        from django.conf import settings
+
+        url = self.request()
+        with override_settings(REPRESENTATION_POLICY={**settings.REPRESENTATION_POLICY, "cap_percent":40}):
+            self.assertEqual(self.do(self.client,url,"dispatch",amount="10000000",tariffVersion="test").status_code,503)
+        self.assertFalse(Round.objects.exists())
+        with override_settings(REPRESENTATION_SYNTHETIC_TARIFFS={"synthetic":{"version":"odd","amount":101}}):
+            self.assertEqual(self.do(self.client,url,"dispatch",amount="101",tariffVersion="odd").status_code,200)
+            cutoff = Round.objects.get().deadline
+            with patch("representation.service.now",return_value=cutoff):
+                self.assertEqual(self.do(self.client,url,"dispatch",amount="111",tariffVersion="odd").json()["code"],
+                                 "rounding_policy_required")
+        self.assertEqual(Round.objects.count(),1)
+        self.assertEqual(Round.objects.get().amount,101)

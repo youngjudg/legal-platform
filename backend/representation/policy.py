@@ -1,7 +1,13 @@
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
 from django.conf import settings
 from django.contrib.sessions.models import Session
-from django.utils.timezone import now
+from django.utils.timezone import localdate, now
 
+from identity.models import User
+from qualification.models import Application
+from qualification.policy import service_eligible
 from payments.amounts import validate_amount
 from scheduling.capacity import CapacityError
 
@@ -41,8 +47,12 @@ def stage_amount(pricing, stage):
 
 def online(lawyer, service, point=None):
     point = point or now()
-    from datetime import timedelta
+    qualification = Application.objects.filter(
+        user=lawyer, user__is_active=True, user__role=User.Role.LAWYER,
+    ).first()
+    if not qualification or not service_eligible(qualification, localdate(point, ZoneInfo("Asia/Tehran"))):
+        return False
 
     cutoff = point - timedelta(seconds=policy()["presence_seconds"])
-    sessions = Presence.objects.filter(lawyer=lawyer, seen_at__gt=cutoff, services__contains=[service])
+    sessions = Presence.objects.filter(lawyer=lawyer, seen_at__gt=cutoff, seen_at__lte=point, services__contains=[service])
     return Session.objects.filter(session_key__in=sessions.values("session_key"), expire_date__gt=point).exists()

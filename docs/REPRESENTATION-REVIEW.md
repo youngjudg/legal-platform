@@ -46,3 +46,15 @@ verified directory data. Operational readiness and publication remain
 NOT READY. The independent Security Gate and applicable ASVS evidence remain
 open. Fee proposal validity, revisions, withdrawal and legal effect are
 decisions for B1.9.2.
+
+## B1.9.1.2 targeted acceptance matrix
+
+| Requirement | Evidence | Remaining limitation |
+| --- | --- | --- |
+| A. Neutrality | The 104-request regression remains. A synthetic 24-lawyer sample across 180 daily seeds checks exposure in three groups of eight. Comparable row fixtures verify ascending and descending exact monetary ordering, ties, unknown prices and blue precedence. | The three directory rank groups are test slices. Production directory still returns a single response and its synthetic scope has one price. Distinct-price and multi-page directory API evidence and a badge-vs-first-acceptance race are incomplete. |
+| B. Presence | Tests cover service switches, heartbeat expiry, logout, suspended license, inactive user and races against acceptance. A future heartbeat and ineligible accounts are denied. | These are isolated server sessions and settings. |
+| C. Transaction races | PostgreSQL tests check consent revocation, duplicate increase commands, qualification and presence invalidation, and release concurrent with a read. A notice failure rolls the invitation back and a retry/replay writes one notice. | Content legitimately delivered before release can remain on the device. Lost commit acknowledgement is untested here. |
+| D. Confidentiality | Tests cover cross-owner links/downloads, selected and released lawyers, management, safe error responses and application log formatting with synthetic markers. | Infrastructure and proxy log handling need independent operational evidence. |
+| E. API | Real error examples are validated for each route. Prior success validation remains. | Full status matrix remains open, including resource-budget and transient infrastructure responses. |
+| F–G. Acceptance | This review documents isolated gaps, integration needs, operational work and independent gates. | Isolated acceptance remains REJECTED while required API, directory and neutrality evidence is incomplete. Review is by the implementer. |
+| H. B1.9.2 | Owner decisions include proposal structure, versioning, validity, revision, withdrawal, acceptance and rejection, preliminary legal effect and relation to direct/public selection. | Iranian professional and financial rules still require review before real tariffs or legal commitments. |
