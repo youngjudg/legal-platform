@@ -82,3 +82,28 @@ This document owns gate and evidence requirements.
 - Require operational encryption in transit and at rest, abuse controls,
   independent Quality and Security Gates and applicable ASVS evidence before
   operational release.
+
+## Legal Service Lifecycle Standard
+
+Each service instance has a unique identifier and an explicit lifecycle.
+Each transition defines its source, destination, authorized actor, prerequisites,
+effects, audit event and failure outcomes. The Backend validates identity,
+ownership, authority and qualification and records authoritative server time.
+Unknown or invalid states block dependent operations.
+
+Request submission, acceptance for review, a proposal, preliminary agreement,
+valid contract, payment, internal case creation and service commencement have
+distinct effects. Payment alone establishes no representation relationship.
+An internal case provides no evidence of an official filing or authority to act.
+
+Version terms, scope, fees and contracts. Bind consent to the exact version.
+Changes affecting either party require an authorized transition and preserve
+prior versions and confirmations. Concurrency and replay controls prevent
+duplicate commitments, contracts and payments. Recover an uncertain result
+from durable records before treating it as successful.
+
+Preserve action history on closing. Retention and deletion have their own
+policies. Apply this standard to consultation, representation, pleading and
+future services alongside Temporal Integrity, Financial Precision, Document
+Security and Communication Security. Keep independent Quality and Security
+Gates, Platform Security Check and applicable OWASP ASVS verification.

@@ -8,7 +8,7 @@ ROOT_URLCONF = "foundation.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.postgres",
-    "rest_framework", "identity", "scheduling", "qualification", "consultations", "payments", "documents", "communications",
+    "rest_framework", "identity", "scheduling", "qualification", "consultations", "payments", "documents", "communications", "representation",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -78,3 +78,11 @@ MESSAGING_SEND_PER_MINUTE = 30
 MESSAGING_ACCOUNT_SEND_PER_MINUTE = 90
 MESSAGING_MAX_REQUEST_BYTES = 65536
 MESSAGING_PAGE_SIZE = 50
+
+REPRESENTATION_SYNTHETIC_ENABLED = False
+REPRESENTATION_SYNTHETIC_TARIFFS = {}
+REPRESENTATION_SYNTHETIC_PROFILES = {}
+REPRESENTATION_POLICY = {
+    "direct_hours": 24, "public_minutes": 30, "presence_seconds": 120,
+    "step_percent": 10, "steps": 5, "cap_percent": 50,
+}

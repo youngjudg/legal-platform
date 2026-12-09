@@ -7,10 +7,18 @@ from identity.demo import issue_challenge, verify_challenge
 from identity.views import session
 from payments.views import extension_payment, receipt as payment_receipt, tariffs
 from qualification import views as qualification
+from representation import views as representation
 from scheduling import capacity_views
 from scheduling.views import create, detail
 
 urlpatterns = [
+    path("api/v1/representation/requests/", representation.drafts),
+    path("api/v1/representation/requests/<uuid:identifier>/", representation.detail),
+    path("api/v1/representation/requests/<uuid:identifier>/lawyers/", representation.directory),
+    path("api/v1/representation/requests/<uuid:identifier>/pricing/", representation.pricing),
+    path("api/v1/representation/requests/<uuid:identifier>/commands/", representation.commands),
+    path("api/v1/representation/opportunities/", representation.opportunities),
+    path("api/v1/service-presence/", representation.presence),
     path("api/v1/consultations/<uuid:identifier>/messages/", communications.messages),
     path("api/v1/consultations/<uuid:identifier>/messages/<uuid:message_id>/ack/", communications.acknowledge),
     path("api/v1/notices/", communications.notices),
